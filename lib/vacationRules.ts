@@ -20,10 +20,6 @@ export function isMonthLocked(targetYear: number, targetMonth: number, now: Date
   return now > deadline;
 }
 
-/**
- * Розрахунок балансу днів конкретного ОБРАНОГО року (наприклад, 2027):
- * Враховується поточна дата (грудень 2026).
- */
 export function calculateVacationBalances(hireDateStr: string, selectedYear: number, usedDaysCount: number = 0) {
   if (!hireDateStr) return { accruedDays: 0, pendingDays: 0, totalAvailable: 0, maxCap: MAX_CAP };
 
@@ -35,17 +31,14 @@ export function calculateVacationBalances(hireDateStr: string, selectedYear: num
   let pendingDays = 0;
 
   if (selectedYear > currentYear) {
-    // Для майбутнього року (наприклад, 2027 при поточному 2026) дні ще не настали
     accruedDays = 0;
     pendingDays = 0;
   } else if (selectedYear === currentYear) {
-    // Для поточного року
     const completedMonthsInYear = currentMonth;
     const rawAccrued = completedMonthsInYear * 2;
     accruedDays = Math.max(0, rawAccrued - usedDaysCount);
     pendingDays = 2;
   } else {
-    // Для минулих років
     accruedDays = MAX_CAP;
     pendingDays = 0;
   }
@@ -114,6 +107,9 @@ export function validateOccupancy(
   return { isValid: true, isFirstWeek: touchesFirstWeek };
 }
 
+/**
+ * Стилізація комірки для темної теми
+ */
 export function getDayStatusColor(
   date: Date,
   requests: VacationRequest[],
@@ -124,15 +120,15 @@ export function getDayStatusColor(
   const month = date.getMonth();
 
   if (isMonthLocked(year, month)) {
-    return 'bg-slate-200 text-slate-400 border-slate-300 cursor-not-allowed';
+    return 'bg-slate-900/60 text-slate-600 border-slate-800 cursor-not-allowed';
   }
 
   if (isSelected) {
-    return 'bg-indigo-600 text-white border-indigo-700 font-bold shadow-md scale-105 z-10';
+    return 'bg-amber-400 text-slate-950 border-amber-300 font-extrabold shadow-lg shadow-amber-500/20 scale-105 z-10';
   }
 
   if (isInRange) {
-    return 'bg-indigo-200 text-indigo-950 border-indigo-400 font-bold';
+    return 'bg-amber-400/20 text-amber-300 border-amber-500/40 font-bold';
   }
 
   const day = date.getDate();
@@ -145,8 +141,8 @@ export function getDayStatusColor(
     return time >= rStart && time <= rEnd;
   }).length;
 
-  if (day >= 1 && day <= 7) return 'bg-purple-100 text-purple-900 border-purple-300 hover:bg-purple-200';
-  if (count >= 4) return 'bg-rose-200 text-rose-900 border-rose-300 font-bold cursor-not-allowed';
-  if (count === 3) return 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200';
-  return 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100';
+  if (day >= 1 && day <= 7) return 'bg-purple-950/50 text-purple-300 border-purple-800/60 hover:bg-purple-900/60';
+  if (count >= 4) return 'bg-rose-950/60 text-rose-400 border-rose-800/60 font-bold cursor-not-allowed';
+  if (count === 3) return 'bg-amber-950/50 text-amber-300 border-amber-800/50 hover:bg-amber-900/50';
+  return 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40 hover:bg-emerald-900/40';
 }

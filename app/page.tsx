@@ -14,11 +14,7 @@ interface RegisteredUser {
 
 export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
-
-  // Порожня база без хардкодних слабких паролів
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
-
-  // Головна пошта Тімліда за замовчуванням
   const [leadEmails, setLeadEmails] = useState<string[]>(['oleksii.shalda@checkbox.ua']);
 
   const [requests, setRequests] = useState<VacationRequest[]>([
@@ -36,18 +32,17 @@ export default function Home() {
   ]);
 
   const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string } | null>(null);
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('register');
+  const [authMode, setAuthMode] = useState<'register' | 'login' | 'reset'>('register');
   
   const [emailInput, setEmailInput] = useState('oleksii.shalda@checkbox.ua');
   const [passwordInput, setPasswordInput] = useState('');
-  const [fullNameInput, setFullNameInput] = useState('Шалда Олексій');
+  const [fullNameInput, setFullNameInput] = useState('Олексій Шалда');
   const [hireDateInput, setHireDateInput] = useState('2024-05-08');
   
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
-  // Зчитування з localStorage при відкритті
   useEffect(() => {
     try {
       const localUsers = localStorage.getItem('vacation_users');
@@ -74,7 +69,6 @@ export default function Home() {
     }
   }, []);
 
-  // Автоматичне збереження даних
   useEffect(() => {
     if (isLoaded) localStorage.setItem('vacation_users', JSON.stringify(registeredUsers));
   }, [registeredUsers, isLoaded]);
@@ -98,7 +92,6 @@ export default function Home() {
     }
   }, [user, isLoaded]);
 
-  // Обробник авторизації
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
@@ -113,7 +106,7 @@ export default function Home() {
       }
 
       setRegisteredUsers((prev) => prev.filter((u) => u.email !== cleanEmail));
-      setAuthSuccess('Акаунт успішно скинуто! Перейдіть у вкладку "Реєстрація" та створіть його заново з власним паролем.');
+      setAuthSuccess('Акаунт успішно скинуто! Перейдіть у вкладку "Реєстрація" та створіть його заново.');
       setAuthMode('register');
       return;
     }
@@ -135,15 +128,14 @@ export default function Home() {
       setRegisteredUsers((prev) => [...prev, newUser]);
       setUser({ email: newUser.email, fullName: newUser.fullName, hireDate: newUser.hireDate });
     } else {
-      // Вхід
       const found = registeredUsers.find((u) => u.email === cleanEmail);
       if (!found) {
-        setAuthError('Користувача з такою поштою не знайдено. Спочатку зареєструйтесь у вкладці "Реєстрація".');
+        setAuthError('Користувача з такою поштою не знайдено. Спочатку зареєструйтесь.');
         return;
       }
 
       if (found.password !== passwordInput) {
-        setAuthError('Невірний пароль! Спробуйте ще раз або скористайтесь вкладкою "Скинути акаунт".');
+        setAuthError('Невірний пароль! Спробуйте ще раз або скиньте акаунт.');
         return;
       }
 
@@ -192,14 +184,14 @@ export default function Home() {
 
   if (!user) {
     return (
-      <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-sm border border-slate-200 space-y-6">
-          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+      <main className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-md p-8 bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl space-y-6">
+          <div className="flex bg-slate-950 p-1 rounded-2xl text-xs font-bold border border-slate-800/80">
             <button
               type="button"
               onClick={() => { setAuthMode('register'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authMode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+              className={`flex-1 py-2.5 rounded-xl transition ${
+                authMode === 'register' ? 'bg-amber-400 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
               }`}
             >
               Реєстрація
@@ -207,8 +199,8 @@ export default function Home() {
             <button
               type="button"
               onClick={() => { setAuthMode('login'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+              className={`flex-1 py-2.5 rounded-xl transition ${
+                authMode === 'login' ? 'bg-amber-400 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
               }`}
             >
               Вхід
@@ -216,49 +208,49 @@ export default function Home() {
             <button
               type="button"
               onClick={() => { setAuthMode('reset'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authMode === 'reset' ? 'bg-rose-50 text-rose-700 shadow-sm' : 'text-slate-500 hover:text-rose-600'
+              className={`flex-1 py-2.5 rounded-xl transition ${
+                authMode === 'reset' ? 'bg-rose-900/60 text-rose-200 border border-rose-700/60' : 'text-slate-500 hover:text-rose-400'
               }`}
             >
-              Скинути акаунт
+              Скинути
             </button>
           </div>
 
           <div>
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="text-xl font-black text-white">
               {authMode === 'register' && 'Реєстрація співробітника'}
               {authMode === 'login' && 'Авторизація в порталі'}
-              {authMode === 'reset' && 'Видалення / Скидання акаунту'}
+              {authMode === 'reset' && 'Скидання акаунту'}
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              {authMode === 'register' && 'Зареєструйтесь зі своїм надійним паролем'}
-              {authMode === 'login' && 'Вкажіть ваш email та пароль для входу'}
-              {authMode === 'reset' && 'Введіть email для видалення акаунту та перереєстрації'}
+            <p className="text-xs text-slate-400 mt-1">
+              {authMode === 'register' && 'Створіть свій профіль із власним паролем'}
+              {authMode === 'login' && 'Увійдіть для бронювання відпусток'}
+              {authMode === 'reset' && 'Введіть email для перереєстрації'}
             </p>
           </div>
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+              <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
               <input
                 type="email"
                 placeholder="oleksii.shalda@checkbox.ua"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                className="w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
                 required
               />
             </div>
 
             {authMode === 'register' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">ПІБ (Повне ім'я)</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
                 <input
                   type="text"
-                  placeholder="Шалда Олексій"
+                  placeholder="Олексій Шалда"
                   value={fullNameInput}
                   onChange={(e) => setFullNameInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
+                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
                   required
                 />
               </div>
@@ -266,13 +258,13 @@ export default function Home() {
 
             {authMode !== 'reset' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Пароль</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
                 <input
                   type="password"
-                  placeholder="Задайте ваш надійний пароль"
+                  placeholder="Вкажіть надійний пароль"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
+                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
                   required
                 />
               </div>
@@ -280,33 +272,33 @@ export default function Home() {
 
             {authMode === 'register' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Дата початку роботи</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">Дата початку роботи</label>
                 <input
                   type="date"
                   value={hireDateInput}
                   onChange={(e) => setHireDateInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
+                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
                   required
                 />
               </div>
             )}
 
             {authError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium">
+              <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl font-medium">
                 {authError}
               </div>
             )}
 
             {authSuccess && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium">
+              <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl font-medium">
                 {authSuccess}
               </div>
             )}
 
             <button
               type="submit"
-              className={`w-full py-3 text-white rounded-xl font-medium text-sm transition ${
-                authMode === 'reset' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-800'
+              className={`w-full py-3 text-slate-950 font-bold text-sm rounded-xl transition ${
+                authMode === 'reset' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-amber-400 hover:bg-amber-300'
               }`}
             >
               {authMode === 'register' && 'Зареєструватися'}
@@ -320,48 +312,68 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 p-4 sm:p-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex justify-between items-center p-4 bg-white rounded-2xl border border-slate-200">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">{user.fullName}</h2>
-            <p className="text-xs text-slate-500">{user.email} • Працює з {user.hireDate}</p>
-          </div>
+    <main className="min-h-screen bg-slate-950 text-slate-100">
+      {/* Верхня корпоративна шапка у стилі скріншоту */}
+      <header className="bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
           <div className="flex items-center gap-3">
-            {isLead && (
-              <span className="px-2.5 py-1 bg-purple-100 text-purple-900 text-xs font-bold rounded-full">
-                👑 Тімлід
-              </span>
-            )}
+            <div className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-amber-400/20">
+              У
+            </div>
+            <div>
+              <h1 className="text-sm font-extrabold text-white tracking-wide">УПідтримці <span className="text-amber-400">ShiftON</span></h1>
+              <p className="text-[10px] text-slate-400">Портал графіків та відпусток</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2.5 bg-slate-950/80 px-3.5 py-1.5 rounded-full border border-slate-800">
+              <div className="w-6 h-6 rounded-full bg-slate-800 text-amber-400 flex items-center justify-center text-xs font-bold border border-amber-400/30">
+                О
+              </div>
+              <div className="text-left">
+                <div className="text-xs font-bold text-slate-200">{user.fullName}</div>
+                <div className="text-[10px] text-slate-500">{user.email}</div>
+              </div>
+            </div>
+
             <button
               onClick={() => {
                 setUser(null);
                 localStorage.removeItem('vacation_current_user');
               }}
-              className="text-xs text-rose-600 font-medium hover:underline"
+              className="px-3 py-1.5 bg-slate-800 hover:bg-rose-900/50 text-rose-300 rounded-xl text-xs font-bold border border-slate-700 hover:border-rose-700/60 transition"
             >
               Вийти
             </button>
           </div>
         </div>
+      </header>
 
+      {/* Основний контейнер */}
+      <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+        {/* Перемикач вкладок у стилі верхніх кнопок зі скріншоту */}
         {isLead && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 border-b border-slate-800 pb-4">
             <button
               onClick={() => setActiveTab('booking')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'booking' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 border hover:bg-slate-50'
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                activeTab === 'booking'
+                  ? 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/10'
+                  : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
               }`}
             >
-              📅 Календар та Бронювання
+              👁️ Календар відпусток
             </button>
             <button
               onClick={() => setActiveTab('admin')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'admin' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 border hover:bg-slate-50'
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                activeTab === 'admin'
+                  ? 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/10'
+                  : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
               }`}
             >
-              ⚙️ Кабінет Тімліда (Погодження)
+              ⚙️ До Тімлідської (Погодження)
             </button>
           </div>
         )}

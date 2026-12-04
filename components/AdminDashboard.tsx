@@ -41,11 +41,11 @@ export default function AdminDashboard({
   };
 
   return (
-    <div className="space-y-8">
-      {/* 1. Управління ролями Тімлідів */}
-      <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <h3 className="text-base font-bold text-slate-900 mb-1">Управління Тімлідами</h3>
-        <p className="text-xs text-slate-500 mb-4">Введіть email співробітника, якому потрібно надати доступ до погодження</p>
+    <div className="space-y-6">
+      {/* Управління Тімлідами */}
+      <div className="p-6 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md">
+        <h3 className="text-base font-bold text-white mb-1">Управління Тімлідами</h3>
+        <p className="text-xs text-slate-400 mb-4">Вкажіть email співробітника для надання прав погодження</p>
         
         <form onSubmit={handleGrant} className="flex gap-2 max-w-md mb-4">
           <input
@@ -53,28 +53,28 @@ export default function AdminDashboard({
             placeholder="lead@company.com"
             value={newLeadEmail}
             onChange={(e) => setNewLeadEmail(e.target.value)}
-            className="flex-1 px-3.5 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
+            className="flex-1 px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
             required
           />
-          <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800 transition">
+          <button type="submit" className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm rounded-xl transition">
             Надати доступ
           </button>
         </form>
 
         <div>
-          <span className="text-xs font-semibold text-slate-700 block mb-2">Активні Тімліди:</span>
+          <span className="text-xs font-semibold text-slate-400 block mb-2">Активні Тімліди:</span>
           <div className="flex flex-wrap gap-2">
             {leadEmails.map((email) => (
               <span
                 key={email}
-                className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-50 text-purple-900 rounded-full text-xs font-mono border border-purple-200"
+                className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-950/60 text-purple-300 border border-purple-800/60 rounded-full text-xs font-mono"
               >
                 👑 {email}
                 <button
                   type="button"
                   onClick={() => onRemoveLeadRole(email)}
-                  className="text-purple-400 hover:text-rose-600 font-bold text-sm leading-none ml-1 transition"
-                  title="Видалити роль Тімліда"
+                  className="text-purple-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
+                  title="Видалити роль"
                 >
                   ×
                 </button>
@@ -84,14 +84,14 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 2. База зареєстрованих акаунтів (З можливістю видалення) */}
-      <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <h3 className="text-base font-bold text-slate-900 mb-1">Зареєстровані співробітники</h3>
-        <p className="text-xs text-slate-500 mb-4">Видаліть акаунт, якщо співробітник заблокований або ввів невірний пароль</p>
+      {/* Зареєстровані користувачі */}
+      <div className="p-6 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md">
+        <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
+        <p className="text-xs text-slate-400 mb-4">Керування акаунтами у системі</p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 uppercase text-[11px] font-bold">
+            <thead className="bg-slate-950 border-b border-slate-800 text-slate-400 uppercase text-[11px] font-bold">
               <tr>
                 <th className="p-3">ПІБ</th>
                 <th className="p-3">Email</th>
@@ -99,20 +99,20 @@ export default function AdminDashboard({
                 <th className="p-3">Дії</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-800/60">
               {registeredUsers.map((u) => (
-                <tr key={u.email} className="hover:bg-slate-50/50">
-                  <td className="p-3 font-medium text-slate-900">{u.fullName}</td>
-                  <td className="p-3 font-mono text-xs text-slate-600">{u.email}</td>
-                  <td className="p-3 text-slate-600">{u.hireDate}</td>
+                <tr key={u.email} className="hover:bg-slate-800/30">
+                  <td className="p-3 font-medium text-slate-200">{u.fullName}</td>
+                  <td className="p-3 font-mono text-xs text-slate-400">{u.email}</td>
+                  <td className="p-3 text-slate-400">{u.hireDate}</td>
                   <td className="p-3">
                     <button
                       onClick={() => {
-                        if (confirm(`Видалити акаунт ${u.email}? Співробітник зможе зареєструватись заново.`)) {
+                        if (confirm(`Видалити акаунт ${u.email}?`)) {
                           onDeleteUser(u.email);
                         }
                       }}
-                      className="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold transition"
+                      className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
                     >
                       Видалити акаунт
                     </button>
@@ -124,16 +124,16 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 3. Таблиця заявок на погодження */}
-      <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <h3 className="text-base font-bold text-slate-900 mb-4">Вхідні заявки на відпустку</h3>
+      {/* Заявки */}
+      <div className="p-6 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md">
+        <h3 className="text-base font-bold text-white mb-4">Вхідні заявки на відпустку</h3>
         
         {requests.length === 0 ? (
           <p className="text-sm text-slate-500">Немає заявок для розгляду.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 uppercase text-[11px] font-bold">
+              <thead className="bg-slate-950 border-b border-slate-800 text-slate-400 uppercase text-[11px] font-bold">
                 <tr>
                   <th className="p-3">Співробітник (ПІБ)</th>
                   <th className="p-3">Період відпустки</th>
@@ -143,28 +143,28 @@ export default function AdminDashboard({
                   <th className="p-3">Дії</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-800/60">
                 {requests.map((req) => (
-                  <tr key={req.id} className="hover:bg-slate-50/50">
-                    <td className="p-3 font-medium text-slate-900">
+                  <tr key={req.id} className="hover:bg-slate-800/30">
+                    <td className="p-3 font-medium text-slate-200">
                       {req.user_name}
-                      <span className="block text-xs font-normal text-slate-400">{req.user_email}</span>
+                      <span className="block text-xs font-normal text-slate-500">{req.user_email}</span>
                     </td>
-                    <td className="p-3">
+                    <td className="p-3 text-slate-300">
                       {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
                     </td>
-                    <td className="p-3 font-bold">{req.days_count} дн.</td>
+                    <td className="p-3 font-bold text-amber-400">{req.days_count} дн.</td>
                     <td className="p-3">
                       {req.is_first_week && (
-                        <span className="px-2.5 py-1 bg-purple-100 text-purple-900 rounded-full text-xs font-semibold">
+                        <span className="px-2.5 py-1 bg-purple-950/60 text-purple-300 border border-purple-800/60 rounded-full text-xs font-semibold">
                           ⚡ 1-й тиждень місяця
                         </span>
                       )}
                     </td>
                     <td className="p-3">
                       <span className={`px-2 py-1 rounded-md text-xs font-bold ${
-                        req.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
-                        req.status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                        req.status === 'approved' ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/60' :
+                        req.status === 'rejected' ? 'bg-rose-950/60 text-rose-300 border border-rose-800/60' : 'bg-amber-950/60 text-amber-300 border border-amber-800/60'
                       }`}>
                         {req.status === 'approved' ? 'Схвалено' : req.status === 'rejected' ? 'Відхилено' : 'Очікує рішення'}
                       </span>
@@ -174,7 +174,7 @@ export default function AdminDashboard({
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => onApprove(req.id)}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium transition"
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition"
                           >
                             Апрув
                           </button>
@@ -183,11 +183,11 @@ export default function AdminDashboard({
                             placeholder="Причина..."
                             value={rejectComment[req.id] || ''}
                             onChange={(e) => setRejectComment({ ...rejectComment, [req.id]: e.target.value })}
-                            className="px-2 py-1 border rounded text-xs w-28"
+                            className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-slate-200 w-28"
                           />
                           <button
                             onClick={() => onReject(req.id, rejectComment[req.id] || 'Відхилено Тімлідом')}
-                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-medium transition"
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition"
                           >
                             Відхилити
                           </button>
