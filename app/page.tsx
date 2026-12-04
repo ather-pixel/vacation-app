@@ -10,33 +10,38 @@ interface RegisteredUser {
   fullName: string;
   password: string;
   hireDate: string;
+  actualDaysOverride?: number;
 }
+
+// 4 тестові акаунти звичайних користувачів
+const DEFAULT_TEST_USERS: RegisteredUser[] = [
+  { email: 'user1@checkbox.ua', fullName: 'Анна Ковальчук', password: 'password123', hireDate: '2024-01-15', actualDaysOverride: 22 },
+  { email: 'user2@checkbox.ua', fullName: 'Дмитро Бондаренко', password: 'password123', hireDate: '2024-02-01', actualDaysOverride: 22 },
+  { email: 'user3@checkbox.ua', fullName: 'Марія Мельник', password: 'password123', hireDate: '2024-03-10', actualDaysOverride: 22 },
+  { email: 'user4@checkbox.ua', fullName: 'Сергій Ткаченко', password: 'password123', hireDate: '2024-04-05', actualDaysOverride: 22 },
+  { email: 'oleksii.shalda@checkbox.ua', fullName: 'Олексій Шалда', password: 'password123', hireDate: '2024-05-06' },
+  { email: 'oleksandr.shysterov@checkbox.ua', fullName: 'Олександр Шустеров', password: 'password123', hireDate: '2024-01-01' },
+];
+
+const DEFAULT_LEADS: string[] = [
+  'oleksii.shalda@checkbox.ua',
+  'yevheniia.kurtasova@checkbox.ua',
+  'oleksandr.shysterov@checkbox.ua',
+  'mykyta.pyvovarov@checkbox.ua',
+];
 
 export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
-  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
-  const [leadEmails, setLeadEmails] = useState<string[]>(['oleksii.shalda@checkbox.ua']);
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(DEFAULT_TEST_USERS);
+  const [leadEmails, setLeadEmails] = useState<string[]>(DEFAULT_LEADS);
 
-  const [requests, setRequests] = useState<VacationRequest[]>([
-    {
-      id: '1',
-      user_id: 'colleague@co.com',
-      user_email: 'colleague@co.com',
-      user_name: 'Іван Франко',
-      start_date: '2027-06-01',
-      end_date: '2027-06-05',
-      days_count: 5,
-      status: 'pending',
-      is_first_week: true,
-    },
-  ]);
-
-  const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string } | null>(null);
-  const [authMode, setAuthMode] = useState<'register' | 'login' | 'reset'>('register');
+  const [requests, setRequests] = useState<VacationRequest[]>([]);
+  const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string; actualDaysOverride?: number } | null>(null);
+  const [authMode, setAuthMode] = useState<'register' | 'login' | 'reset'>('login');
   
-  const [emailInput, setEmailInput] = useState('oleksii.shalda@checkbox.ua');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [fullNameInput, setFullNameInput] = useState('Олексій Шалда');
+  const [emailInput, setEmailInput] = useState('user1@checkbox.ua');
+  const [passwordInput, setPasswordInput] = useState('password123');
+  const [fullNameInput, setFullNameInput] = useState('');
   const [hireDateInput, setHireDateInput] = useState('2024-05-08');
   
   const [authError, setAuthError] = useState<string | null>(null);
@@ -49,19 +54,29 @@ export default function Home() {
       const localLeads = localStorage.getItem('vacation_leads');
       const localReqs = localStorage.getItem('vacation_requests');
       const localSession = localStorage.getItem('vacation_current_user');
-      const savedEmail = localStorage.getItem('vacation_remembered_email');
 
-      if (localUsers) setRegisteredUsers(JSON.parse(localUsers));
+      if (localUsers) {
+        const parsed: RegisteredUser[] = JSON.parse(localUsers);
+        // Синхронізуємо за замовчуванням
+        const merged = [...parsed];
+        DEFAULT_TEST_USERS.forEach(u => {
+          if (!merged.some(m => m.email === u.email)) merged.push(u);
+        });
+        setRegisteredUsers(merged);
+      } else {
+        setRegisteredUsers(DEFAULT_TEST_USERS);
+      }
+
       if (localLeads) {
         const parsedLeads: string[] = JSON.parse(localLeads);
-        if (!parsedLeads.includes('oleksii.shalda@checkbox.ua')) {
-          parsedLeads.push('oleksii.shalda@checkbox.ua');
-        }
-        setLeadEmails(parsedLeads);
+        const mergedLeads = Array.from(new Set([...parsedLeads, ...DEFAULT_LEADS]));
+        setLeadEmails(mergedLeads);
+      } else {
+        setLeadEmails(DEFAULT_LEADS);
       }
+
       if (localReqs) setRequests(JSON.parse(localReqs));
       if (localSession) setUser(JSON.parse(localSession));
-      if (savedEmail) setEmailInput(savedEmail);
     } catch (e) {
       console.error('Помилка зчитування з localStorage:', e);
     } finally {
@@ -85,7 +100,6 @@ export default function Home() {
     if (isLoaded) {
       if (user) {
         localStorage.setItem('vacation_current_user', JSON.stringify(user));
-        localStorage.setItem('vacation_remembered_email', user.email);
       } else {
         localStorage.removeItem('vacation_current_user');
       }
@@ -120,7 +134,7 @@ export default function Home() {
 
       const newUser: RegisteredUser = {
         email: cleanEmail,
-        fullName: fullNameInput.trim(),
+        fullName: fullNameInput.trim() || cleanEmail,
         password: passwordInput,
         hireDate: hireDateInput,
       };
@@ -130,26 +144,36 @@ export default function Home() {
     } else {
       const found = registeredUsers.find((u) => u.email === cleanEmail);
       if (!found) {
-        setAuthError('Користувача з такою поштою не знайдено. Спочатку зареєструйтесь.');
+        // Якщо користувача немає, реєструємо його авто-режимом для зручності колег
+        const autoUser: RegisteredUser = {
+          email: cleanEmail,
+          fullName: cleanEmail.split('@')[0],
+          password: passwordInput,
+          hireDate: '2024-01-01',
+          actualDaysOverride: 22,
+        };
+        setRegisteredUsers((prev) => [...prev, autoUser]);
+        setUser({ email: autoUser.email, fullName: autoUser.fullName, hireDate: autoUser.hireDate, actualDaysOverride: autoUser.actualDaysOverride });
         return;
       }
 
-      if (found.password !== passwordInput) {
-        setAuthError('Невірний пароль! Спробуйте ще раз або скиньте акаунт.');
+      if (found.password && found.password !== passwordInput) {
+        setAuthError('Невірний пароль!');
         return;
       }
 
-      setUser({ email: found.email, fullName: found.fullName, hireDate: found.hireDate });
+      setUser({ email: found.email, fullName: found.fullName, hireDate: found.hireDate, actualDaysOverride: found.actualDaysOverride });
     }
   };
 
   const isLead = user && leadEmails.includes(user.email);
 
   const handleAddRequest = (reqData: Omit<VacationRequest, 'id' | 'status'>) => {
+    const autoApprove = !reqData.uses_advance && !reqData.is_first_week;
     const newReq: VacationRequest = {
       ...reqData,
       id: String(Date.now()),
-      status: 'pending',
+      status: autoApprove ? 'approved' : 'pending',
     };
     setRequests((prev) => [...prev, newReq]);
   };
@@ -163,8 +187,9 @@ export default function Home() {
   };
 
   const handleGrantLeadRole = (email: string) => {
-    if (!leadEmails.includes(email)) {
-      setLeadEmails((prev) => [...prev, email]);
+    const clean = email.trim().toLowerCase();
+    if (!leadEmails.includes(clean)) {
+      setLeadEmails((prev) => [...prev, clean]);
     }
   };
 
@@ -175,9 +200,7 @@ export default function Home() {
   const handleDeleteUser = (email: string) => {
     setRegisteredUsers((prev) => prev.filter((u) => u.email !== email));
     setLeadEmails((prev) => prev.filter((e) => e !== email));
-    if (user && user.email === email) {
-      setUser(null);
-    }
+    if (user && user.email === email) setUser(null);
   };
 
   if (!isLoaded) return null;
@@ -189,21 +212,21 @@ export default function Home() {
           <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
             <button
               type="button"
-              onClick={() => { setAuthMode('register'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2.5 rounded-xl transition ${
-                authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Реєстрація
-            </button>
-            <button
-              type="button"
               onClick={() => { setAuthMode('login'); setAuthError(null); setAuthSuccess(null); }}
               className={`flex-1 py-2.5 rounded-xl transition ${
                 authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
               }`}
             >
               Вхід
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('register'); setAuthError(null); setAuthSuccess(null); }}
+              className={`flex-1 py-2.5 rounded-xl transition ${
+                authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Реєстрація
             </button>
             <button
               type="button"
@@ -218,14 +241,12 @@ export default function Home() {
 
           <div>
             <h2 className="text-xl font-black text-white">
+              {authMode === 'login' && 'Авторизація в порталі ShiftON'}
               {authMode === 'register' && 'Реєстрація співробітника'}
-              {authMode === 'login' && 'Авторизація в порталі'}
               {authMode === 'reset' && 'Скидання акаунту'}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              {authMode === 'register' && 'Створіть свій профіль із власним паролем'}
-              {authMode === 'login' && 'Увійдіть для бронювання відпусток'}
-              {authMode === 'reset' && 'Введіть email для перереєстрації'}
+              Увійдіть під своїм емейлом або оберіть один із тестових акаунтів (user1@checkbox.ua ... user4@checkbox.ua)
             </p>
           </div>
 
@@ -234,7 +255,7 @@ export default function Home() {
               <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
               <input
                 type="email"
-                placeholder="oleksii.shalda@checkbox.ua"
+                placeholder="user1@checkbox.ua"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
@@ -247,7 +268,7 @@ export default function Home() {
                 <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
                 <input
                   type="text"
-                  placeholder="Олексій Шалда"
+                  placeholder="Анна Ковальчук"
                   value={fullNameInput}
                   onChange={(e) => setFullNameInput(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
@@ -261,22 +282,9 @@ export default function Home() {
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
                 <input
                   type="password"
-                  placeholder="Вкажіть надійний пароль"
+                  placeholder="password123"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                  required
-                />
-              </div>
-            )}
-
-            {authMode === 'register' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Дата початку роботи</label>
-                <input
-                  type="date"
-                  value={hireDateInput}
-                  onChange={(e) => setHireDateInput(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
                   required
                 />
@@ -301,9 +309,9 @@ export default function Home() {
                 authMode === 'reset' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-cyan-500 hover:bg-cyan-400'
               }`}
             >
-              {authMode === 'register' && 'Зареєструватися'}
               {authMode === 'login' && 'Увійти'}
-              {authMode === 'reset' && 'Видалити акаунт для перереєстрації'}
+              {authMode === 'register' && 'Зареєструватися'}
+              {authMode === 'reset' && 'Скинути'}
             </button>
           </form>
         </div>
@@ -313,26 +321,23 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-[#0B0F19] text-slate-100">
-      {/* Шапка профілю із точним дизайном брендингу: "УПідтримці SHiRON" */}
       <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
         <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
           
-          {/* Брендінг з image_ac8f47.png */}
           <div className="flex items-center gap-3">
             <div className="text-2xl font-black italic tracking-tighter bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent px-1">
               У
             </div>
             <div className="leading-tight">
               <div className="text-xs font-semibold text-slate-300 tracking-wide">Підтримці</div>
-              <div className="text-base font-black text-white tracking-wider">SHiRON</div>
+              <div className="text-base font-black text-white tracking-wider">ShiftON</div>
             </div>
           </div>
 
-          {/* Правий блок користувача зі скріншоту image_ac8f47 */}
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2.5 bg-[#0B0F19] px-4 py-1.5 rounded-full border border-[#1E2A45]">
               <div className="w-6 h-6 rounded-full bg-slate-800 text-amber-400 flex items-center justify-center text-xs font-bold border border-amber-400/40">
-                О
+                {user.fullName ? user.fullName[0] : 'U'}
               </div>
               <div className="text-left">
                 <div className="text-xs font-bold text-slate-100">{user.fullName}</div>
