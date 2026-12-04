@@ -16,7 +16,6 @@ export interface VacationRequest {
 
 const MAX_CAP = 24;
 
-// Допоміжна функція нормалізації дати до початку дня UTC/Local
 export function parsePureDate(dateStr: string): number {
   const parts = dateStr.split('-');
   if (parts.length === 3) {
@@ -77,6 +76,7 @@ export function validateOccupancy(
   existingRequests: VacationRequest[],
   currentUserId: string
 ) {
+  // Враховуємо як схвалені (approved), так і заявки на погодженні (pending)
   const activeBookings = existingRequests.filter(
     (r) => r.status !== 'rejected' && r.user_id !== currentUserId
   );
@@ -123,7 +123,7 @@ export function validateOccupancy(
     if (hasFirstWeekBooking) {
       return {
         isValid: false,
-        error: 'На перший тиждень місяця (1–7 число) вже є бронювання від іншого співробітника. Ліміт — 1 людина.',
+        error: 'На перший тиждень місяця (1–7 число) вже є бронювання або заявка на погодженні від іншого співробітника. Ліміт — 1 людина!',
       };
     }
   }
@@ -132,13 +132,12 @@ export function validateOccupancy(
 }
 
 /**
- * ТОЧНИЙ ПРІОРИТЕТ СТИЛІВ:
- * 1. Заблоковано (місяць закрито)
- * 2. 4/4 Занято (Червоний)
- * 3. 3/4 Занято (Жовто-оранжевий)
- * 4. Бронювання є від 1 до 2 осіб (ЗЕЛЕНИЙ - перекриває і перший тиждень, і точні дати початку!)
- * 5. Поточний вибір у формі (Жовтий)
- * 6. Вільний 1-й тиждень (Фіолетовий)
+ * ОНОВЛЕНИЙ РОЗРАХУНОК КОЛЬОРІВ:
+ * - 1–7 числа: 1 людина = ЧЕРВОНИЙ КОЛІР (ліміт вичерпано)
+ * - Інші дні:
+ *    - 1–2 людини = Зелений
+ *    - 3 людини = Помаранчевий
+ *    - 4 людини = Червоний
  */
 export function getDayStatusColor(
   date: Date,
@@ -153,8 +152,15 @@ export function getDayStatusColor(
     return 'bg-[#0B0F19]/70 text-slate-600 border-[#1E2A45]/30 cursor-not-allowed';
   }
 
+  // Тимчасовий вибір у формі (Жовтий)
+  if (isSelected || isInRange) {
+    return 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-400/30 rounded-lg scale-105 z-10';
+  }
+
   const day = date.getDate();
   const time = new Date(year, month, day).getTime();
+
+  // Враховуємо і 'approved', і 'pending'
   const activeBookings = requests.filter((r) => r.status !== 'rejected');
 
   const count = activeBookings.filter((req) => {
@@ -163,30 +169,33 @@ export function getDayStatusColor(
     return time >= rStart && time <= rEnd;
   }).length;
 
-  // 1. Занято 4/4
-  if (count >= 4) {
-    return 'bg-rose-600/80 text-white border-rose-500 font-bold cursor-not-allowed rounded-lg';
+  const isFirstWeek = day >= 1 && day <= 7;
+
+  // 1. Для 1–7 числа: якщо є хоч 1 бронювання — відразу ЧЕРВОНИЙ (ліміт 1 людина)
+  if (isFirstWeek && count >= 1) {
+    return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  // 2. Занято 3/4
-  if (count === 3) {
-    return 'bg-amber-500/80 text-slate-950 border-amber-400 font-bold rounded-lg';
+  // 2. Для звичайних днів (8–31): якщо 4 або більше — ЧЕРВОНИЙ
+  if (!isFirstWeek && count >= 4) {
+    return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  // 3. Є БРОНЮВАННЯ (1–2 люди) — ЗАВЖДИ ЗЕЛЕНИЙ! (Включаючи 1, 8, 15, 22 числа)
-  if (count > 0 && count < 3) {
+  // 3. 3 людини — ПОМАРАНЧЕВИЙ (для днів 8–31)
+  if (!isFirstWeek && count === 3) {
+    return 'bg-amber-500 text-slate-950 border-amber-400 font-bold rounded-lg shadow-sm';
+  }
+
+  // 4. 1–2 людини — ЗЕЛЕНИЙ (для днів 8–31)
+  if (!isFirstWeek && count > 0 && count < 3) {
     return 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold rounded-lg shadow-sm';
   }
 
-  // 4. Поточний момент вибору у формі юзера
-  if (isSelected || isInRange) {
-    return 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-400/30 rounded-lg scale-105 z-10';
-  }
-
-  // 5. Перший тиждень місяця (тільки якщо день ВІЛЬНИЙ від бронювань)
-  if (day >= 1 && day <= 7) {
+  // 5. Вільний 1-й тиждень (0 броньовань) — ФІОЛЕТОВИЙ
+  if (isFirstWeek && count === 0) {
     return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-800/60 rounded-lg';
   }
 
+  // 6. Звичайний вільний день
   return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-cyan-500/60 rounded-lg';
 }

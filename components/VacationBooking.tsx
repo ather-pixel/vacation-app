@@ -162,12 +162,20 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               </select>
             </div>
 
+            {/* Оновлені плашки легенди */}
             <div className="flex flex-wrap gap-1.5 text-[11px]">
-              <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">Згідно з планом</span>
-              <span className="px-3 py-1 bg-amber-400 text-slate-950 font-bold rounded-full">Перенесено (1 місце)</span>
-              <span className="px-3 py-1 bg-purple-600 text-white font-bold rounded-full">Скасовано (1-й тиждень)</span>
-              <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">Чернетка (4/4)</span>
-              <span className="px-3 py-1 bg-[#0B0F19] text-slate-500 border border-[#1E2A45] rounded-full">Заблоковано</span>
+              <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
+                1–2 людини (Вільніше)
+              </span>
+              <span className="px-3 py-1 bg-amber-400 text-slate-950 font-bold rounded-full">
+                3 людини (1 місце)
+              </span>
+              <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
+                Червоний (Заповнено 4/4 або 1/1 у 1-й тижд.)
+              </span>
+              <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
+                1-й тиждень (Ліміт: 1 люд.)
+              </span>
             </div>
           </div>
 
@@ -231,7 +239,6 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
           </div>
         </div>
 
-        {/* Правий блок */}
         <div className="w-full xl:w-72 flex-shrink-0 space-y-4">
           <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
             <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
@@ -289,7 +296,6 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
             </form>
           </div>
 
-          {/* Список моїх відпусток з кнопкою Скасувати */}
           {activeMyRequests.length > 0 && (
             <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
