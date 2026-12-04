@@ -162,8 +162,8 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               </select>
             </div>
 
-            {/* Очищені плашки без дужок */}
-            <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {/* Оновлені плашки легенди згідно з вимогами */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
                 1–2 людини
               </span>
@@ -171,10 +171,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
                 3 людини
               </span>
               <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
-                Червоний
-              </span>
-              <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
-                1-й тиждень
+                4 людини (1-7 день/макс. 1, інші дні/макс. 4 люд.)
               </span>
             </div>
           </div>
@@ -183,10 +180,8 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
             {months.map((mName, mIdx) => {
               const isLocked = isMonthLocked(selectedYear, mIdx + 1);
               const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
-              
-              // Обчислюємо день тижня першого числа (0=Нд, 1=Пн ... 5=Пт, 6=Сб)
+
               const rawFirstDay = new Date(selectedYear, mIdx, 1).getDay();
-              // Переводимо до стандартного європейського формату (0=Пн, 1=Вт, 2=Ср, 3=Чт, 4=Пт, 5=Сб, 6=Нд)
               const firstDayOffset = rawFirstDay === 0 ? 6 : rawFirstDay - 1;
 
               return (
@@ -206,7 +201,6 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
                   </div>
 
                   <div className="grid grid-cols-7 gap-0.5 text-[10px] text-center">
-                    {/* Порожні клітинки для коректного дня тижня */}
                     {Array.from({ length: firstDayOffset }, (_, emptyIdx) => (
                       <div key={`empty-${emptyIdx}`} className="py-0.5" />
                     ))}
@@ -249,7 +243,8 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
           </div>
         </div>
 
-        <div className="w-full xl:w-72 flex-shrink-0 space-y-4">
+        {/* Розширений блок під обраний період і списки відпусток */}
+        <div className="w-full xl:w-[340px] flex-shrink-0 space-y-4">
           <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
             <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
 
@@ -311,19 +306,22 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
               <div className="space-y-2">
                 {activeMyRequests.map((req) => (
-                  <div key={req.id} className="p-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-1.5">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-200">
+                  <div key={req.id} className="p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2">
+                    {/* Розширена лінія: дати в один рядок та компактна плашка статусу */}
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="font-bold text-slate-200 whitespace-nowrap text-[11px]">
                         {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
                       </span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        req.status === 'approved' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
+                        req.status === 'approved' 
+                          ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' 
+                          : 'bg-amber-950 text-amber-400 border border-amber-800'
                       }`}>
                         {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center pt-1 border-t border-[#1E2A45]/60">
-                      <span className="text-slate-400 text-[11px]">{req.days_count} дн.</span>
+                    <div className="flex justify-between items-center pt-1.5 border-t border-[#1E2A45]/60">
+                      <span className="text-slate-400 text-[11px] font-medium">{req.days_count} дн.</span>
                       <button
                         onClick={() => {
                           if (confirm('Ви впевнені, що хочете скасувати та видалити цю відпустку?')) {
