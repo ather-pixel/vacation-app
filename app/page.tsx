@@ -39,28 +39,36 @@ export default function Home() {
 
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
 
-  // Отримання даних з вашого сервера
+  // Отримання повного стану з сервера (заявки + користувачі + тімліди)
   const syncWithServer = async () => {
     try {
       const res = await fetch('/api/vacations', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        if (data.requests) {
-          setRequests(data.requests);
-        }
+        if (data.requests) setRequests(data.requests);
+        if (data.registeredUsers && data.registeredUsers.length > 0) setRegisteredUsers(data.registeredUsers);
+        if (data.leadEmails && data.leadEmails.length > 0) setLeadEmails(data.leadEmails);
       }
     } catch (err) {
       console.error('Помилка синхронізації:', err);
     }
   };
 
-  // Збереження даних на вашому сервері
-  const saveToServer = async (newRequests: VacationRequest[]) => {
+  // Відправка повного стану на сервер
+  const saveToServer = async (
+    newRequests = requests,
+    newUsers = registeredUsers,
+    newLeads = leadEmails
+  ) => {
     try {
       await fetch('/api/vacations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requests: newRequests }),
+        body: JSON.stringify({
+          requests: newRequests,
+          registeredUsers: newUsers,
+          leadEmails: newLeads,
+        }),
       });
     } catch (err) {
       console.error('Помилка збереження:', err);
@@ -69,12 +77,7 @@ export default function Home() {
 
   useEffect(() => {
     try {
-      const localUsers = localStorage.getItem('vacation_users');
-      const localLeads = localStorage.getItem('vacation_leads');
       const localSession = localStorage.getItem('vacation_current_user');
-
-      if (localUsers) setRegisteredUsers(JSON.parse(localUsers));
-      if (localLeads) setLeadEmails(JSON.parse(localLeads));
       if (localSession) setUser(JSON.parse(localSession));
     } catch (e) {
       console.error(e);
@@ -83,10 +86,19 @@ export default function Home() {
     }
 
     syncWithServer();
-    // Опитування сервера кожні 2 секунди
     const interval = setInterval(syncWithServer, 2000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (isLoaded) {
+      if (user) {
+        localStorage.setItem('vacation_current_user', JSON.stringify(user));
+      } else {
+        localStorage.removeItem('vacation_current_user');
+      }
+    }
+  }, [user, isLoaded]);
 
   const handleAddRequest = async (reqData: Omit<VacationRequest, 'id' | 'status'>) => {
     const autoApprove = !reqData.uses_advance && !reqData.is_first_week;
@@ -97,28 +109,52 @@ export default function Home() {
     };
     const updated = [...requests, newReq];
     setRequests(updated);
-    await saveToServer(updated);
+    await saveToServer(updated, registeredUsers, leadEmails);
   };
 
   const handleApprove = async (id: string) => {
     const updated = requests.map((r) => (r.id === id ? { ...r, status: 'approved' as const } : r));
     setRequests(updated);
-    await saveToServer(updated);
+    await saveToServer(updated, registeredUsers, leadEmails);
   };
 
   const handleReject = async (id: string, comment: string) => {
     const updated = requests.map((r) => (r.id === id ? { ...r, status: 'rejected' as const, lead_comment: comment } : r));
     setRequests(updated);
-    await saveToServer(updated);
+    await saveToServer(updated, registeredUsers, leadEmails);
   };
 
   const handleCancelOrDeleteRequest = async (id: string) => {
     const updated = requests.filter((r) => r.id !== id);
     setRequests(updated);
-    await saveToServer(updated);
+    await saveToServer(updated, registeredUsers, leadEmails);
   };
 
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  const handleGrantLeadRole = async (email: string) => {
+    const clean = email.trim().toLowerCase();
+    if (!leadEmails.includes(clean)) {
+      const updatedLeads = [...leadEmails, clean];
+      setLeadEmails(updatedLeads);
+      await saveToServer(requests, registeredUsers, updatedLeads);
+    }
+  };
+
+  const handleRemoveLeadRole = async (email: string) => {
+    const updatedLeads = leadEmails.filter((e) => e !== email);
+    setLeadEmails(updatedLeads);
+    await saveToServer(requests, registeredUsers, updatedLeads);
+  };
+
+  const handleDeleteUser = async (email: string) => {
+    const updatedUsers = registeredUsers.filter((u) => u.email !== email);
+    const updatedLeads = leadEmails.filter((e) => e !== email);
+    setRegisteredUsers(updatedUsers);
+    setLeadEmails(updatedLeads);
+    if (user && user.email === email) setUser(null);
+    await saveToServer(requests, updatedUsers, updatedLeads);
+  };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     setAuthSuccess(null);
@@ -136,10 +172,10 @@ export default function Home() {
         password: passwordInput,
         hireDate: hireDateInput,
       };
-      const updated = [...registeredUsers, newUser];
-      setRegisteredUsers(updated);
-      localStorage.setItem('vacation_users', JSON.stringify(updated));
+      const updatedUsers = [...registeredUsers, newUser];
+      setRegisteredUsers(updatedUsers);
       setUser({ email: newUser.email, fullName: newUser.fullName, hireDate: newUser.hireDate });
+      await saveToServer(requests, updatedUsers, leadEmails);
     } else {
       const found = registeredUsers.find((u) => u.email === cleanEmail);
       if (!found) {
@@ -269,9 +305,9 @@ export default function Home() {
               onApprove={handleApprove}
               onReject={handleReject}
               onDeleteRequest={handleCancelOrDeleteRequest}
-              onGrantLeadRole={(email) => setLeadEmails((prev) => [...prev, email])}
-              onRemoveLeadRole={(email) => setLeadEmails((prev) => prev.filter((e) => e !== email))}
-              onDeleteUser={(email) => setRegisteredUsers((prev) => prev.filter((u) => u.email !== email))}
+              onGrantLeadRole={handleGrantLeadRole}
+              onRemoveLeadRole={handleRemoveLeadRole}
+              onDeleteUser={handleDeleteUser}
               leadEmails={leadEmails}
             />
           )}
