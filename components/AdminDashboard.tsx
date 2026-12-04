@@ -8,6 +8,7 @@ interface AdminDashboardProps {
   onApprove: (id: string) => void;
   onReject: (id: string, comment: string) => void;
   onGrantLeadRole: (email: string) => void;
+  onRemoveLeadRole: (email: string) => void;
   leadEmails: string[];
 }
 
@@ -16,6 +17,7 @@ export default function AdminDashboard({
   onApprove,
   onReject,
   onGrantLeadRole,
+  onRemoveLeadRole,
   leadEmails,
 }: AdminDashboardProps) {
   const [newLeadEmail, setNewLeadEmail] = useState('');
@@ -26,17 +28,16 @@ export default function AdminDashboard({
     if (!newLeadEmail) return;
     onGrantLeadRole(newLeadEmail.trim().toLowerCase());
     setNewLeadEmail('');
-    alert(`Роль Тімліда успішно надано для ${newLeadEmail}`);
   };
 
   return (
     <div className="space-y-8">
-      {/* 1. Управління ролями */}
+      {/* 1. Управління ролями Тімлідів */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <h3 className="text-base font-bold text-slate-900 mb-2">Надати роль Тімліда</h3>
-        <p className="text-xs text-slate-500 mb-4">Введіть email співробітника, якому потрібно надати доступ до погодження</p>
+        <h3 className="text-base font-bold text-slate-900 mb-1">Управління Тімлідами</h3>
+        <p className="text-xs text-slate-500 mb-4">Додавайте пошти нових Тімлідів або видаляйте помилкові доступи</p>
         
-        <form onSubmit={handleGrant} className="flex gap-2 max-w-md">
+        <form onSubmit={handleGrant} className="flex gap-2 max-w-md mb-4">
           <input
             type="email"
             placeholder="lead@company.com"
@@ -45,17 +46,28 @@ export default function AdminDashboard({
             className="flex-1 px-3.5 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
             required
           />
-          <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800">
+          <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800 transition">
             Надати доступ
           </button>
         </form>
 
-        <div className="mt-4">
-          <span className="text-xs font-semibold text-slate-700">Активні Тімліди:</span>
-          <div className="flex flex-wrap gap-2 mt-1">
+        <div>
+          <span className="text-xs font-semibold text-slate-700 block mb-2">Активні Тімліди:</span>
+          <div className="flex flex-wrap gap-2">
             {leadEmails.map((email) => (
-              <span key={email} className="px-2.5 py-1 bg-slate-100 text-slate-800 rounded-full text-xs font-mono">
+              <span
+                key={email}
+                className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-800 rounded-full text-xs font-mono border border-slate-200"
+              >
                 {email}
+                <button
+                  type="button"
+                  onClick={() => onRemoveLeadRole(email)}
+                  className="text-slate-400 hover:text-rose-600 font-bold text-sm leading-none ml-1 focus:outline-none transition"
+                  title="Видалити роль Тімліда"
+                >
+                  ×
+                </button>
               </span>
             ))}
           </div>
@@ -112,20 +124,20 @@ export default function AdminDashboard({
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => onApprove(req.id)}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium"
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium transition"
                           >
                             Апрув
                           </button>
                           <input
                             type="text"
-                            placeholder="Причина відмови..."
+                            placeholder="Причина..."
                             value={rejectComment[req.id] || ''}
                             onChange={(e) => setRejectComment({ ...rejectComment, [req.id]: e.target.value })}
-                            className="px-2 py-1 border rounded text-xs w-32"
+                            className="px-2 py-1 border rounded text-xs w-28"
                           />
                           <button
                             onClick={() => onReject(req.id, rejectComment[req.id] || 'Відхилено Тімлідом')}
-                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-medium"
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-medium transition"
                           >
                             Відхилити
                           </button>

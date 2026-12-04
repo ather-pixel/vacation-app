@@ -16,8 +16,7 @@ export interface VacationRequest {
 const MAX_CAP = 24;
 
 /**
- * Перевірка, чи заблоковано місяць для бронювання (правило 20-го числа).
- * Бронювання на місяць M можливе тільки до 20 числа місяця M-1 (23:59).
+ * Перевірка заблокованості місяця (правило 20-го числа)
  */
 export function isMonthLocked(targetYear: number, targetMonth: number, now: Date = new Date()): boolean {
   const deadline = new Date(targetYear, targetMonth - 1, 20, 23, 59, 59);
@@ -48,7 +47,7 @@ export function calculateVacationBalances(hireDateStr: string, usedDaysCount: nu
 }
 
 /**
- * Валідація лімітів: 4 людини на день + 1 людина на 1-й тиждень (1-7 числа)
+ * Валідація лімітів: 4 людини на день + 1 людина на 1-й тиждень
  */
 export function validateOccupancy(
   startDate: Date,
@@ -110,7 +109,7 @@ export function validateOccupancy(
 }
 
 /**
- * Стилізація комірки календаря
+ * Стилізація комірки календаря (з чітким підсвічуванням всього діапазону)
  */
 export function getDayStatusColor(
   date: Date,
@@ -126,11 +125,17 @@ export function getDayStatusColor(
     return 'bg-slate-200 text-slate-400 border-slate-300 cursor-not-allowed';
   }
 
-  // 2. Виділення обраного діапазону
-  if (isSelected) return 'bg-indigo-600 text-white border-indigo-700 font-bold shadow';
-  if (isInRange) return 'bg-indigo-100 text-indigo-900 border-indigo-300 font-semibold';
+  // 2. Підсвітка обраних дат (Початок / Кінець)
+  if (isSelected) {
+    return 'bg-indigo-600 text-white border-indigo-700 font-bold shadow-md scale-105 z-10';
+  }
 
-  // 3. Статуси зайнятості
+  // 3. Підсвітка всіх днів УСЕРЕДИНІ ДІАПАЗОНУ
+  if (isInRange) {
+    return 'bg-indigo-200 text-indigo-950 border-indigo-400 font-bold';
+  }
+
+  // 4. Статуси зайнятості та першого тижня
   const day = date.getDate();
   const time = date.getTime();
   const activeBookings = requests.filter((r) => r.status !== 'rejected');

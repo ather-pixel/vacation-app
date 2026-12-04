@@ -28,7 +28,6 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
     'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
   ];
 
-  // Клік по даті у сітці календаря
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
     if (isLocked) {
       setErrorMessage('Заявки на цей місяць можна було подавати до 20 числа попереднього місяця включно. Доступ закрито!');
@@ -39,12 +38,12 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    // Перший клік або перезапуск вибору
+    // Перший клік або вибір заново
     if (!startDate || (startDate && endDate)) {
       setStartDate(dateStr);
       setEndDate('');
     } else {
-      // Другий клік (дати підряд)
+      // Другий клік — обираємо діапазон
       if (new Date(dateStr) < new Date(startDate)) {
         setStartDate(dateStr);
         setEndDate('');
@@ -72,9 +71,8 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
       return;
     }
 
-    // Перевірка дедлайну 20-го числа для обраного місяця
     if (isMonthLocked(start.getFullYear(), start.getMonth())) {
-      setErrorMessage('Заявки на цей місяць можна було подавати до 20 числа попереднього місяця включно. Доступ закрито!');
+      setErrorMessage('Заявки на цей місяць можна було подавати до 20 числа попереднього місяця включно.');
       return;
     }
 
@@ -82,7 +80,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
     const daysRequested = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
     if (daysRequested > balances.totalAvailable) {
-      setErrorMessage(`Перевищено доступний баланс! Запитано: ${daysRequested} дн., доступно: ${balances.totalAvailable} дн. (макс. 24).`);
+      setErrorMessage(`Перевищено доступний баланс! Запитано: ${daysRequested} дн., доступно: ${balances.totalAvailable} дн.`);
       return;
     }
 
@@ -114,7 +112,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
   return (
     <div className="space-y-8">
-      {/* Баланс днів */}
+      {/* Віджет балансу */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl">
           <span className="text-xs font-semibold uppercase text-emerald-800">Нараховано (факт)</span>
@@ -137,7 +135,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
         </div>
       </div>
 
-      {/* Сітка 12 місяців із кнопкою вибору року */}
+      {/* Календар 12 місяців із коректним підсвічуванням діапазону */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex items-center gap-3">
@@ -158,7 +156,8 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
             <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded">🟨 1 місце</span>
             <span className="px-2 py-0.5 bg-rose-200 text-rose-900 rounded font-bold">🟥 Занято (4/4)</span>
             <span className="px-2 py-0.5 bg-purple-100 text-purple-900 rounded">🟪 1-й тиждень</span>
-            <span className="px-2 py-0.5 bg-slate-200 text-slate-600 rounded">⬛ Заблоковано (після 20-го)</span>
+            <span className="px-2 py-0.5 bg-indigo-200 text-indigo-950 rounded font-bold">🟦 Обраний період</span>
+            <span className="px-2 py-0.5 bg-slate-200 text-slate-600 rounded">⬛ Заблоковано</span>
           </div>
         </div>
 
@@ -186,13 +185,20 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
                     const isStart = startDate === formattedStr;
                     const isEnd = endDate === formattedStr;
-                    const isInRange =
-                      startDate &&
-                      endDate &&
-                      new Date(formattedStr) >= new Date(startDate) &&
-                      new Date(formattedStr) <= new Date(endDate);
+                    const isSelected = isStart || isEnd;
 
-                    const colorClass = getDayStatusColor(dateObj, requests, isStart || isEnd, Boolean(isInRange));
+                    // Обчислення, чи лежить дата всередині обраного діапазону
+                    let isInRange = false;
+                    if (startDate && endDate) {
+                      const tCur = new Date(formattedStr).getTime();
+                      const tStart = new Date(startDate).getTime();
+                      const tEnd = new Date(endDate).getTime();
+                      const minT = Math.min(tStart, tEnd);
+                      const maxT = Math.max(tStart, tEnd);
+                      isInRange = tCur > minT && tCur < maxT;
+                    }
+
+                    const colorClass = getDayStatusColor(dateObj, requests, isSelected, isInRange);
 
                     return (
                       <div
@@ -211,7 +217,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
         </div>
       </div>
 
-      {/* Форма підтвердження діапазону */}
+      {/* Форма відправки */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
         <h3 className="text-base font-bold text-slate-900 mb-4">Обраний період відпустки</h3>
 
