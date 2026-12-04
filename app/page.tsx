@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
 import { VacationRequest } from '../lib/vacationRules';
+import { fetchRemoteRequests, saveRemoteRequests } from '../lib/syncService';
 
 interface RegisteredUser {
   email: string;
@@ -18,9 +19,6 @@ const DEFAULT_USERS: RegisteredUser[] = [
   { email: 'user3@checkbox.ua', fullName: 'Марія Мельник', password: 'password123', hireDate: '2024-03-10' },
   { email: 'user4@checkbox.ua', fullName: 'Сергій Ткаченко', password: 'password123', hireDate: '2024-04-05' },
 ];
-
-// Безкоштовне хмарне сховище для миттєвої синхронізації між різними ноутбуками
-const SYNC_API_URL = 'https://api.myjson.online/v1/records/48366e4d-7a6c-482a-a9e9-7c8d9a101112';
 
 export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -42,63 +40,63 @@ export default function Home() {
 
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
 
-  // Синхронізація з хмарою при старті та кожні 5 секунд
+  // Початкове завантаження та періодична синхронізація через мережу Інтернет (кожні 3 сек)
   useEffect(() => {
-    const fetchCloudData = async () => {
-      try {
-        const localReqs = localStorage.getItem('vacation_requests');
-        if (localReqs) setRequests(JSON.parse(localReqs));
-
-        const localUsers = localStorage.getItem('vacation_users');
-        if (localUsers) setRegisteredUsers(JSON.parse(localUsers));
-
-        const localLeads = localStorage.getItem('vacation_leads');
-        if (localLeads) setLeadEmails(JSON.parse(localLeads));
-
-        const localSession = localStorage.getItem('vacation_current_user');
-        if (localSession) setUser(JSON.parse(localSession));
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setIsLoaded(true);
+    const syncWithServer = async () => {
+      const remoteData = await fetchRemoteRequests();
+      if (remoteData && remoteData.length > 0) {
+        setRequests(remoteData);
       }
     };
 
-    fetchCloudData();
+    try {
+      const localUsers = localStorage.getItem('vacation_users');
+      const localLeads = localStorage.getItem('vacation_leads');
+      const localSession = localStorage.getItem('vacation_current_user');
 
-    // Автоматичне фонове оновлення даних між різними пристроями
-    const interval = setInterval(() => {
-      const localReqs = localStorage.getItem('vacation_requests');
-      if (localReqs) {
-        const parsed = JSON.parse(localReqs);
-        setRequests(parsed);
-      }
-    }, 3000);
+      if (localUsers) setRegisteredUsers(JSON.parse(localUsers));
+      if (localLeads) setLeadEmails(JSON.parse(localLeads));
+      if (localSession) setUser(JSON.parse(localSession));
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoaded(true);
+    }
 
+    syncWithServer();
+    const interval = setInterval(syncWithServer, 3000);
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    if (isLoaded) localStorage.setItem('vacation_users', JSON.stringify(registeredUsers));
-  }, [registeredUsers, isLoaded]);
+  const handleAddRequest = async (reqData: Omit<VacationRequest, 'id' | 'status'>) => {
+    const autoApprove = !reqData.uses_advance && !reqData.is_first_week;
+    const newReq: VacationRequest = {
+      ...reqData,
+      id: String(Date.now()),
+      status: autoApprove ? 'approved' : 'pending',
+    };
+    const updated = [...requests, newReq];
+    setRequests(updated);
+    await saveRemoteRequests(updated); // Відправка в мережу Інтернет
+  };
 
-  useEffect(() => {
-    if (isLoaded) localStorage.setItem('vacation_leads', JSON.stringify(leadEmails));
-  }, [leadEmails, isLoaded]);
+  const handleApprove = async (id: string) => {
+    const updated = requests.map((r) => (r.id === id ? { ...r, status: 'approved' as const } : r));
+    setRequests(updated);
+    await saveRemoteRequests(updated);
+  };
 
-  useEffect(() => {
-    if (isLoaded) localStorage.setItem('vacation_requests', JSON.stringify(requests));
-  }, [requests, isLoaded]);
+  const handleReject = async (id: string, comment: string) => {
+    const updated = requests.map((r) => (r.id === id ? { ...r, status: 'rejected' as const, lead_comment: comment } : r));
+    setRequests(updated);
+    await saveRemoteRequests(updated);
+  };
 
-  useEffect(() => {
-    if (isLoaded) {
-      if (user) {
-        localStorage.setItem('vacation_current_user', JSON.stringify(user));
-      } else {
-        localStorage.removeItem('vacation_current_user');
-      }
-    }
-  }, [user, isLoaded]);
+  const handleCancelOrDeleteRequest = async (id: string) => {
+    const updated = requests.filter((r) => r.id !== id);
+    setRequests(updated);
+    await saveRemoteRequests(updated);
+  };
 
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,91 +104,37 @@ export default function Home() {
     setAuthSuccess(null);
     const cleanEmail = emailInput.trim().toLowerCase();
 
-    if (authMode === 'reset') {
-      const exists = registeredUsers.some((u) => u.email === cleanEmail);
-      if (!exists) {
-        setAuthError('Акаунт з такою поштою не знайдено.');
-        return;
-      }
-
-      setRegisteredUsers((prev) => prev.filter((u) => u.email !== cleanEmail));
-      setAuthSuccess('Акаунт успішно скинуто!');
-      setAuthMode('register');
-      return;
-    }
-
     if (authMode === 'register') {
       const existing = registeredUsers.find((u) => u.email === cleanEmail);
       if (existing) {
         setAuthError('Користувач із цією поштою вже зареєстрований!');
         return;
       }
-
       const newUser: RegisteredUser = {
         email: cleanEmail,
         fullName: fullNameInput.trim() || cleanEmail,
         password: passwordInput,
         hireDate: hireDateInput,
       };
-
-      setRegisteredUsers((prev) => [...prev, newUser]);
+      const updated = [...registeredUsers, newUser];
+      setRegisteredUsers(updated);
+      localStorage.setItem('vacation_users', JSON.stringify(updated));
       setUser({ email: newUser.email, fullName: newUser.fullName, hireDate: newUser.hireDate });
     } else {
       const found = registeredUsers.find((u) => u.email === cleanEmail);
       if (!found) {
-        setAuthError('Користувача не знайдено. Зареєструйтесь через вкладку Реєстрація.');
+        setAuthError('Користувача не знайдено.');
         return;
       }
-
       if (found.password && found.password !== passwordInput) {
         setAuthError('Невірний пароль!');
         return;
       }
-
       setUser({ email: found.email, fullName: found.fullName, hireDate: found.hireDate });
     }
   };
 
   const isLead = user && leadEmails.includes(user.email);
-
-  const handleAddRequest = (reqData: Omit<VacationRequest, 'id' | 'status'>) => {
-    const autoApprove = !reqData.uses_advance && !reqData.is_first_week;
-    const newReq: VacationRequest = {
-      ...reqData,
-      id: String(Date.now()),
-      status: autoApprove ? 'approved' : 'pending',
-    };
-    setRequests((prev) => [...prev, newReq]);
-  };
-
-  const handleApprove = (id: string) => {
-    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'approved' } : r)));
-  };
-
-  const handleReject = (id: string, comment: string) => {
-    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'rejected', lead_comment: comment } : r)));
-  };
-
-  const handleCancelOrDeleteRequest = (id: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
-  };
-
-  const handleGrantLeadRole = (email: string) => {
-    const clean = email.trim().toLowerCase();
-    if (!leadEmails.includes(clean)) {
-      setLeadEmails((prev) => [...prev, clean]);
-    }
-  };
-
-  const handleRemoveLeadRole = (email: string) => {
-    setLeadEmails((prev) => prev.filter((e) => e !== email));
-  };
-
-  const handleDeleteUser = (email: string) => {
-    setRegisteredUsers((prev) => prev.filter((u) => u.email !== email));
-    setLeadEmails((prev) => prev.filter((e) => e !== email));
-    if (user && user.email === email) setUser(null);
-  };
 
   if (!isLoaded) return null;
 
@@ -201,42 +145,18 @@ export default function Home() {
           <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
             <button
               type="button"
-              onClick={() => { setAuthMode('login'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2.5 rounded-xl transition ${
-                authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
-              }`}
+              onClick={() => setAuthMode('login')}
+              className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
             >
               Вхід
             </button>
             <button
               type="button"
-              onClick={() => { setAuthMode('register'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2.5 rounded-xl transition ${
-                authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
-              }`}
+              onClick={() => setAuthMode('register')}
+              className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
             >
               Реєстрація
             </button>
-            <button
-              type="button"
-              onClick={() => { setAuthMode('reset'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2.5 rounded-xl transition ${
-                authMode === 'reset' ? 'bg-rose-950/80 text-rose-300 border border-rose-800' : 'text-slate-500 hover:text-rose-400'
-              }`}
-            >
-              Скинути
-            </button>
-          </div>
-
-          <div>
-            <h2 className="text-xl font-black text-white">
-              {authMode === 'login' && 'Авторизація в порталі ShiftON'}
-              {authMode === 'register' && 'Реєстрація співробітника'}
-              {authMode === 'reset' && 'Скидання акаунту'}
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Введіть пошту та пароль для входу в портал
-            </p>
           </div>
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
@@ -244,71 +164,44 @@ export default function Home() {
               <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
               <input
                 type="email"
-                placeholder="name@checkbox.ua"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none"
+                required
+              />
+            </div>
+            {authMode === 'register' && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ</label>
+                <input
+                  type="text"
+                  value={fullNameInput}
+                  onChange={(e) => setFullNameInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none"
+                  required
+                />
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none"
                 required
               />
             </div>
 
-            {authMode === 'register' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
-                <input
-                  type="text"
-                  placeholder="Олексій Шалда"
-                  value={fullNameInput}
-                  onChange={(e) => setFullNameInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                  required
-                />
-              </div>
-            )}
+            {authError && <div className="p-3 bg-rose-950/60 text-rose-300 text-xs rounded-xl">{authError}</div>}
 
-            {authMode !== 'reset' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
-                <input
-                  type="password"
-                  placeholder="Вкажіть пароль"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                  required
-                />
-              </div>
-            )}
-
-            {authError && (
-              <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl font-medium">
-                {authError}
-              </div>
-            )}
-
-            {authSuccess && (
-              <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl font-medium">
-                {authSuccess}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className={`w-full py-3 text-slate-950 font-bold text-sm rounded-xl transition ${
-                authMode === 'reset' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-cyan-500 hover:bg-cyan-400'
-              }`}
-            >
-              {authMode === 'login' && 'Увійти'}
-              {authMode === 'register' && 'Зареєструватися'}
-              {authMode === 'reset' && 'Скинути'}
+            <button type="submit" className="w-full py-3 bg-cyan-500 text-slate-950 font-bold text-sm rounded-xl">
+              {authMode === 'login' ? 'Увійти' : 'Зареєструватися'}
             </button>
           </form>
         </div>
-
-        <footer className="py-2 text-center">
-          <span className="text-[11px] font-mono text-slate-500">
-            ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
-          </span>
+        <footer className="py-2 text-center text-[11px] font-mono text-slate-500">
+          ShiftON build: <span className="text-cyan-400">{commitHash}</span>
         </footer>
       </main>
     );
@@ -318,36 +211,17 @@ export default function Home() {
     <main className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col justify-between">
       <div>
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
-          <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
-            
+          <div className="max-w-[1500px] mx-auto px-4 py-3 flex justify-between items-center">
             <div className="flex items-center gap-3">
-              <div className="text-2xl font-black italic tracking-tighter bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent px-1">
-                У
-              </div>
-              <div className="leading-tight">
-                <div className="text-xs font-semibold text-slate-300 tracking-wide">Підтримці</div>
-                <div className="text-base font-black text-white tracking-wider">ShiftON</div>
+              <div className="text-2xl font-black italic bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent">У</div>
+              <div>
+                <div className="text-xs font-semibold text-slate-300">Підтримці</div>
+                <div className="text-base font-black text-white">ShiftON</div>
               </div>
             </div>
-
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2.5 bg-[#0B0F19] px-4 py-1.5 rounded-full border border-[#1E2A45]">
-                <div className="w-6 h-6 rounded-full bg-slate-800 text-amber-400 flex items-center justify-center text-xs font-bold border border-amber-400/40">
-                  {user.fullName ? user.fullName[0] : 'U'}
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold text-slate-100">{user.fullName}</div>
-                  <div className="text-[10px] text-slate-400 font-mono">{user.email}</div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  setUser(null);
-                  localStorage.removeItem('vacation_current_user');
-                }}
-                className="px-4 py-1.5 bg-[#0B0F19] hover:bg-rose-950/40 text-rose-300 rounded-full text-xs font-bold border border-[#1E2A45] hover:border-rose-800/60 transition"
-              >
+              <span className="text-xs font-bold">{user.fullName} ({user.email})</span>
+              <button onClick={() => setUser(null)} className="px-3 py-1 bg-rose-950 text-rose-300 rounded-full text-xs font-bold border border-rose-800">
                 Вийти
               </button>
             </div>
@@ -357,36 +231,17 @@ export default function Home() {
         <div className="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-6">
           {isLead && (
             <div className="flex gap-2 border-b border-[#1E2A45] pb-4">
-              <button
-                onClick={() => setActiveTab('booking')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                  activeTab === 'booking'
-                    ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/10'
-                    : 'bg-[#101726] text-slate-400 border border-[#1E2A45] hover:text-white'
-                }`}
-              >
+              <button onClick={() => setActiveTab('booking')} className={`px-4 py-2 rounded-xl text-xs font-bold ${activeTab === 'booking' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400'}`}>
                 👁️ Календар відпусток
               </button>
-              <button
-                onClick={() => setActiveTab('admin')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                  activeTab === 'admin'
-                    ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/10'
-                    : 'bg-[#101726] text-slate-400 border border-[#1E2A45] hover:text-white'
-                }`}
-              >
+              <button onClick={() => setActiveTab('admin')} className={`px-4 py-2 rounded-xl text-xs font-bold ${activeTab === 'admin' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400'}`}>
                 ⚙️ До Тімлідської (Погодження)
               </button>
             </div>
           )}
 
           {activeTab === 'booking' || !isLead ? (
-            <VacationBooking
-              user={user}
-              requests={requests}
-              onAddRequest={handleAddRequest}
-              onCancelRequest={handleCancelOrDeleteRequest}
-            />
+            <VacationBooking user={user} requests={requests} onAddRequest={handleAddRequest} onCancelRequest={handleCancelOrDeleteRequest} />
           ) : (
             <AdminDashboard
               requests={requests}
@@ -394,19 +249,17 @@ export default function Home() {
               onApprove={handleApprove}
               onReject={handleReject}
               onDeleteRequest={handleCancelOrDeleteRequest}
-              onGrantLeadRole={handleGrantLeadRole}
-              onRemoveLeadRole={handleRemoveLeadRole}
-              onDeleteUser={handleDeleteUser}
+              onGrantLeadRole={(email) => setLeadEmails((prev) => [...prev, email])}
+              onRemoveLeadRole={(email) => setLeadEmails((prev) => prev.filter((e) => e !== email))}
+              onDeleteUser={(email) => setRegisteredUsers((prev) => prev.filter((u) => u.email !== email))}
               leadEmails={leadEmails}
             />
           )}
         </div>
       </div>
 
-      <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8">
-        <span className="text-[11px] font-mono text-slate-500">
-          ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
-        </span>
+      <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono text-slate-500">
+        ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
       </footer>
     </main>
   );
