@@ -43,7 +43,7 @@ export default function AdminDashboard({
   return (
     <div className="space-y-6">
       {/* 1. Управління Тімлідами */}
-      <div className="p-6 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Управління Тімлідами</h3>
         <p className="text-xs text-slate-400 mb-4">Вкажіть email співробітника для надання прав погодження</p>
         
@@ -53,10 +53,10 @@ export default function AdminDashboard({
             placeholder="lead@company.com"
             value={newLeadEmail}
             onChange={(e) => setNewLeadEmail(e.target.value)}
-            className="flex-1 px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+            className="flex-1 px-3.5 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
             required
           />
-          <button type="submit" className="px-4 py-2.5 bg-[#1E2A45] hover:bg-slate-700 text-white font-bold text-sm rounded-xl border border-slate-600/50 transition">
+          <button type="submit" className="px-4 py-2 bg-[#1E2A45] hover:bg-slate-700 text-white font-bold text-xs rounded-xl border border-slate-600/50 transition">
             Надати доступ
           </button>
         </form>
@@ -85,7 +85,7 @@ export default function AdminDashboard({
       </div>
 
       {/* 2. Зареєстровані користувачі */}
-      <div className="p-6 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
         <p className="text-xs text-slate-400 mb-4">Керування акаунтами у системі</p>
 
@@ -125,7 +125,7 @@ export default function AdminDashboard({
       </div>
 
       {/* 3. Таблиця заявок */}
-      <div className="p-6 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-4">Вхідні заявки на відпустку</h3>
         
         {requests.length === 0 ? (

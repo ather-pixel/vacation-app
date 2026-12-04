@@ -121,7 +121,7 @@ export function getDayStatusColor(
   }
 
   if (isSelected) {
-    return 'bg-amber-400 text-slate-950 border-amber-300 font-extrabold shadow-lg shadow-amber-400/20 scale-105 z-10 rounded-full';
+    return 'bg-amber-400 text-slate-950 border-amber-300 font-extrabold shadow-lg scale-105 z-10 rounded-full';
   }
 
   if (isInRange) {
@@ -141,5 +141,5 @@ export function getDayStatusColor(
   if (day >= 1 && day <= 7) return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-900/60 rounded-lg';
   if (count >= 4) return 'bg-rose-900/50 text-rose-200 border-rose-700/70 font-bold cursor-not-allowed rounded-lg';
   if (count === 3) return 'bg-amber-900/40 text-amber-200 border-amber-700/60 hover:bg-amber-900/60 rounded-lg';
-  return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-slate-600 rounded-lg';
+  return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-slate-500 rounded-lg';
 }

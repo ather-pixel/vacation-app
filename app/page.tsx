@@ -313,21 +313,23 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-[#0B0F19] text-slate-100">
-      {/* Шапка профілю повністю відповідає скріншоту image_6.png */}
-      <header className="bg-[#101726]/80 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+      {/* Шапка профілю із точним дизайном брендингу: "УПідтримці SHiRON" */}
+      <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
+        <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+          
+          {/* Брендінг з image_ac8f47.png */}
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-cyan-500 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-cyan-500/20">
+            <div className="text-2xl font-black italic tracking-tighter bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent px-1">
               У
             </div>
-            <div>
-              <h1 className="text-sm font-extrabold text-white tracking-wide">УПідтримці <span className="text-cyan-400">ShiftON</span></h1>
-              <p className="text-[10px] text-slate-400">Портал графіків та відпусток</p>
+            <div className="leading-tight">
+              <div className="text-xs font-semibold text-slate-300 tracking-wide">Підтримці</div>
+              <div className="text-base font-black text-white tracking-wider">SHiRON</div>
             </div>
           </div>
 
+          {/* Правий блок користувача зі скріншоту image_ac8f47 */}
           <div className="flex items-center gap-3">
-            {/* Овальна плашка авторизованого юзера зі скріншоту */}
             <div className="flex items-center gap-2.5 bg-[#0B0F19] px-4 py-1.5 rounded-full border border-[#1E2A45]">
               <div className="w-6 h-6 rounded-full bg-slate-800 text-amber-400 flex items-center justify-center text-xs font-bold border border-amber-400/40">
                 О
@@ -338,7 +340,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Кнопка Вийти з рожевим текстом */}
             <button
               onClick={() => {
                 setUser(null);
@@ -352,7 +353,7 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+      <div className="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-6">
         {isLead && (
           <div className="flex gap-2 border-b border-[#1E2A45] pb-4">
             <button
