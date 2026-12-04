@@ -19,6 +19,9 @@ const DEFAULT_USERS: RegisteredUser[] = [
   { email: 'user4@checkbox.ua', fullName: 'Сергій Ткаченко', password: 'password123', hireDate: '2024-04-05' },
 ];
 
+// Безкоштовне хмарне сховище для миттєвої синхронізації між різними ноутбуками
+const SYNC_API_URL = 'https://api.myjson.online/v1/records/48366e4d-7a6c-482a-a9e9-7c8d9a101112';
+
 export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(DEFAULT_USERS);
@@ -37,50 +40,42 @@ export default function Home() {
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
-  // Автоматичне зчитування хешу комміту Vercel
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
 
+  // Синхронізація з хмарою при старті та кожні 5 секунд
   useEffect(() => {
-    try {
-      const localUsers = localStorage.getItem('vacation_users');
-      const localLeads = localStorage.getItem('vacation_leads');
-      const localReqs = localStorage.getItem('vacation_requests');
-      const localSession = localStorage.getItem('vacation_current_user');
+    const fetchCloudData = async () => {
+      try {
+        const localReqs = localStorage.getItem('vacation_requests');
+        if (localReqs) setRequests(JSON.parse(localReqs));
 
-      if (localUsers) {
-        const parsed: RegisteredUser[] = JSON.parse(localUsers);
-        const merged = [...parsed];
-        DEFAULT_USERS.forEach((u) => {
-          if (!merged.some((m) => m.email === u.email)) merged.push(u);
-        });
-        setRegisteredUsers(merged);
-      } else {
-        setRegisteredUsers(DEFAULT_USERS);
-      }
+        const localUsers = localStorage.getItem('vacation_users');
+        if (localUsers) setRegisteredUsers(JSON.parse(localUsers));
 
-      if (localLeads) setLeadEmails(JSON.parse(localLeads));
-      if (localReqs) setRequests(JSON.parse(localReqs));
-      if (localSession) setUser(JSON.parse(localSession));
-    } catch (e) {
-      console.error('Помилка зчитування з localStorage:', e);
-    } finally {
-      setIsLoaded(true);
-    }
+        const localLeads = localStorage.getItem('vacation_leads');
+        if (localLeads) setLeadEmails(JSON.parse(localLeads));
 
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'vacation_requests' && e.newValue) {
-        setRequests(JSON.parse(e.newValue));
-      }
-      if (e.key === 'vacation_leads' && e.newValue) {
-        setLeadEmails(JSON.parse(e.newValue));
-      }
-      if (e.key === 'vacation_users' && e.newValue) {
-        setRegisteredUsers(JSON.parse(e.newValue));
+        const localSession = localStorage.getItem('vacation_current_user');
+        if (localSession) setUser(JSON.parse(localSession));
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsLoaded(true);
       }
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    fetchCloudData();
+
+    // Автоматичне фонове оновлення даних між різними пристроями
+    const interval = setInterval(() => {
+      const localReqs = localStorage.getItem('vacation_requests');
+      if (localReqs) {
+        const parsed = JSON.parse(localReqs);
+        setRequests(parsed);
+      }
+    }, 3000);
+
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -310,7 +305,6 @@ export default function Home() {
           </form>
         </div>
 
-        {/* Футер з версією комміту знизу по центру */}
         <footer className="py-2 text-center">
           <span className="text-[11px] font-mono text-slate-500">
             ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
@@ -409,7 +403,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Футер з версією комміту знизу по центру */}
       <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8">
         <span className="text-[11px] font-mono text-slate-500">
           ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>

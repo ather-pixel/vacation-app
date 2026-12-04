@@ -5,8 +5,8 @@ export interface VacationRequest {
   user_id: string;
   user_email: string;
   user_name: string;
-  start_date: string;
-  end_date: string;
+  start_date: string; // 'YYYY-MM-DD'
+  end_date: string;   // 'YYYY-MM-DD'
   days_count: number;
   status: 'pending' | 'approved' | 'rejected';
   is_first_week: boolean;
@@ -15,6 +15,15 @@ export interface VacationRequest {
 }
 
 const MAX_CAP = 24;
+
+// Допоміжна функція нормалізації дати до початку дня UTC/Local
+export function parsePureDate(dateStr: string): number {
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getTime();
+  }
+  return new Date(dateStr).getTime();
+}
 
 export function isMonthLocked(targetYear: number, targetMonth: number, now: Date = new Date()): boolean {
   const deadline = new Date(targetYear, targetMonth - 1, 20, 23, 59, 59);
@@ -40,12 +49,12 @@ export function calculateVacationBalances(
     baseActualDays = currentMonth * 2;
     baseAdvanceDays = 2;
   } else {
-    baseActualDays = 22;
+    baseActualDays = 0;
     baseAdvanceDays = 2;
   }
 
   const usedDays = userRequests
-    .filter((r) => r.status !== 'rejected' && new Date(r.start_date).getFullYear() === selectedYear)
+    .filter((r) => r.status !== 'rejected' && new Date(parsePureDate(r.start_date)).getFullYear() === selectedYear)
     .reduce((sum, r) => sum + r.days_count, 0);
 
   const remainingActual = Math.max(0, baseActualDays - usedDays);
@@ -72,10 +81,11 @@ export function validateOccupancy(
     (r) => r.status !== 'rejected' && r.user_id !== currentUserId
   );
 
-  const cur = new Date(startDate);
+  const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  const endTimestamp = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
   let touchesFirstWeek = false;
 
-  while (cur <= endDate) {
+  while (cur.getTime() <= endTimestamp) {
     const day = cur.getDate();
     const curTime = cur.getTime();
 
@@ -84,8 +94,8 @@ export function validateOccupancy(
     }
 
     const peopleOnDay = activeBookings.filter((req) => {
-      const rStart = new Date(req.start_date).getTime();
-      const rEnd = new Date(req.end_date).getTime();
+      const rStart = parsePureDate(req.start_date);
+      const rEnd = parsePureDate(req.end_date);
       return curTime >= rStart && curTime <= rEnd;
     });
 
@@ -101,8 +111,8 @@ export function validateOccupancy(
 
   if (touchesFirstWeek) {
     const hasFirstWeekBooking = activeBookings.some((req) => {
-      const rStart = new Date(req.start_date);
-      const rEnd = new Date(req.end_date);
+      const rStart = new Date(parsePureDate(req.start_date));
+      const rEnd = new Date(parsePureDate(req.end_date));
       return (
         rStart.getFullYear() === startDate.getFullYear() &&
         rStart.getMonth() === startDate.getMonth() &&
@@ -122,9 +132,13 @@ export function validateOccupancy(
 }
 
 /**
- * Оновлено пріоритет:
- * Спочатку перевіряємо наявність БРОНЮВАННЯ на дату, а вже потім — тимчасове виділення у формі.
- * Це гарантує, що перша дата заброньованого періоду одразу стає зеленою (або відповідною за заповненістю).
+ * ТОЧНИЙ ПРІОРИТЕТ СТИЛІВ:
+ * 1. Заблоковано (місяць закрито)
+ * 2. 4/4 Занято (Червоний)
+ * 3. 3/4 Занято (Жовто-оранжевий)
+ * 4. Бронювання є від 1 до 2 осіб (ЗЕЛЕНИЙ - перекриває і перший тиждень, і точні дати початку!)
+ * 5. Поточний вибір у формі (Жовтий)
+ * 6. Вільний 1-й тиждень (Фіолетовий)
  */
 export function getDayStatusColor(
   date: Date,
@@ -135,45 +149,44 @@ export function getDayStatusColor(
   const year = date.getFullYear();
   const month = date.getMonth();
 
-  if (isMonthLocked(year, month)) {
+  if (isMonthLocked(year, month + 1)) {
     return 'bg-[#0B0F19]/70 text-slate-600 border-[#1E2A45]/30 cursor-not-allowed';
   }
 
   const day = date.getDate();
-  const time = date.getTime();
+  const time = new Date(year, month, day).getTime();
   const activeBookings = requests.filter((r) => r.status !== 'rejected');
 
   const count = activeBookings.filter((req) => {
-    const rStart = new Date(req.start_date).getTime();
-    const rEnd = new Date(req.end_date).getTime();
+    const rStart = parsePureDate(req.start_date);
+    const rEnd = parsePureDate(req.end_date);
     return time >= rStart && time <= rEnd;
   }).length;
 
-  // 1. Якщо дата заповнена повністю (4/4)
+  // 1. Занято 4/4
   if (count >= 4) {
     return 'bg-rose-600/80 text-white border-rose-500 font-bold cursor-not-allowed rounded-lg';
   }
 
-  // 2. Якщо залишилося 1 місце (3/4)
+  // 2. Занято 3/4
   if (count === 3) {
     return 'bg-amber-500/80 text-slate-950 border-amber-400 font-bold rounded-lg';
   }
 
-  // 3. Якщо дату вже підтверджено/заброньовано (1-2 людини) — ВОНА ЗАВЖДИ ЗЕЛЕНА (включаючи першу дату періоду)
+  // 3. Є БРОНЮВАННЯ (1–2 люди) — ЗАВЖДИ ЗЕЛЕНИЙ! (Включаючи 1, 8, 15, 22 числа)
   if (count > 0 && count < 3) {
     return 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold rounded-lg shadow-sm';
   }
 
-  // 4. Тимчасове виділення вибору у формі (поточний вибір юзера)
+  // 4. Поточний момент вибору у формі юзера
   if (isSelected || isInRange) {
     return 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-400/30 rounded-lg scale-105 z-10';
   }
 
-  // 5. Перший тиждень місяця (якщо ще вільний)
+  // 5. Перший тиждень місяця (тільки якщо день ВІЛЬНИЙ від бронювань)
   if (day >= 1 && day <= 7) {
     return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-800/60 rounded-lg';
   }
 
-  // 6. Звичайний вільний день
   return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-cyan-500/60 rounded-lg';
 }
