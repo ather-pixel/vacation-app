@@ -110,7 +110,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
   return (
     <div className="space-y-5">
-      {/* Картки балансу */}
+      {/* 2 картки балансів */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
           <div className="text-2xl font-black text-cyan-400 mb-0.5">+{balances.pendingDays} дн.</div>
@@ -127,10 +127,10 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
         </div>
       </div>
 
-      {/* Горизонтальна компоновка: Календар (6 колонок) + Панель вибору праворуч */}
-      <div className="flex flex-col lg:flex-row gap-4 items-start">
+      {/* Горизонтальна компоновка: Календар (4 в ряд x 3 рядки) + Панель вибору праворуч */}
+      <div className="flex flex-col xl:flex-row gap-4 items-start">
         
-        {/* Лівий блок: Календар 12 місяців (компактний 6 в ряд) */}
+        {/* Лівий блок: Календар 12 місяців (4 в ряд = 3 рядки) */}
         <div className="flex-1 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
           <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
             <div className="flex items-center gap-3">
@@ -146,43 +146,41 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
               </select>
             </div>
 
-            {/* Легенда статусів */}
-            <div className="flex flex-wrap gap-1.5 text-[10px]">
-              <span className="px-2.5 py-0.5 bg-emerald-500 text-slate-950 font-bold rounded-full">Згідно з планом</span>
-              <span className="px-2.5 py-0.5 bg-amber-400 text-slate-950 font-bold rounded-full">Перенесено (1 місце)</span>
-              <span className="px-2.5 py-0.5 bg-purple-600 text-white font-bold rounded-full">Скасовано (1-й тиждень)</span>
-              <span className="px-2.5 py-0.5 bg-rose-600 text-white font-bold rounded-full">Чернетка (4/4)</span>
-              <span className="px-2.5 py-0.5 bg-[#0B0F19] text-slate-500 border border-[#1E2A45] rounded-full">Заблоковано</span>
+            {/* Легенда статусів із плашками */}
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">Згідно з планом</span>
+              <span className="px-3 py-1 bg-amber-400 text-slate-950 font-bold rounded-full">Перенесено (1 місце)</span>
+              <span className="px-3 py-1 bg-purple-600 text-white font-bold rounded-full">Скасовано (1-й тиждень)</span>
+              <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">Чернетка (4/4)</span>
+              <span className="px-3 py-1 bg-[#0B0F19] text-slate-500 border border-[#1E2A45] rounded-full">Заблоковано</span>
             </div>
           </div>
 
-          {/* Компактне сітка 6 місяців у ряд на великих екранах (6x2) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+          {/* Формат: 4 місяці в 1 рядку -> 3 рядки на 12 місяців */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {months.map((mName, mIdx) => {
               const isLocked = isMonthLocked(selectedYear, mIdx);
-
-              // Точний розрахунок кількості днів у місяці (усуває 29 і 30 у лютому)
               const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
 
               return (
                 <div
                   key={mIdx}
-                  className={`p-2 border rounded-xl transition ${
+                  className={`p-2.5 border rounded-xl transition ${
                     isLocked ? 'bg-[#0B0F19]/40 border-[#1E2A45]/50 opacity-60' : 'bg-[#0B0F19] border-[#1E2A45]'
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1.5 px-0.5">
-                    <span className="text-[11px] font-bold text-slate-200">{mName}</span>
+                    <span className="text-xs font-bold text-slate-200">{mName}</span>
                     {isLocked && <span className="text-[9px] font-bold text-rose-400">Закрито</span>}
                   </div>
 
                   {/* Заголовки днів тижня */}
-                  <div className="grid grid-cols-7 gap-0.5 text-[8px] text-slate-500 text-center font-bold mb-1">
+                  <div className="grid grid-cols-7 gap-0.5 text-[9px] text-slate-500 text-center font-bold mb-1">
                     <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
                   </div>
 
                   {/* Дні місяця */}
-                  <div className="grid grid-cols-7 gap-0.5 text-[9px] text-center">
+                  <div className="grid grid-cols-7 gap-0.5 text-[10px] text-center">
                     {Array.from({ length: daysInMonth }, (_, i) => {
                       const dayNum = i + 1;
                       const dateObj = new Date(selectedYear, mIdx, dayNum);
@@ -221,8 +219,8 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
           </div>
         </div>
 
-        {/* Правий блок: Обраний період відпустки (розташовано праворуч) */}
-        <div className="w-full lg:w-72 xl:w-80 flex-shrink-0 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl sticky top-20">
+        {/* Правий блок: Обраний період відпустки */}
+        <div className="w-full xl:w-72 flex-shrink-0 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl sticky top-20">
           <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
 
           <form onSubmit={handleSubmit} className="space-y-3">
