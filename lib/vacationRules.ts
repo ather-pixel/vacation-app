@@ -13,10 +13,19 @@ export interface VacationRequest {
   lead_comment?: string;
 }
 
-const MAX_CAP = 24; // Максимальний ліміт днів відпустки
+const MAX_CAP = 24;
 
 /**
- * Розрахунок балансу з обмеженням 24 дні
+ * Перевірка, чи заблоковано місяць для бронювання (правило 20-го числа).
+ * Бронювання на місяць M можливе тільки до 20 числа місяця M-1 (23:59).
+ */
+export function isMonthLocked(targetYear: number, targetMonth: number, now: Date = new Date()): boolean {
+  const deadline = new Date(targetYear, targetMonth - 1, 20, 23, 59, 59);
+  return now > deadline;
+}
+
+/**
+ * Розрахунок балансу відпустки з лімітом 24 дні
  */
 export function calculateVacationBalances(hireDateStr: string, usedDaysCount: number = 0) {
   if (!hireDateStr) return { accruedDays: 0, pendingDays: 0, totalAvailable: 0, maxCap: MAX_CAP };
@@ -31,7 +40,7 @@ export function calculateVacationBalances(hireDateStr: string, usedDaysCount: nu
 
   const rawAccrued = Math.max(0, monthsWorked * 2);
   const accruedDays = Math.min(MAX_CAP, Math.max(0, rawAccrued - usedDaysCount));
-  const pendingDays = 2; // Аванс за поточний місяць
+  const pendingDays = 2;
 
   const totalAvailable = Math.min(MAX_CAP, accruedDays + pendingDays);
 
@@ -62,7 +71,6 @@ export function validateOccupancy(
       touchesFirstWeek = true;
     }
 
-    // Рахуємо людей на конкретний день
     const peopleOnDay = activeBookings.filter((req) => {
       const rStart = new Date(req.start_date).getTime();
       const rEnd = new Date(req.end_date).getTime();
@@ -79,7 +87,6 @@ export function validateOccupancy(
     cur.setDate(cur.getDate() + 1);
   }
 
-  // Обмеження 1-го тижня: тільки 1 людина на всі 1-7 числа
   if (touchesFirstWeek) {
     const hasFirstWeekBooking = activeBookings.some((req) => {
       const rStart = new Date(req.start_date);
@@ -103,21 +110,39 @@ export function validateOccupancy(
 }
 
 /**
- * Допоміжна функція кольорового статусу дня для календаря
+ * Стилізація комірки календаря
  */
-export function getDayStatusColor(date: Date, requests: VacationRequest[]) {
+export function getDayStatusColor(
+  date: Date,
+  requests: VacationRequest[],
+  isSelected: boolean,
+  isInRange: boolean
+) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+
+  // 1. Блокування місяця після 20-го числа
+  if (isMonthLocked(year, month)) {
+    return 'bg-slate-200 text-slate-400 border-slate-300 cursor-not-allowed';
+  }
+
+  // 2. Виділення обраного діапазону
+  if (isSelected) return 'bg-indigo-600 text-white border-indigo-700 font-bold shadow';
+  if (isInRange) return 'bg-indigo-100 text-indigo-900 border-indigo-300 font-semibold';
+
+  // 3. Статуси зайнятості
   const day = date.getDate();
   const time = date.getTime();
-
   const activeBookings = requests.filter((r) => r.status !== 'rejected');
+
   const count = activeBookings.filter((req) => {
     const rStart = new Date(req.start_date).getTime();
     const rEnd = new Date(req.end_date).getTime();
     return time >= rStart && time <= rEnd;
   }).length;
 
-  if (day >= 1 && day <= 7) return 'bg-purple-100 text-purple-900 border-purple-300'; // 1-й тиждень
-  if (count >= 4) return 'bg-rose-200 text-rose-900 border-rose-300 font-bold'; // Заблоковано (4 людини)
-  if (count === 3) return 'bg-amber-100 text-amber-900 border-amber-300'; // Залишилось 1 місце
-  return 'bg-emerald-50 text-emerald-900 border-emerald-200'; // Вільно
+  if (day >= 1 && day <= 7) return 'bg-purple-100 text-purple-900 border-purple-300 hover:bg-purple-200';
+  if (count >= 4) return 'bg-rose-200 text-rose-900 border-rose-300 font-bold cursor-not-allowed';
+  if (count === 3) return 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200';
+  return 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100';
 }

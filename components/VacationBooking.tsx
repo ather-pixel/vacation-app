@@ -1,7 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { calculateVacationBalances, validateOccupancy, getDayStatusColor, VacationRequest } from '../lib/vacationRules';
+import {
+  calculateVacationBalances,
+  validateOccupancy,
+  getDayStatusColor,
+  isMonthLocked,
+  VacationRequest,
+} from '../lib/vacationRules';
 
 interface VacationBookingProps {
   user: { email: string; fullName: string; hireDate: string };
@@ -10,14 +16,43 @@ interface VacationBookingProps {
 }
 
 export default function VacationBooking({ user, requests, onAddRequest }: VacationBookingProps) {
+  const [selectedYear, setSelectedYear] = useState(2027);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const balances = calculateVacationBalances(user.hireDate, 0);
-  const currentYear = new Date().getFullYear();
-  const months = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+  const months = [
+    'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
+    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
+  ];
+
+  // Клік по даті у сітці календаря
+  const handleDateClick = (dateStr: string, isLocked: boolean) => {
+    if (isLocked) {
+      setErrorMessage('Заявки на цей місяць можна було подавати до 20 числа попереднього місяця включно. Доступ закрито!');
+      setSuccessMessage(null);
+      return;
+    }
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    // Перший клік або перезапуск вибору
+    if (!startDate || (startDate && endDate)) {
+      setStartDate(dateStr);
+      setEndDate('');
+    } else {
+      // Другий клік (дати підряд)
+      if (new Date(dateStr) < new Date(startDate)) {
+        setStartDate(dateStr);
+        setEndDate('');
+      } else {
+        setEndDate(dateStr);
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,7 +60,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
     setSuccessMessage(null);
 
     if (!startDate || !endDate) {
-      setErrorMessage('Оберіть обоє дат періоду відпустки.');
+      setErrorMessage('Оберіть період відпустки (початок і кінець).');
       return;
     }
 
@@ -37,7 +72,12 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
       return;
     }
 
-    // Підрахунок днів підряд
+    // Перевірка дедлайну 20-го числа для обраного місяця
+    if (isMonthLocked(start.getFullYear(), start.getMonth())) {
+      setErrorMessage('Заявки на цей місяць можна було подавати до 20 числа попереднього місяця включно. Доступ закрито!');
+      return;
+    }
+
     const diffTime = Math.abs(end.getTime() - start.getTime());
     const daysRequested = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
@@ -46,7 +86,6 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
       return;
     }
 
-    // Перевірка лімітів (4 чол./день та 1-й тиждень)
     const occupancyCheck = validateOccupancy(start, end, requests, user.email);
     if (!occupancyCheck.isValid) {
       setErrorMessage(occupancyCheck.error || 'Дата недоступна.');
@@ -75,7 +114,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
   return (
     <div className="space-y-8">
-      {/* Віджет балансу з макс. стелею 24 дні */}
+      {/* Баланс днів */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl">
           <span className="text-xs font-semibold uppercase text-emerald-800">Нараховано (факт)</span>
@@ -98,59 +137,88 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
         </div>
       </div>
 
-      {/* 12-місячна сітка календаря з індикацією */}
+      {/* Сітка 12 місяців із кнопкою вибору року */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex justify-between items-center">
-          <h3 className="text-base font-bold text-slate-900">Календар {currentYear} року (12 місяців)</h3>
-          
-          {/* Легенда кольорів */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex items-center gap-3">
+            <h3 className="text-base font-bold text-slate-900">Календар відпусток</h3>
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              className="px-3 py-1 bg-slate-100 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 outline-none"
+            >
+              <option value={2027}>2027 рік</option>
+              <option value={2028}>2028 рік</option>
+              <option value={2029}>2029 рік</option>
+            </select>
+          </div>
+
           <div className="flex flex-wrap gap-2 text-[11px]">
             <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded">🟩 Вільно</span>
-            <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded">🟨 Останій слот</span>
+            <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded">🟨 1 місце</span>
             <span className="px-2 py-0.5 bg-rose-200 text-rose-900 rounded font-bold">🟥 Занято (4/4)</span>
-            <span className="px-2 py-0.5 bg-purple-100 text-purple-900 rounded">🟪 1-й тиждень (Тімлід)</span>
+            <span className="px-2 py-0.5 bg-purple-100 text-purple-900 rounded">🟪 1-й тиждень</span>
+            <span className="px-2 py-0.5 bg-slate-200 text-slate-600 rounded">⬛ Заблоковано (після 20-го)</span>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {months.map((mName, mIdx) => (
-            <div key={mIdx} className="p-3 border border-slate-100 bg-slate-50/50 rounded-xl">
-              <span className="text-xs font-bold text-slate-700 block mb-2">{mName}</span>
-              <div className="grid grid-cols-7 gap-1 text-[10px] text-center">
-                {Array.from({ length: 30 }, (_, i) => {
-                  const dayNum = i + 1;
-                  const dateObj = new Date(currentYear, mIdx, dayNum);
-                  const colorClass = getDayStatusColor(dateObj, requests);
+          {months.map((mName, mIdx) => {
+            const isLocked = isMonthLocked(selectedYear, mIdx);
 
-                  return (
-                    <div
-                      key={i}
-                      className={`py-1 rounded border font-medium cursor-pointer transition ${colorClass}`}
-                      title={`Дата: ${dayNum} ${mName}`}
-                      onClick={() => {
-                        const formattedStr = `${currentYear}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-                        if (!startDate) setStartDate(formattedStr);
-                        else setEndDate(formattedStr);
-                      }}
-                    >
-                      {dayNum}
-                    </div>
-                  );
-                })}
+            return (
+              <div
+                key={mIdx}
+                className={`p-3 border rounded-xl transition ${
+                  isLocked ? 'bg-slate-100/70 border-slate-200 opacity-80' : 'bg-slate-50/50 border-slate-100'
+                }`}
+              >
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-xs font-bold text-slate-700">{mName}</span>
+                  {isLocked && <span className="text-[10px] font-bold text-rose-600">Закрито</span>}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 text-[10px] text-center">
+                  {Array.from({ length: 30 }, (_, i) => {
+                    const dayNum = i + 1;
+                    const dateObj = new Date(selectedYear, mIdx, dayNum);
+                    const formattedStr = `${selectedYear}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+
+                    const isStart = startDate === formattedStr;
+                    const isEnd = endDate === formattedStr;
+                    const isInRange =
+                      startDate &&
+                      endDate &&
+                      new Date(formattedStr) >= new Date(startDate) &&
+                      new Date(formattedStr) <= new Date(endDate);
+
+                    const colorClass = getDayStatusColor(dateObj, requests, isStart || isEnd, Boolean(isInRange));
+
+                    return (
+                      <div
+                        key={i}
+                        className={`py-1 rounded border transition ${colorClass}`}
+                        onClick={() => handleDateClick(formattedStr, isLocked)}
+                      >
+                        {dayNum}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
-      {/* Форма вибору діапазону підряд */}
+      {/* Форма підтвердження діапазону */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <h3 className="text-base font-bold text-slate-900 mb-4">Бронювання періоду відпустки (підряд)</h3>
-        
+        <h3 className="text-base font-bold text-slate-900 mb-4">Обраний період відпустки</h3>
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Дата початку відпустки</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Дата початку</label>
               <input
                 type="date"
                 value={startDate}
@@ -160,7 +228,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Дата завершення відпустки</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Дата завершення</label>
               <input
                 type="date"
                 value={endDate}
@@ -172,13 +240,13 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
           </div>
 
           {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium">
               {errorMessage}
             </div>
           )}
 
           {successMessage && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl">
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium">
               {successMessage}
             </div>
           )}
@@ -187,7 +255,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
             type="submit"
             className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl transition"
           >
-            Подати заявку на період
+            Подати заявку на відпустку
           </button>
         </form>
       </div>

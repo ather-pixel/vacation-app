@@ -6,31 +6,28 @@ import AdminDashboard from '../components/AdminDashboard';
 import { VacationRequest } from '../lib/vacationRules';
 
 export default function Home() {
-  // Авторизований користувач
   const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string } | null>(null);
 
-  // Список email-адрес із роллю Тімліда (за замовчуванням один адмін)
+  // Список Тімлідів (додай сюди свою пошту за замовчуванням при потребі)
   const [leadEmails, setLeadEmails] = useState<string[]>(['admin@company.com']);
 
-  // Всі заявки
   const [requests, setRequests] = useState<VacationRequest[]>([
     {
       id: '1',
       user_id: 'colleague@co.com',
       user_email: 'colleague@co.com',
       user_name: 'Іван Франко',
-      start_date: '2026-06-01',
-      end_date: '2026-06-05',
+      start_date: '2027-06-01',
+      end_date: '2027-06-05',
       days_count: 5,
       status: 'pending',
       is_first_week: true,
     },
   ]);
 
-  // Стан полів авторизації
   const [emailInput, setEmailInput] = useState('');
   const [fullNameInput, setFullNameInput] = useState('');
-  const [hireDateInput, setHireDateInput] = useState('');
+  const [hireDateInput, setHireDateInput] = useState('2025-01-15');
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
   const handleAuth = (e: React.FormEvent) => {
@@ -68,13 +65,12 @@ export default function Home() {
     }
   };
 
-  // 1. Форма входу/реєстрації
   if (!user) {
     return (
       <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-sm border border-slate-200">
           <h2 className="text-xl font-bold text-slate-900 mb-1">Авторизація в порталі</h2>
-          <p className="text-xs text-slate-500 mb-6">Вкажіть дані для розрахунку відпустки та верифікації</p>
+          <p className="text-xs text-slate-500 mb-6">Вкажіть дані для розрахунку відпустки</p>
 
           <form onSubmit={handleAuth} className="space-y-4">
             <div>
@@ -121,11 +117,9 @@ export default function Home() {
     );
   }
 
-  // 2. Головне меню та вкладки
   return (
     <main className="min-h-screen bg-slate-100 p-4 sm:p-8">
       <div className="max-w-5xl mx-auto space-y-6">
-        {/* Верхня панель профілю */}
         <div className="flex justify-between items-center p-4 bg-white rounded-2xl border border-slate-200">
           <div>
             <h2 className="text-base font-bold text-slate-900">{user.fullName}</h2>
@@ -143,7 +137,6 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Перемикач вкладок (для Тімліда) */}
         {isLead && (
           <div className="flex gap-2">
             <button
@@ -165,7 +158,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* Відображення відповідної вкладки */}
         {activeTab === 'booking' || !isLead ? (
           <VacationBooking user={user} requests={requests} onAddRequest={handleAddRequest} />
         ) : (
