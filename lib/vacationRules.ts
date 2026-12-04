@@ -21,38 +21,45 @@ export function isMonthLocked(targetYear: number, targetMonth: number, now: Date
   return now > deadline;
 }
 
-/**
- * Логіка нарахування днів:
- * 1. Невикористані дні згорають 31.12
- * 2. +2 фактичних 100% дні на місяць
- * 3. +2 авансові дні за поточний місяць
- */
-export function calculateVacationBalances(hireDateStr: string, selectedYear: number, usedDaysCount: number = 0) {
+export function calculateVacationBalances(
+  hireDateStr: string,
+  selectedYear: number,
+  userRequests: VacationRequest[] = []
+) {
   const now = new Date();
   const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth(); // 0 - Січень
+  const currentMonth = now.getMonth();
 
-  let actualEarnedDays = 0;
-  let advanceAvailable = 0;
+  let baseActualDays = 0;
+  let baseAdvanceDays = 0;
 
   if (selectedYear < currentYear) {
-    // Дні минулого року згоряють 31.12
-    actualEarnedDays = 0;
-    advanceAvailable = 0;
+    baseActualDays = 0;
+    baseAdvanceDays = 0;
   } else if (selectedYear === currentYear) {
-    // За кожен пройдений місяць +2 дні (100% фактичні)
-    const earnedMonths = currentMonth; 
-    actualEarnedDays = Math.max(0, earnedMonths * 2 - usedDaysCount);
-    advanceAvailable = 2; // +2 дні авансом за поточний місяць
+    baseActualDays = currentMonth * 2;
+    baseAdvanceDays = 2;
   } else {
-    // Для майбутніх років (наприклад, 2027)
-    actualEarnedDays = 0;
-    advanceAvailable = 2;
+    baseActualDays = 22;
+    baseAdvanceDays = 2;
   }
 
-  const totalAvailable = Math.min(MAX_CAP, actualEarnedDays + advanceAvailable);
+  const usedDays = userRequests
+    .filter((r) => r.status !== 'rejected' && new Date(r.start_date).getFullYear() === selectedYear)
+    .reduce((sum, r) => sum + r.days_count, 0);
 
-  return { actualEarnedDays, advanceAvailable, totalAvailable, maxCap: MAX_CAP };
+  const remainingActual = Math.max(0, baseActualDays - usedDays);
+  const overflow = Math.max(0, usedDays - baseActualDays);
+  const remainingAdvance = Math.max(0, baseAdvanceDays - overflow);
+  const totalAvailable = remainingActual + remainingAdvance;
+
+  return {
+    actualDays: remainingActual,
+    advanceDays: remainingAdvance,
+    totalAvailable,
+    usedDays,
+    maxCap: MAX_CAP,
+  };
 }
 
 export function validateOccupancy(
@@ -115,7 +122,9 @@ export function validateOccupancy(
 }
 
 /**
- * Підсвічування комірок (з суцільно-жовтим виділенням діапазону)
+ * Оновлено пріоритет:
+ * Спочатку перевіряємо наявність БРОНЮВАННЯ на дату, а вже потім — тимчасове виділення у формі.
+ * Це гарантує, що перша дата заброньованого періоду одразу стає зеленою (або відповідною за заповненістю).
  */
 export function getDayStatusColor(
   date: Date,
@@ -130,11 +139,6 @@ export function getDayStatusColor(
     return 'bg-[#0B0F19]/70 text-slate-600 border-[#1E2A45]/30 cursor-not-allowed';
   }
 
-  // Початкова, кінцева та проміжні дати періоду підсвічуються жовтим
-  if (isSelected || isInRange) {
-    return 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-400/20 rounded-lg scale-105 z-10';
-  }
-
   const day = date.getDate();
   const time = date.getTime();
   const activeBookings = requests.filter((r) => r.status !== 'rejected');
@@ -145,21 +149,31 @@ export function getDayStatusColor(
     return time >= rStart && time <= rEnd;
   }).length;
 
+  // 1. Якщо дата заповнена повністю (4/4)
   if (count >= 4) {
     return 'bg-rose-600/80 text-white border-rose-500 font-bold cursor-not-allowed rounded-lg';
   }
-  
+
+  // 2. Якщо залишилося 1 місце (3/4)
   if (count === 3) {
     return 'bg-amber-500/80 text-slate-950 border-amber-400 font-bold rounded-lg';
   }
 
+  // 3. Якщо дату вже підтверджено/заброньовано (1-2 людини) — ВОНА ЗАВЖДИ ЗЕЛЕНА (включаючи першу дату періоду)
   if (count > 0 && count < 3) {
-    return 'bg-emerald-500/40 text-emerald-200 border-emerald-500/60 rounded-lg';
+    return 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold rounded-lg shadow-sm';
   }
 
+  // 4. Тимчасове виділення вибору у формі (поточний вибір юзера)
+  if (isSelected || isInRange) {
+    return 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-400/30 rounded-lg scale-105 z-10';
+  }
+
+  // 5. Перший тиждень місяця (якщо ще вільний)
   if (day >= 1 && day <= 7) {
     return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-800/60 rounded-lg';
   }
 
+  // 6. Звичайний вільний день
   return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-cyan-500/60 rounded-lg';
 }

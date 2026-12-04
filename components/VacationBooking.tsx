@@ -10,7 +10,7 @@ import {
 } from '../lib/vacationRules';
 
 interface VacationBookingProps {
-  user: { email: string; fullName: string; hireDate: string; actualDaysOverride?: number };
+  user: { email: string; fullName: string; hireDate: string };
   requests: VacationRequest[];
   onAddRequest: (req: Omit<VacationRequest, 'id' | 'status'>) => void;
 }
@@ -22,11 +22,8 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Розрахунок балансів з урахуванням тестових налаштувань користувача
-  const calculated = calculateVacationBalances(user.hireDate, selectedYear, 0);
-  const actualDays = user.actualDaysOverride !== undefined ? user.actualDaysOverride : calculated.actualEarnedDays;
-  const advanceDays = calculated.advanceAvailable;
-  const totalAvailable = actualDays + advanceDays;
+  const myRequests = requests.filter((r) => r.user_id === user.email);
+  const balances = calculateVacationBalances(user.hireDate, selectedYear, myRequests);
 
   const months = [
     'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
@@ -35,7 +32,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
     if (isLocked) {
-      setErrorMessage('Заявки на цей місяць можна було подавати до 20 числа попереднього місяця включно. Доступ закрито!');
+      setErrorMessage('Заявки на цей місяць заблоковано!');
       setSuccessMessage(null);
       return;
     }
@@ -56,17 +53,16 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
     }
   };
 
-  // Розрахунок потрібних днів та перевірка на аванс
   let daysRequested = 0;
   let usesAdvance = false;
 
-  if (startDate && endDate) {
+  if (startDate) {
     const start = new Date(startDate);
-    const end = new Date(endDate);
+    const end = endDate ? new Date(endDate) : start;
     if (end >= start) {
       const diffTime = Math.abs(end.getTime() - start.getTime());
       daysRequested = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-      usesAdvance = daysRequested > actualDays;
+      usesAdvance = daysRequested > balances.actualDays;
     }
   }
 
@@ -75,26 +71,28 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!startDate || !endDate) {
-      setErrorMessage('Оберіть період відпустки (початок і кінець).');
+    const actualEnd = endDate || startDate;
+
+    if (!startDate) {
+      setErrorMessage('Оберіть дату початку відпустки.');
       return;
     }
 
     const start = new Date(startDate);
-    const end = new Date(endDate);
+    const end = new Date(actualEnd);
 
     if (end < start) {
       setErrorMessage('Дата завершення не може бути раніше дати початку.');
       return;
     }
 
-    if (isMonthLocked(start.getFullYear(), start.getMonth())) {
-      setErrorMessage('Заявки на цей місяць можна було подавати до 20 числа попереднього місяця включно.');
+    if (isMonthLocked(start.getFullYear(), start.getMonth() + 1)) {
+      setErrorMessage('Заявки на цей місяць заблоковано!');
       return;
     }
 
-    if (daysRequested > totalAvailable) {
-      setErrorMessage(`Перевищено доступний баланс! Запитано: ${daysRequested} дн., доступно: ${totalAvailable} дн.`);
+    if (daysRequested > balances.totalAvailable) {
+      setErrorMessage(`Перевищено доступний баланс! Запитано: ${daysRequested} дн., залишок доступно: ${balances.totalAvailable} дн.`);
       return;
     }
 
@@ -111,7 +109,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
       user_email: user.email,
       user_name: user.fullName,
       start_date: startDate,
-      end_date: endDate,
+      end_date: actualEnd,
       days_count: daysRequested,
       is_first_week: occupancyCheck.isFirstWeek || false,
       uses_advance: usesAdvance,
@@ -119,35 +117,34 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
     setSuccessMessage(
       requiresApproval
-        ? 'Заявку надіслано на погодження Тімліду (використано авансові дні або 1-й тиждень).'
-        : 'Відпустку успішно підтверджено без погодження!'
+        ? 'Заявку надіслано на погодження Тімліду.'
+        : 'Відпустку успішно подано та підтверджено!'
     );
 
+    // Скидання вибору у формі
     setStartDate('');
     setEndDate('');
   };
 
   return (
     <div className="space-y-5">
-      {/* 2 картки балансу */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-          <div className="text-2xl font-black text-cyan-400 mb-0.5">+{advanceDays} дн.</div>
+          <div className="text-2xl font-black text-cyan-400 mb-0.5">+{balances.advanceDays} дн.</div>
           <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Аванс</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Авансовий буфер на {selectedYear} рік</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Доступно авансових днів</div>
         </div>
 
         <div className="p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
           <div className="text-2xl font-black text-indigo-400 mb-0.5">
-            {actualDays} <span className="text-sm font-normal text-slate-400">/ {totalAvailable} доступно</span>
+            {balances.actualDays} <span className="text-sm font-normal text-slate-400">/ {balances.totalAvailable} всього доступно</span>
           </div>
           <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Фактичні (100%) дні відпустки</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Невикористані дні згорають 31.12</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Використано за рік: {balances.usedDays} дн.</div>
         </div>
       </div>
 
       <div className="flex flex-col xl:flex-row gap-4 items-start">
-        {/* Календар (4 місяці в ряд) */}
         <div className="flex-1 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
           <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
             <div className="flex items-center gap-3">
@@ -174,7 +171,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {months.map((mName, mIdx) => {
-              const isLocked = isMonthLocked(selectedYear, mIdx);
+              const isLocked = isMonthLocked(selectedYear, mIdx + 1);
               const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
 
               return (
@@ -232,7 +229,6 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
           </div>
         </div>
 
-        {/* Правий блок вибору періоду */}
         <div className="w-full xl:w-72 flex-shrink-0 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl sticky top-20">
           <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
 
@@ -254,7 +250,6 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
-                required
               />
             </div>
 
@@ -270,16 +265,22 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
               </div>
             )}
 
-            {/* Зміна тексту кнопки: Подати / Надіслати на погодження */}
             <button
               type="submit"
+              disabled={balances.totalAvailable === 0}
               className={`w-full py-2.5 font-bold text-xs rounded-xl border transition duration-150 ${
-                usesAdvance
+                balances.totalAvailable === 0
+                  ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+                  : usesAdvance
                   ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300'
                   : 'bg-[#1E2A45] hover:bg-slate-700 text-white border-slate-600/50'
               }`}
             >
-              {usesAdvance ? 'Надіслати на погодження' : 'Подати'}
+              {balances.totalAvailable === 0
+                ? 'Ліміт днів вичерпано'
+                : usesAdvance
+                ? 'Надіслати на погодження'
+                : 'Подати'}
             </button>
           </form>
         </div>
