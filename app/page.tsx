@@ -15,16 +15,11 @@ interface RegisteredUser {
 export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
 
-  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([
-    {
-      email: 'admin@company.com',
-      fullName: 'Головний Адмін',
-      password: 'admin',
-      hireDate: '2024-01-01',
-    },
-  ]);
+  // Порожня база без хардкодних слабких паролів
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
 
-  const [leadEmails, setLeadEmails] = useState<string[]>(['admin@company.com']);
+  // Головна пошта Тімліда за замовчуванням
+  const [leadEmails, setLeadEmails] = useState<string[]>(['oleksii.shalda@checkbox.ua']);
 
   const [requests, setRequests] = useState<VacationRequest[]>([
     {
@@ -41,12 +36,12 @@ export default function Home() {
   ]);
 
   const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string } | null>(null);
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('register');
   
-  const [emailInput, setEmailInput] = useState('');
+  const [emailInput, setEmailInput] = useState('oleksii.shalda@checkbox.ua');
   const [passwordInput, setPasswordInput] = useState('');
-  const [fullNameInput, setFullNameInput] = useState('');
-  const [hireDateInput, setHireDateInput] = useState('2025-01-15');
+  const [fullNameInput, setFullNameInput] = useState('Шалда Олексій');
+  const [hireDateInput, setHireDateInput] = useState('2024-05-08');
   
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
@@ -61,20 +56,14 @@ export default function Home() {
       const localSession = localStorage.getItem('vacation_current_user');
       const savedEmail = localStorage.getItem('vacation_remembered_email');
 
-      if (localUsers) {
-        const parsed = JSON.parse(localUsers);
-        // Гарантуємо наявність admin@company.com
-        if (!parsed.some((u: RegisteredUser) => u.email === 'admin@company.com')) {
-          parsed.push({
-            email: 'admin@company.com',
-            fullName: 'Головний Адмін',
-            password: 'admin',
-            hireDate: '2024-01-01',
-          });
+      if (localUsers) setRegisteredUsers(JSON.parse(localUsers));
+      if (localLeads) {
+        const parsedLeads: string[] = JSON.parse(localLeads);
+        if (!parsedLeads.includes('oleksii.shalda@checkbox.ua')) {
+          parsedLeads.push('oleksii.shalda@checkbox.ua');
         }
-        setRegisteredUsers(parsed);
+        setLeadEmails(parsedLeads);
       }
-      if (localLeads) setLeadEmails(JSON.parse(localLeads));
       if (localReqs) setRequests(JSON.parse(localReqs));
       if (localSession) setUser(JSON.parse(localSession));
       if (savedEmail) setEmailInput(savedEmail);
@@ -85,7 +74,7 @@ export default function Home() {
     }
   }, []);
 
-  // Автоматичне збереження у localStorage
+  // Автоматичне збереження даних
   useEffect(() => {
     if (isLoaded) localStorage.setItem('vacation_users', JSON.stringify(registeredUsers));
   }, [registeredUsers, isLoaded]);
@@ -109,7 +98,7 @@ export default function Home() {
     }
   }, [user, isLoaded]);
 
-  // Форма авторизації / реєстрації / скидання
+  // Обробник авторизації
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
@@ -117,7 +106,6 @@ export default function Home() {
     const cleanEmail = emailInput.trim().toLowerCase();
 
     if (authMode === 'reset') {
-      // Режим скидання/видалення акаунту
       const exists = registeredUsers.some((u) => u.email === cleanEmail);
       if (!exists) {
         setAuthError('Акаунт з такою поштою не знайдено.');
@@ -125,9 +113,7 @@ export default function Home() {
       }
 
       setRegisteredUsers((prev) => prev.filter((u) => u.email !== cleanEmail));
-      setLeadEmails((prev) => prev.filter((e) => e !== cleanEmail));
-      
-      setAuthSuccess('Акаунт успішно видалено! Тепер перейдіть у вкладку "Реєстрація" та створіть його заново з правильним паролем.');
+      setAuthSuccess('Акаунт успішно скинуто! Перейдіть у вкладку "Реєстрація" та створіть його заново з власним паролем.');
       setAuthMode('register');
       return;
     }
@@ -135,7 +121,7 @@ export default function Home() {
     if (authMode === 'register') {
       const existing = registeredUsers.find((u) => u.email === cleanEmail);
       if (existing) {
-        setAuthError('Користувач із цією поштою вже зареєстрований! Перейдіть до Входу або Скидання.');
+        setAuthError('Користувач із цією поштою вже зареєстрований! Перейдіть до Входу.');
         return;
       }
 
@@ -152,12 +138,12 @@ export default function Home() {
       // Вхід
       const found = registeredUsers.find((u) => u.email === cleanEmail);
       if (!found) {
-        setAuthError('Користувача з такою поштою не знайдено. Скористайтесь вкладкою "Реєстрація".');
+        setAuthError('Користувача з такою поштою не знайдено. Спочатку зареєструйтесь у вкладці "Реєстрація".');
         return;
       }
 
       if (found.password !== passwordInput) {
-        setAuthError('Невірний пароль! Спробуйте ще раз або використайте вкладку "Скинути акаунт".');
+        setAuthError('Невірний пароль! Спробуйте ще раз або скористайтесь вкладкою "Скинути акаунт".');
         return;
       }
 
@@ -204,22 +190,11 @@ export default function Home() {
 
   if (!isLoaded) return null;
 
-  // Екран Авторизації / Реєстрації / Скидання
   if (!user) {
     return (
       <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-sm border border-slate-200 space-y-6">
-          {/* Перемикач 3 вкладок */}
           <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => { setAuthMode('login'); setAuthError(null); setAuthSuccess(null); }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              Вхід
-            </button>
             <button
               type="button"
               onClick={() => { setAuthMode('register'); setAuthError(null); setAuthSuccess(null); }}
@@ -228,6 +203,15 @@ export default function Home() {
               }`}
             >
               Реєстрація
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('login'); setAuthError(null); setAuthSuccess(null); }}
+              className={`flex-1 py-2 rounded-lg transition ${
+                authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Вхід
             </button>
             <button
               type="button"
@@ -242,14 +226,14 @@ export default function Home() {
 
           <div>
             <h2 className="text-xl font-bold text-slate-900">
-              {authMode === 'login' && 'Авторизація в порталі'}
               {authMode === 'register' && 'Реєстрація співробітника'}
+              {authMode === 'login' && 'Авторизація в порталі'}
               {authMode === 'reset' && 'Видалення / Скидання акаунту'}
             </h2>
             <p className="text-xs text-slate-500 mt-1">
+              {authMode === 'register' && 'Зареєструйтесь зі своїм надійним паролем'}
               {authMode === 'login' && 'Вкажіть ваш email та пароль для входу'}
-              {authMode === 'register' && 'Заповніть форму для розрахунку відпустки'}
-              {authMode === 'reset' && 'Введіть email, щоб видалити зіпсований акаунт та зареєструватись заново'}
+              {authMode === 'reset' && 'Введіть email для видалення акаунту та перереєстрації'}
             </p>
           </div>
 
@@ -258,7 +242,7 @@ export default function Home() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
               <input
                 type="email"
-                placeholder="user@company.com"
+                placeholder="oleksii.shalda@checkbox.ua"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 className="w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
@@ -271,7 +255,7 @@ export default function Home() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">ПІБ (Повне ім'я)</label>
                 <input
                   type="text"
-                  placeholder="Шевченко Тарас Григорович"
+                  placeholder="Шалда Олексій"
                   value={fullNameInput}
                   onChange={(e) => setFullNameInput(e.target.value)}
                   className="w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
@@ -285,7 +269,7 @@ export default function Home() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Пароль</label>
                 <input
                   type="password"
-                  placeholder="••••••••"
+                  placeholder="Задайте ваш надійний пароль"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   className="w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-slate-900"
@@ -325,8 +309,8 @@ export default function Home() {
                 authMode === 'reset' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-800'
               }`}
             >
-              {authMode === 'login' && 'Увійти'}
               {authMode === 'register' && 'Зареєструватися'}
+              {authMode === 'login' && 'Увійти'}
               {authMode === 'reset' && 'Видалити акаунт для перереєстрації'}
             </button>
           </form>
@@ -335,7 +319,6 @@ export default function Home() {
     );
   }
 
-  // Головний Кабінет
   return (
     <main className="min-h-screen bg-slate-100 p-4 sm:p-8">
       <div className="max-w-5xl mx-auto space-y-6">
