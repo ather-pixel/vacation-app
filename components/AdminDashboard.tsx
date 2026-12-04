@@ -42,6 +42,15 @@ export default function AdminDashboard({
     setNewLeadEmail('');
   };
 
+  // Сортування: Тімліди вище всіх інших співробітників
+  const sortedUsers = [...registeredUsers].sort((a, b) => {
+    const aIsLead = leadEmails.includes(a.email.toLowerCase());
+    const bIsLead = leadEmails.includes(b.email.toLowerCase());
+    if (aIsLead && !bIsLead) return -1;
+    if (!aIsLead && bIsLead) return 1;
+    return a.fullName.localeCompare(b.fullName);
+  });
+
   return (
     <div className="space-y-6">
       {/* 1. Управління Тімлідами */}
@@ -86,10 +95,10 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 2. Зареєстровані співробітники */}
+      {/* 2. Зареєстровані співробітники (з відсортованими Тімлідами нагорі) */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
-        <p className="text-xs text-slate-400 mb-4">Керування акаунтами у системі</p>
+        <p className="text-xs text-slate-400 mb-4">Керування акаунтами у системі (Тімліди відображаються угорі)</p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -102,25 +111,36 @@ export default function AdminDashboard({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1E2A45]/60">
-              {registeredUsers.map((u) => (
-                <tr key={u.email} className="hover:bg-[#0B0F19]/40">
-                  <td className="p-3 font-medium text-slate-200">{u.fullName}</td>
-                  <td className="p-3 font-mono text-xs text-slate-400">{u.email}</td>
-                  <td className="p-3 text-slate-400">{u.hireDate}</td>
-                  <td className="p-3">
-                    <button
-                      onClick={() => {
-                        if (confirm(`Видалити акаунт ${u.email}?`)) {
-                          onDeleteUser(u.email);
-                        }
-                      }}
-                      className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
-                    >
-                      Видалити акаунт
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {sortedUsers.map((u) => {
+                const isUserLead = leadEmails.includes(u.email.toLowerCase());
+                return (
+                  <tr key={u.email} className={`transition ${isUserLead ? 'bg-purple-950/20 hover:bg-purple-950/30' : 'hover:bg-[#0B0F19]/40'}`}>
+                    <td className="p-3 font-medium text-slate-200 flex items-center gap-2">
+                      {isUserLead && <span title="Тімлід">👑</span>}
+                      <span className={isUserLead ? 'text-purple-200 font-bold' : ''}>{u.fullName}</span>
+                      {isUserLead && (
+                        <span className="px-2 py-0.5 bg-purple-900/60 border border-purple-700/60 text-purple-300 text-[10px] font-bold rounded-full">
+                          Тімлід
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3 font-mono text-xs text-slate-400">{u.email}</td>
+                    <td className="p-3 text-slate-400">{u.hireDate}</td>
+                    <td className="p-3">
+                      <button
+                        onClick={() => {
+                          if (confirm(`Видалити акаунт ${u.email}?`)) {
+                            onDeleteUser(u.email);
+                          }
+                        }}
+                        className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
+                      >
+                        Видалити акаунт
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
