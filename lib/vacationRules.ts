@@ -107,9 +107,6 @@ export function validateOccupancy(
   return { isValid: true, isFirstWeek: touchesFirstWeek };
 }
 
-/**
- * Стилізація комірки для темної теми
- */
 export function getDayStatusColor(
   date: Date,
   requests: VacationRequest[],
@@ -120,15 +117,15 @@ export function getDayStatusColor(
   const month = date.getMonth();
 
   if (isMonthLocked(year, month)) {
-    return 'bg-slate-900/60 text-slate-600 border-slate-800 cursor-not-allowed';
+    return 'bg-[#0B0F19]/60 text-slate-600 border-[#1E2A45]/40 cursor-not-allowed';
   }
 
   if (isSelected) {
-    return 'bg-amber-400 text-slate-950 border-amber-300 font-extrabold shadow-lg shadow-amber-500/20 scale-105 z-10';
+    return 'bg-amber-400 text-slate-950 border-amber-300 font-extrabold shadow-lg shadow-amber-400/20 scale-105 z-10 rounded-full';
   }
 
   if (isInRange) {
-    return 'bg-amber-400/20 text-amber-300 border-amber-500/40 font-bold';
+    return 'bg-indigo-600/40 text-indigo-200 border-indigo-500/50 font-bold rounded-lg';
   }
 
   const day = date.getDate();
@@ -141,8 +138,8 @@ export function getDayStatusColor(
     return time >= rStart && time <= rEnd;
   }).length;
 
-  if (day >= 1 && day <= 7) return 'bg-purple-950/50 text-purple-300 border-purple-800/60 hover:bg-purple-900/60';
-  if (count >= 4) return 'bg-rose-950/60 text-rose-400 border-rose-800/60 font-bold cursor-not-allowed';
-  if (count === 3) return 'bg-amber-950/50 text-amber-300 border-amber-800/50 hover:bg-amber-900/50';
-  return 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40 hover:bg-emerald-900/40';
+  if (day >= 1 && day <= 7) return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-900/60 rounded-lg';
+  if (count >= 4) return 'bg-rose-900/50 text-rose-200 border-rose-700/70 font-bold cursor-not-allowed rounded-lg';
+  if (count === 3) return 'bg-amber-900/40 text-amber-200 border-amber-700/60 hover:bg-amber-900/60 rounded-lg';
+  return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-slate-600 rounded-lg';
 }

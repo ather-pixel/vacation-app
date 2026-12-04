@@ -184,14 +184,14 @@ export default function Home() {
 
   if (!user) {
     return (
-      <main className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <div className="w-full max-w-md p-8 bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl space-y-6">
-          <div className="flex bg-slate-950 p-1 rounded-2xl text-xs font-bold border border-slate-800/80">
+      <main className="min-h-screen bg-[#0B0F19] flex items-center justify-center p-4">
+        <div className="w-full max-w-md p-8 bg-[#101726] border border-[#1E2A45] rounded-3xl shadow-2xl space-y-6">
+          <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
             <button
               type="button"
               onClick={() => { setAuthMode('register'); setAuthError(null); setAuthSuccess(null); }}
               className={`flex-1 py-2.5 rounded-xl transition ${
-                authMode === 'register' ? 'bg-amber-400 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
               }`}
             >
               Реєстрація
@@ -200,7 +200,7 @@ export default function Home() {
               type="button"
               onClick={() => { setAuthMode('login'); setAuthError(null); setAuthSuccess(null); }}
               className={`flex-1 py-2.5 rounded-xl transition ${
-                authMode === 'login' ? 'bg-amber-400 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
               }`}
             >
               Вхід
@@ -209,7 +209,7 @@ export default function Home() {
               type="button"
               onClick={() => { setAuthMode('reset'); setAuthError(null); setAuthSuccess(null); }}
               className={`flex-1 py-2.5 rounded-xl transition ${
-                authMode === 'reset' ? 'bg-rose-900/60 text-rose-200 border border-rose-700/60' : 'text-slate-500 hover:text-rose-400'
+                authMode === 'reset' ? 'bg-rose-950/80 text-rose-300 border border-rose-800' : 'text-slate-500 hover:text-rose-400'
               }`}
             >
               Скинути
@@ -237,7 +237,7 @@ export default function Home() {
                 placeholder="oleksii.shalda@checkbox.ua"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
+                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
                 required
               />
             </div>
@@ -250,7 +250,7 @@ export default function Home() {
                   placeholder="Олексій Шалда"
                   value={fullNameInput}
                   onChange={(e) => setFullNameInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
+                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
                   required
                 />
               </div>
@@ -264,7 +264,7 @@ export default function Home() {
                   placeholder="Вкажіть надійний пароль"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
+                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
                   required
                 />
               </div>
@@ -277,7 +277,7 @@ export default function Home() {
                   type="date"
                   value={hireDateInput}
                   onChange={(e) => setHireDateInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 outline-none focus:border-amber-400"
+                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
                   required
                 />
               </div>
@@ -298,7 +298,7 @@ export default function Home() {
             <button
               type="submit"
               className={`w-full py-3 text-slate-950 font-bold text-sm rounded-xl transition ${
-                authMode === 'reset' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-amber-400 hover:bg-amber-300'
+                authMode === 'reset' ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-cyan-500 hover:bg-cyan-400'
               }`}
             >
               {authMode === 'register' && 'Зареєструватися'}
@@ -312,37 +312,39 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Верхня корпоративна шапка у стилі скріншоту */}
-      <header className="bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
+    <main className="min-h-screen bg-[#0B0F19] text-slate-100">
+      {/* Шапка профілю повністю відповідає скріншоту image_6.png */}
+      <header className="bg-[#101726]/80 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-amber-400/20">
+            <div className="w-9 h-9 rounded-xl bg-cyan-500 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-cyan-500/20">
               У
             </div>
             <div>
-              <h1 className="text-sm font-extrabold text-white tracking-wide">УПідтримці <span className="text-amber-400">ShiftON</span></h1>
+              <h1 className="text-sm font-extrabold text-white tracking-wide">УПідтримці <span className="text-cyan-400">ShiftON</span></h1>
               <p className="text-[10px] text-slate-400">Портал графіків та відпусток</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2.5 bg-slate-950/80 px-3.5 py-1.5 rounded-full border border-slate-800">
-              <div className="w-6 h-6 rounded-full bg-slate-800 text-amber-400 flex items-center justify-center text-xs font-bold border border-amber-400/30">
+          <div className="flex items-center gap-3">
+            {/* Овальна плашка авторизованого юзера зі скріншоту */}
+            <div className="flex items-center gap-2.5 bg-[#0B0F19] px-4 py-1.5 rounded-full border border-[#1E2A45]">
+              <div className="w-6 h-6 rounded-full bg-slate-800 text-amber-400 flex items-center justify-center text-xs font-bold border border-amber-400/40">
                 О
               </div>
               <div className="text-left">
-                <div className="text-xs font-bold text-slate-200">{user.fullName}</div>
-                <div className="text-[10px] text-slate-500">{user.email}</div>
+                <div className="text-xs font-bold text-slate-100">{user.fullName}</div>
+                <div className="text-[10px] text-slate-400 font-mono">{user.email}</div>
               </div>
             </div>
 
+            {/* Кнопка Вийти з рожевим текстом */}
             <button
               onClick={() => {
                 setUser(null);
                 localStorage.removeItem('vacation_current_user');
               }}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-rose-900/50 text-rose-300 rounded-xl text-xs font-bold border border-slate-700 hover:border-rose-700/60 transition"
+              className="px-4 py-1.5 bg-[#0B0F19] hover:bg-rose-950/40 text-rose-300 rounded-full text-xs font-bold border border-[#1E2A45] hover:border-rose-800/60 transition"
             >
               Вийти
             </button>
@@ -350,17 +352,15 @@ export default function Home() {
         </div>
       </header>
 
-      {/* Основний контейнер */}
       <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
-        {/* Перемикач вкладок у стилі верхніх кнопок зі скріншоту */}
         {isLead && (
-          <div className="flex gap-2 border-b border-slate-800 pb-4">
+          <div className="flex gap-2 border-b border-[#1E2A45] pb-4">
             <button
               onClick={() => setActiveTab('booking')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
                 activeTab === 'booking'
-                  ? 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/10'
-                  : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                  ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/10'
+                  : 'bg-[#101726] text-slate-400 border border-[#1E2A45] hover:text-white'
               }`}
             >
               👁️ Календар відпусток
@@ -369,8 +369,8 @@ export default function Home() {
               onClick={() => setActiveTab('admin')}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
                 activeTab === 'admin'
-                  ? 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/10'
-                  : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                  ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/10'
+                  : 'bg-[#101726] text-slate-400 border border-[#1E2A45] hover:text-white'
               }`}
             >
               ⚙️ До Тімлідської (Погодження)

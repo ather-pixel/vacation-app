@@ -110,32 +110,32 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
   return (
     <div className="space-y-6">
-      {/* Картки лічильників у стилі темного дашборду */}
+      {/* 2 верхні картки під темний космічний стиль */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-5 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md">
-          <div className="text-3xl font-black text-amber-400 mb-1">+{balances.pendingDays}</div>
+        <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+          <div className="text-3xl font-black text-cyan-400 mb-1">+{balances.pendingDays} дн.</div>
           <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Під питанням (буфер)</div>
-          <div className="text-[11px] text-slate-500 mt-1">Аванс за поточний місяць {selectedYear} року</div>
+          <div className="text-[11px] text-slate-400 mt-1">Аванс за поточний місяць {selectedYear} року</div>
         </div>
 
-        <div className="p-5 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md">
-          <div className="text-3xl font-black text-emerald-400 mb-1">
+        <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+          <div className="text-3xl font-black text-indigo-400 mb-1">
             {balances.totalAvailable} <span className="text-sm font-normal text-slate-400">/ 24 макс.</span>
           </div>
           <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Доступний баланс ({selectedYear})</div>
-          <div className="text-[11px] text-slate-500 mt-1">Максимальний доступний ліміт на {selectedYear} рік</div>
+          <div className="text-[11px] text-slate-400 mt-1">Максимальний доступний ліміт на {selectedYear} рік</div>
         </div>
       </div>
 
-      {/* Сітка 12 місяців у темному стилі */}
-      <div className="p-6 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md space-y-5">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-800 pb-4">
+      {/* Сітка 12 місяців у стилі темно-синього макету */}
+      <div className="p-6 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl space-y-5">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-[#1E2A45] pb-4">
           <div className="flex items-center gap-3">
             <h3 className="text-lg font-extrabold text-white">Календар відпусток</h3>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-amber-400 outline-none focus:ring-2 focus:ring-amber-400"
+              className="px-3.5 py-1.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs font-bold text-cyan-400 outline-none focus:border-cyan-400"
             >
               <option value={2027}>2027 рік</option>
               <option value={2028}>2028 рік</option>
@@ -143,13 +143,13 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
             </select>
           </div>
 
+          {/* Яскраві бейджі-плашки статусів зі скріншоту */}
           <div className="flex flex-wrap gap-2 text-[11px]">
-            <span className="px-2.5 py-1 bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 rounded-lg">🟩 Вільно</span>
-            <span className="px-2.5 py-1 bg-amber-950/60 text-amber-300 border border-amber-800/60 rounded-lg">🟨 1 місце</span>
-            <span className="px-2.5 py-1 bg-rose-950/60 text-rose-300 border border-rose-800/60 rounded-lg font-bold">🟥 Занято (4/4)</span>
-            <span className="px-2.5 py-1 bg-purple-950/60 text-purple-300 border border-purple-800/60 rounded-lg">🟪 1-й тиждень</span>
-            <span className="px-2.5 py-1 bg-amber-400 text-slate-950 rounded-lg font-bold">🟨 Обрано</span>
-            <span className="px-2.5 py-1 bg-slate-950 text-slate-600 border border-slate-800 rounded-lg">⬛ Заблоковано</span>
+            <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">Згідно з планом</span>
+            <span className="px-3 py-1 bg-amber-400 text-slate-950 font-bold rounded-full">Перенесено (1 місце)</span>
+            <span className="px-3 py-1 bg-purple-600 text-white font-bold rounded-full">Скасовано (1-й тиждень)</span>
+            <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">Чернетка (4/4)</span>
+            <span className="px-3 py-1 bg-[#0B0F19] text-slate-500 border border-[#1E2A45] rounded-full">Заблоковано</span>
           </div>
         </div>
 
@@ -161,11 +161,11 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
               <div
                 key={mIdx}
                 className={`p-3.5 border rounded-2xl transition ${
-                  isLocked ? 'bg-slate-950/40 border-slate-800/60 opacity-60' : 'bg-slate-950/80 border-slate-800/90'
+                  isLocked ? 'bg-[#0B0F19]/40 border-[#1E2A45]/50 opacity-60' : 'bg-[#0B0F19] border-[#1E2A45]'
                 }`}
               >
                 <div className="flex justify-between items-center mb-2.5">
-                  <span className="text-xs font-bold text-slate-300">{mName}</span>
+                  <span className="text-xs font-bold text-slate-200">{mName}</span>
                   {isLocked && <span className="text-[10px] font-bold text-rose-400">Закрито</span>}
                 </div>
 
@@ -194,7 +194,7 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
                     return (
                       <div
                         key={i}
-                        className={`py-1 rounded-lg border transition ${colorClass}`}
+                        className={`py-1 rounded-lg border transition cursor-pointer ${colorClass}`}
                         onClick={() => handleDateClick(formattedStr, isLocked)}
                       >
                         {dayNum}
@@ -208,51 +208,51 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
         </div>
       </div>
 
-      {/* Блок вибору дат */}
-      <div className="p-6 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-md">
+      {/* Панель підтвердження обраного періоду */}
+      <div className="p-6 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-4">Обраний період відпустки</h3>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Дата початку</label>
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Початок</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:border-amber-400 outline-none transition"
+                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 focus:border-cyan-400 outline-none"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Дата завершення</label>
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Кінець</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:border-amber-400 outline-none transition"
+                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 focus:border-cyan-400 outline-none"
                 required
               />
             </div>
           </div>
 
           {errorMessage && (
-            <div className="p-3.5 bg-rose-950/50 border border-rose-800/80 text-rose-300 text-xs rounded-xl font-medium">
+            <div className="p-3.5 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl font-medium">
               {errorMessage}
             </div>
           )}
 
           {successMessage && (
-            <div className="p-3.5 bg-emerald-950/50 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl font-medium">
+            <div className="p-3.5 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl font-medium">
               {successMessage}
             </div>
           )}
 
           <button
             type="submit"
-            className="w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm rounded-xl transition duration-150 shadow-lg shadow-amber-400/10"
+            className="w-full py-3 bg-[#1E2A45] hover:bg-slate-700 text-white font-bold text-sm rounded-xl border border-slate-600/50 transition duration-150"
           >
-            Подати заявку на відпустку
+            Зберегти / Подати заявку
           </button>
         </form>
       </div>
