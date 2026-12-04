@@ -241,7 +241,7 @@ export default function Home() {
                   <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
                   <input
                     type="text"
-                    placeholder="Олексій Шалда"
+                    placeholder="Іван Іванов"
                     value={fullNameInput}
                     onChange={(e) => setFullNameInput(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
