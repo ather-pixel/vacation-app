@@ -22,7 +22,8 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const balances = calculateVacationBalances(user.hireDate, 0);
+  // Розрахунок балансу для обраного року
+  const balances = calculateVacationBalances(user.hireDate, selectedYear, 0);
   const months = [
     'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
     'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
@@ -38,12 +39,10 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    // Перший клік або вибір заново
     if (!startDate || (startDate && endDate)) {
       setStartDate(dateStr);
       setEndDate('');
     } else {
-      // Другий клік — обираємо діапазон
       if (new Date(dateStr) < new Date(startDate)) {
         setStartDate(dateStr);
         setEndDate('');
@@ -112,30 +111,24 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
 
   return (
     <div className="space-y-8">
-      {/* Віджет балансу */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl">
-          <span className="text-xs font-semibold uppercase text-emerald-800">Нараховано (факт)</span>
-          <div className="text-3xl font-black text-emerald-950 mt-1">{balances.accruedDays} дн.</div>
-          <span className="text-[11px] text-emerald-700 block mt-1">+2 дні за кожен відпрацьований місяць</span>
-        </div>
-
+      {/* 2 очищені плашки балансу */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl">
           <span className="text-xs font-semibold uppercase text-blue-800">Під питанням (буфер)</span>
           <div className="text-3xl font-black text-blue-950 mt-1">+{balances.pendingDays} дн.</div>
-          <span className="text-[11px] text-blue-700 block mt-1">Аванс за поточний місяць</span>
+          <span className="text-[11px] text-blue-700 block mt-1">Аванс за поточний місяць {selectedYear} року</span>
         </div>
 
         <div className="p-4 bg-purple-50 border border-purple-200 rounded-2xl">
-          <span className="text-xs font-semibold uppercase text-purple-800">Доступний баланс</span>
+          <span className="text-xs font-semibold uppercase text-purple-800">Доступний баланс ({selectedYear})</span>
           <div className="text-3xl font-black text-purple-950 mt-1">
             {balances.totalAvailable} <span className="text-sm font-normal text-purple-700">/ 24 макс.</span>
           </div>
-          <span className="text-[11px] text-purple-700 block mt-1">Максимальний ліміт — 24 дні</span>
+          <span className="text-[11px] text-purple-700 block mt-1">Максимальний доступний ліміт на {selectedYear} рік</span>
         </div>
       </div>
 
-      {/* Календар 12 місяців із коректним підсвічуванням діапазону */}
+      {/* Сітка 12 місяців */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex items-center gap-3">
@@ -187,7 +180,6 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
                     const isEnd = endDate === formattedStr;
                     const isSelected = isStart || isEnd;
 
-                    // Обчислення, чи лежить дата всередині обраного діапазону
                     let isInRange = false;
                     if (startDate && endDate) {
                       const tCur = new Date(formattedStr).getTime();

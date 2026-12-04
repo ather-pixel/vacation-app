@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
 import { VacationRequest } from '../lib/vacationRules';
@@ -13,7 +13,8 @@ interface RegisteredUser {
 }
 
 export default function Home() {
-  // База зареєстрованих користувачів
+  const [isLoaded, setIsLoaded] = useState(false);
+
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([
     {
       email: 'admin@company.com',
@@ -23,20 +24,6 @@ export default function Home() {
     },
   ]);
 
-  // Сесія поточного авторизованого користувача
-  const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string } | null>(null);
-
-  // Перемикач Вхід / Реєстрація
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-
-  // Поля форми входу/реєстрації
-  const [emailInput, setEmailInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [fullNameInput, setFullNameInput] = useState('');
-  const [hireDateInput, setHireDateInput] = useState('2025-01-15');
-  const [authError, setAuthError] = useState<string | null>(null);
-
-  // Список Тімлідів
   const [leadEmails, setLeadEmails] = useState<string[]>(['admin@company.com']);
 
   const [requests, setRequests] = useState<VacationRequest[]>([
@@ -53,16 +40,51 @@ export default function Home() {
     },
   ]);
 
+  const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string } | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [fullNameInput, setFullNameInput] = useState('');
+  const [hireDateInput, setHireDateInput] = useState('2025-01-15');
+  const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
-  // Обробка авторизації та реєстрації
+  // Зчитування з localStorage при завантаженні
+  useEffect(() => {
+    try {
+      const localUsers = localStorage.getItem('vacation_users');
+      const localLeads = localStorage.getItem('vacation_leads');
+      const localReqs = localStorage.getItem('vacation_requests');
+
+      if (localUsers) setRegisteredUsers(JSON.parse(localUsers));
+      if (localLeads) setLeadEmails(JSON.parse(localLeads));
+      if (localReqs) setRequests(JSON.parse(localReqs));
+    } catch (e) {
+      console.error('Помилка зчитування з localStorage:', e);
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  // Автоматичне збереження при змінах
+  useEffect(() => {
+    if (isLoaded) localStorage.setItem('vacation_users', JSON.stringify(registeredUsers));
+  }, [registeredUsers, isLoaded]);
+
+  useEffect(() => {
+    if (isLoaded) localStorage.setItem('vacation_leads', JSON.stringify(leadEmails));
+  }, [leadEmails, isLoaded]);
+
+  useEffect(() => {
+    if (isLoaded) localStorage.setItem('vacation_requests', JSON.stringify(requests));
+  }, [requests, isLoaded]);
+
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     const cleanEmail = emailInput.trim().toLowerCase();
 
     if (authMode === 'register') {
-      // Перевіряємо, чи вже існує користувач
       const existing = registeredUsers.find((u) => u.email === cleanEmail);
       if (existing) {
         setAuthError('Користувач із цією поштою вже зареєстрований! Перейдіть до Входу.');
@@ -76,10 +98,9 @@ export default function Home() {
         hireDate: hireDateInput,
       };
 
-      setRegisteredUsers([...registeredUsers, newUser]);
+      setRegisteredUsers((prev) => [...prev, newUser]);
       setUser({ email: newUser.email, fullName: newUser.fullName, hireDate: newUser.hireDate });
     } else {
-      // Вхід
       const found = registeredUsers.find((u) => u.email === cleanEmail);
       if (!found) {
         setAuthError('Користувача з такою поштою не знайдено. Спочатку зареєструйтесь.');
@@ -103,33 +124,33 @@ export default function Home() {
       id: String(Date.now()),
       status: 'pending',
     };
-    setRequests([...requests, newReq]);
+    setRequests((prev) => [...prev, newReq]);
   };
 
   const handleApprove = (id: string) => {
-    setRequests(requests.map((r) => (r.id === id ? { ...r, status: 'approved' } : r)));
+    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'approved' } : r)));
   };
 
   const handleReject = (id: string, comment: string) => {
-    setRequests(requests.map((r) => (r.id === id ? { ...r, status: 'rejected', lead_comment: comment } : r)));
+    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'rejected', lead_comment: comment } : r)));
   };
 
   const handleGrantLeadRole = (email: string) => {
     if (!leadEmails.includes(email)) {
-      setLeadEmails([...leadEmails, email]);
+      setLeadEmails((prev) => [...prev, email]);
     }
   };
 
   const handleRemoveLeadRole = (email: string) => {
-    setLeadEmails(leadEmails.filter((e) => e !== email));
+    setLeadEmails((prev) => prev.filter((e) => e !== email));
   };
 
-  // Екран Авторизації / Реєстрації
+  if (!isLoaded) return null;
+
   if (!user) {
     return (
       <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md p-8 bg-white rounded-2xl shadow-sm border border-slate-200 space-y-6">
-          {/* Перемикач вкладок авторизації */}
           <div className="flex bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
@@ -229,7 +250,6 @@ export default function Home() {
     );
   }
 
-  // Головний Кабінет
   return (
     <main className="min-h-screen bg-slate-100 p-4 sm:p-8">
       <div className="max-w-5xl mx-auto space-y-6">
