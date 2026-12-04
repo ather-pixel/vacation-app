@@ -162,19 +162,19 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               </select>
             </div>
 
-            {/* Оновлені плашки легенди */}
+            {/* Очищені плашки без дужок */}
             <div className="flex flex-wrap gap-1.5 text-[11px]">
               <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
-                1–2 людини (Вільніше)
+                1–2 людини
               </span>
               <span className="px-3 py-1 bg-amber-400 text-slate-950 font-bold rounded-full">
-                3 людини (1 місце)
+                3 людини
               </span>
               <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
-                Червоний (Заповнено 4/4 або 1/1 у 1-й тижд.)
+                Червоний
               </span>
               <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
-                1-й тиждень (Ліміт: 1 люд.)
+                1-й тиждень
               </span>
             </div>
           </div>
@@ -183,6 +183,11 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
             {months.map((mName, mIdx) => {
               const isLocked = isMonthLocked(selectedYear, mIdx + 1);
               const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
+              
+              // Обчислюємо день тижня першого числа (0=Нд, 1=Пн ... 5=Пт, 6=Сб)
+              const rawFirstDay = new Date(selectedYear, mIdx, 1).getDay();
+              // Переводимо до стандартного європейського формату (0=Пн, 1=Вт, 2=Ср, 3=Чт, 4=Пт, 5=Сб, 6=Нд)
+              const firstDayOffset = rawFirstDay === 0 ? 6 : rawFirstDay - 1;
 
               return (
                 <div
@@ -201,6 +206,11 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
                   </div>
 
                   <div className="grid grid-cols-7 gap-0.5 text-[10px] text-center">
+                    {/* Порожні клітинки для коректного дня тижня */}
+                    {Array.from({ length: firstDayOffset }, (_, emptyIdx) => (
+                      <div key={`empty-${emptyIdx}`} className="py-0.5" />
+                    ))}
+
                     {Array.from({ length: daysInMonth }, (_, i) => {
                       const dayNum = i + 1;
                       const dateObj = new Date(selectedYear, mIdx, dayNum);

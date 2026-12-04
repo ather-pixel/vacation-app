@@ -34,6 +34,7 @@ export default function AdminDashboard({
 }: AdminDashboardProps) {
   const [newLeadEmail, setNewLeadEmail] = useState('');
   const [rejectComment, setRejectComment] = useState<{ [key: string]: string }>({});
+  const [activeTab, setActiveTab] = useState<'pending' | 'approved'>('pending');
 
   const handleGrant = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +43,6 @@ export default function AdminDashboard({
     setNewLeadEmail('');
   };
 
-  // Сортування: Тімліди вище всіх інших співробітників
   const sortedUsers = [...registeredUsers].sort((a, b) => {
     const aIsLead = leadEmails.includes(a.email.toLowerCase());
     const bIsLead = leadEmails.includes(b.email.toLowerCase());
@@ -50,6 +50,24 @@ export default function AdminDashboard({
     if (!aIsLead && bIsLead) return 1;
     return a.fullName.localeCompare(b.fullName);
   });
+
+  // Фільтрація заявок
+  const pendingRequests = requests.filter((r) => r.status === 'pending');
+  const approvedRequests = requests.filter((r) => r.status === 'approved');
+
+  // Групування схвалених відпусток за місяцями
+  const monthNames = [
+    'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
+    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
+  ];
+
+  const groupedApproved = approvedRequests.reduce((acc, req) => {
+    const date = new Date(req.start_date);
+    const monthKey = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+    if (!acc[monthKey]) acc[monthKey] = [];
+    acc[monthKey].push(req);
+    return acc;
+  }, {} as { [key: string]: VacationRequest[] });
 
   return (
     <div className="space-y-6">
@@ -95,7 +113,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 2. Зареєстровані співробітники (з відсортованими Тімлідами нагорі) */}
+      {/* 2. Зареєстровані співробітники */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
         <p className="text-xs text-slate-400 mb-4">Керування акаунтами у системі (Тімліди відображаються угорі)</p>
@@ -146,91 +164,161 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 3. Таблиця заявок */}
-      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-        <h3 className="text-base font-bold text-white mb-4">Вхідні заявки та відпустки</h3>
-        
-        {requests.length === 0 ? (
-          <p className="text-sm text-slate-500">Немає заявок для розгляду.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#0B0F19] border-b border-[#1E2A45] text-slate-400 uppercase text-[11px] font-bold">
-                <tr>
-                  <th className="p-3">Співробітник (ПІБ)</th>
-                  <th className="p-3">Період відпустки</th>
-                  <th className="p-3">Днів</th>
-                  <th className="p-3">Особливості</th>
-                  <th className="p-3">Статус</th>
-                  <th className="p-3">Дії</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1E2A45]/60">
-                {requests.map((req) => (
-                  <tr key={req.id} className="hover:bg-[#0B0F19]/40">
-                    <td className="p-3 font-medium text-slate-200">
-                      {req.user_name}
-                      <span className="block text-xs font-normal text-slate-500">{req.user_email}</span>
-                    </td>
-                    <td className="p-3 text-slate-300">
-                      {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
-                    </td>
-                    <td className="p-3 font-bold text-cyan-400">{req.days_count} дн.</td>
-                    <td className="p-3">
-                      {req.is_first_week && (
-                        <span className="px-2.5 py-1 bg-purple-900/50 text-purple-200 border border-purple-700/60 rounded-full text-xs font-semibold">
-                          ⚡ 1-й тиждень місяця
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      <span className={`px-2 py-1 rounded-md text-xs font-bold ${
-                        req.status === 'approved' ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/60' :
-                        req.status === 'rejected' ? 'bg-rose-950/60 text-rose-300 border border-rose-800/60' : 'bg-amber-950/60 text-amber-300 border border-amber-800/60'
-                      }`}>
-                        {req.status === 'approved' ? 'Схвалено' : req.status === 'rejected' ? 'Відхилено' : 'Очікує рішення'}
-                      </span>
-                    </td>
-                    <td className="p-3 space-x-2">
-                      {req.status === 'pending' ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => onApprove(req.id)}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded-lg text-xs transition"
-                          >
-                            Апрув
-                          </button>
-                          <input
-                            type="text"
-                            placeholder="Причина..."
-                            value={rejectComment[req.id] || ''}
-                            onChange={(e) => setRejectComment({ ...rejectComment, [req.id]: e.target.value })}
-                            className="px-2.5 py-1 bg-[#0B0F19] border border-[#1E2A45] rounded text-xs text-slate-200 w-28"
-                          />
-                          <button
-                            onClick={() => onReject(req.id, rejectComment[req.id] || 'Відхилено Тімлідом')}
-                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-xs transition"
-                          >
-                            Відхилити
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => {
-                            if (confirm(`Анулювати та видалити відпустку для ${req.user_name}?`)) {
-                              onDeleteRequest(req.id);
-                            }
-                          }}
-                          className="px-3 py-1.5 bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 rounded-lg text-xs font-semibold transition"
-                        >
-                          Скасувати / Видалити
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* 3. Оновлена секція заявок з розділеними вкладками */}
+      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#1E2A45] pb-3">
+          <h3 className="text-base font-bold text-white">Управління відпустками</h3>
+
+          <div className="flex bg-[#0B0F19] p-1 rounded-xl text-xs font-bold border border-[#1E2A45]">
+            <button
+              onClick={() => setActiveTab('pending')}
+              className={`px-4 py-1.5 rounded-lg transition ${
+                activeTab === 'pending' ? 'bg-amber-400 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              ⏳ Вхідні на погодження ({pendingRequests.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('approved')}
+              className={`px-4 py-1.5 rounded-lg transition ${
+                activeTab === 'approved' ? 'bg-emerald-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              ✅ Погоджені відпустки ({approvedRequests.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Таблиця Вхідних Заявок на погодження */}
+        {activeTab === 'pending' && (
+          <div>
+            {pendingRequests.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">Немає нових заявок, що потребують погодження.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#0B0F19] border-b border-[#1E2A45] text-slate-400 uppercase text-[11px] font-bold">
+                    <tr>
+                      <th className="p-3">Співробітник</th>
+                      <th className="p-3">Період</th>
+                      <th className="p-3">Днів</th>
+                      <th className="p-3">Особливості</th>
+                      <th className="p-3">Дії</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E2A45]/60">
+                    {pendingRequests.map((req) => (
+                      <tr key={req.id} className="hover:bg-[#0B0F19]/40">
+                        <td className="p-3 font-medium text-slate-200">
+                          {req.user_name}
+                          <span className="block text-xs font-normal text-slate-500">{req.user_email}</span>
+                        </td>
+                        <td className="p-3 text-slate-300">
+                          {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+                        </td>
+                        <td className="p-3 font-bold text-cyan-400">{req.days_count} дн.</td>
+                        <td className="p-3">
+                          {req.is_first_week && (
+                            <span className="px-2.5 py-1 bg-purple-900/50 text-purple-200 border border-purple-700/60 rounded-full text-xs font-semibold">
+                              ⚡ 1-й тиждень місяця
+                            </span>
+                          )}
+                          {req.uses_advance && (
+                            <span className="ml-1 px-2.5 py-1 bg-amber-950 text-amber-300 border border-amber-800 rounded-full text-xs font-semibold">
+                              + Аванс
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => onApprove(req.id)}
+                              className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs transition"
+                            >
+                              Апрув
+                            </button>
+                            <input
+                              type="text"
+                              placeholder="Причина..."
+                              value={rejectComment[req.id] || ''}
+                              onChange={(e) => setRejectComment({ ...rejectComment, [req.id]: e.target.value })}
+                              className="px-2.5 py-1 bg-[#0B0F19] border border-[#1E2A45] rounded text-xs text-slate-200 w-28 outline-none focus:border-cyan-400"
+                            />
+                            <button
+                              onClick={() => onReject(req.id, rejectComment[req.id] || 'Відхилено Тімлідом')}
+                              className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-xs transition"
+                            >
+                              Відхилити
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Таблиця Погоджених Відпусток за місяцями */}
+        {activeTab === 'approved' && (
+          <div className="space-y-6">
+            {Object.keys(groupedApproved).length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">Немає погоджених відпусток.</p>
+            ) : (
+              Object.entries(groupedApproved).map(([monthYear, monthReqs]) => (
+                <div key={monthYear} className="space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-[#1E2A45] pb-1">
+                    📅 {monthYear} ({monthReqs.length} відпуск.)
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-[#0B0F19] border-b border-[#1E2A45] text-slate-400 uppercase text-[11px] font-bold">
+                        <tr>
+                          <th className="p-3">Співробітник</th>
+                          <th className="p-3">Період</th>
+                          <th className="p-3">Днів</th>
+                          <th className="p-3">Тип</th>
+                          <th className="p-3">Дії</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#1E2A45]/60">
+                        {monthReqs.map((req) => (
+                          <tr key={req.id} className="hover:bg-[#0B0F19]/40">
+                            <td className="p-3 font-medium text-slate-200">
+                              {req.user_name}
+                              <span className="block text-xs font-normal text-slate-500">{req.user_email}</span>
+                            </td>
+                            <td className="p-3 text-slate-300">
+                              {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+                            </td>
+                            <td className="p-3 font-bold text-cyan-400">{req.days_count} дн.</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 rounded text-xs font-bold">
+                                Схвалено
+                              </span>
+                            </td>
+                            <td className="p-3">
+                              <button
+                                onClick={() => {
+                                  if (confirm(`Скасувати погоджену відпустку для ${req.user_name}?`)) {
+                                    onDeleteRequest(req.id);
+                                  }
+                                }}
+                                className="px-3 py-1 bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
+                              >
+                                Скасувати / Видалити
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
       </div>
