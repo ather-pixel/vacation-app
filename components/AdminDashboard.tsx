@@ -3,21 +3,31 @@
 import React, { useState } from 'react';
 import { VacationRequest } from '../lib/vacationRules';
 
+interface RegisteredUser {
+  email: string;
+  fullName: string;
+  hireDate: string;
+}
+
 interface AdminDashboardProps {
   requests: VacationRequest[];
+  registeredUsers: RegisteredUser[];
   onApprove: (id: string) => void;
   onReject: (id: string, comment: string) => void;
   onGrantLeadRole: (email: string) => void;
   onRemoveLeadRole: (email: string) => void;
+  onDeleteUser: (email: string) => void;
   leadEmails: string[];
 }
 
 export default function AdminDashboard({
   requests,
+  registeredUsers,
   onApprove,
   onReject,
   onGrantLeadRole,
   onRemoveLeadRole,
+  onDeleteUser,
   leadEmails,
 }: AdminDashboardProps) {
   const [newLeadEmail, setNewLeadEmail] = useState('');
@@ -35,7 +45,7 @@ export default function AdminDashboard({
       {/* 1. Управління ролями Тімлідів */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
         <h3 className="text-base font-bold text-slate-900 mb-1">Управління Тімлідами</h3>
-        <p className="text-xs text-slate-500 mb-4">Додавайте пошти нових Тімлідів або видаляйте помилкові доступи</p>
+        <p className="text-xs text-slate-500 mb-4">Введіть email співробітника, якому потрібно надати доступ до погодження</p>
         
         <form onSubmit={handleGrant} className="flex gap-2 max-w-md mb-4">
           <input
@@ -57,13 +67,13 @@ export default function AdminDashboard({
             {leadEmails.map((email) => (
               <span
                 key={email}
-                className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-800 rounded-full text-xs font-mono border border-slate-200"
+                className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-50 text-purple-900 rounded-full text-xs font-mono border border-purple-200"
               >
-                {email}
+                👑 {email}
                 <button
                   type="button"
                   onClick={() => onRemoveLeadRole(email)}
-                  className="text-slate-400 hover:text-rose-600 font-bold text-sm leading-none ml-1 focus:outline-none transition"
+                  className="text-purple-400 hover:text-rose-600 font-bold text-sm leading-none ml-1 transition"
                   title="Видалити роль Тімліда"
                 >
                   ×
@@ -74,7 +84,47 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 2. Таблиця заявок на погодження */}
+      {/* 2. База зареєстрованих акаунтів (З можливістю видалення) */}
+      <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
+        <h3 className="text-base font-bold text-slate-900 mb-1">Зареєстровані співробітники</h3>
+        <p className="text-xs text-slate-500 mb-4">Видаліть акаунт, якщо співробітник заблокований або ввів невірний пароль</p>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 uppercase text-[11px] font-bold">
+              <tr>
+                <th className="p-3">ПІБ</th>
+                <th className="p-3">Email</th>
+                <th className="p-3">Дата найму</th>
+                <th className="p-3">Дії</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {registeredUsers.map((u) => (
+                <tr key={u.email} className="hover:bg-slate-50/50">
+                  <td className="p-3 font-medium text-slate-900">{u.fullName}</td>
+                  <td className="p-3 font-mono text-xs text-slate-600">{u.email}</td>
+                  <td className="p-3 text-slate-600">{u.hireDate}</td>
+                  <td className="p-3">
+                    <button
+                      onClick={() => {
+                        if (confirm(`Видалити акаунт ${u.email}? Співробітник зможе зареєструватись заново.`)) {
+                          onDeleteUser(u.email);
+                        }
+                      }}
+                      className="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold transition"
+                    >
+                      Видалити акаунт
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 3. Таблиця заявок на погодження */}
       <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
         <h3 className="text-base font-bold text-slate-900 mb-4">Вхідні заявки на відпустку</h3>
         
