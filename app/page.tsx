@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
 import { VacationRequest } from '../lib/vacationRules';
-import { fetchRemoteRequests, saveRemoteRequests } from '../lib/syncService';
 
 interface RegisteredUser {
   email: string;
@@ -40,15 +39,35 @@ export default function Home() {
 
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
 
-  // Початкове завантаження та періодична синхронізація через мережу Інтернет (кожні 3 сек)
-  useEffect(() => {
-    const syncWithServer = async () => {
-      const remoteData = await fetchRemoteRequests();
-      if (remoteData && remoteData.length > 0) {
-        setRequests(remoteData);
+  // Отримання даних з вашого сервера
+  const syncWithServer = async () => {
+    try {
+      const res = await fetch('/api/vacations', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.requests) {
+          setRequests(data.requests);
+        }
       }
-    };
+    } catch (err) {
+      console.error('Помилка синхронізації:', err);
+    }
+  };
 
+  // Збереження даних на вашому сервері
+  const saveToServer = async (newRequests: VacationRequest[]) => {
+    try {
+      await fetch('/api/vacations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requests: newRequests }),
+      });
+    } catch (err) {
+      console.error('Помилка збереження:', err);
+    }
+  };
+
+  useEffect(() => {
     try {
       const localUsers = localStorage.getItem('vacation_users');
       const localLeads = localStorage.getItem('vacation_leads');
@@ -64,7 +83,8 @@ export default function Home() {
     }
 
     syncWithServer();
-    const interval = setInterval(syncWithServer, 3000);
+    // Опитування сервера кожні 2 секунди
+    const interval = setInterval(syncWithServer, 2000);
     return () => clearInterval(interval);
   }, []);
 
@@ -77,25 +97,25 @@ export default function Home() {
     };
     const updated = [...requests, newReq];
     setRequests(updated);
-    await saveRemoteRequests(updated); // Відправка в мережу Інтернет
+    await saveToServer(updated);
   };
 
   const handleApprove = async (id: string) => {
     const updated = requests.map((r) => (r.id === id ? { ...r, status: 'approved' as const } : r));
     setRequests(updated);
-    await saveRemoteRequests(updated);
+    await saveToServer(updated);
   };
 
   const handleReject = async (id: string, comment: string) => {
     const updated = requests.map((r) => (r.id === id ? { ...r, status: 'rejected' as const, lead_comment: comment } : r));
     setRequests(updated);
-    await saveRemoteRequests(updated);
+    await saveToServer(updated);
   };
 
   const handleCancelOrDeleteRequest = async (id: string) => {
     const updated = requests.filter((r) => r.id !== id);
     setRequests(updated);
-    await saveRemoteRequests(updated);
+    await saveToServer(updated);
   };
 
   const handleAuthSubmit = (e: React.FormEvent) => {
