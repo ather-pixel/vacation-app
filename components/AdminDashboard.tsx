@@ -14,6 +14,7 @@ interface AdminDashboardProps {
   registeredUsers: RegisteredUser[];
   onApprove: (id: string) => void;
   onReject: (id: string, comment: string) => void;
+  onDeleteRequest: (id: string) => void;
   onGrantLeadRole: (email: string) => void;
   onRemoveLeadRole: (email: string) => void;
   onDeleteUser: (email: string) => void;
@@ -25,6 +26,7 @@ export default function AdminDashboard({
   registeredUsers,
   onApprove,
   onReject,
+  onDeleteRequest,
   onGrantLeadRole,
   onRemoveLeadRole,
   onDeleteUser,
@@ -84,7 +86,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 2. Зареєстровані користувачі */}
+      {/* 2. Зареєстровані співробітники */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
         <p className="text-xs text-slate-400 mb-4">Керування акаунтами у системі</p>
@@ -126,7 +128,7 @@ export default function AdminDashboard({
 
       {/* 3. Таблиця заявок */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-        <h3 className="text-base font-bold text-white mb-4">Вхідні заявки на відпустку</h3>
+        <h3 className="text-base font-bold text-white mb-4">Вхідні заявки та відпустки</h3>
         
         {requests.length === 0 ? (
           <p className="text-sm text-slate-500">Немає заявок для розгляду.</p>
@@ -170,7 +172,7 @@ export default function AdminDashboard({
                       </span>
                     </td>
                     <td className="p-3 space-x-2">
-                      {req.status === 'pending' && (
+                      {req.status === 'pending' ? (
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => onApprove(req.id)}
@@ -192,6 +194,17 @@ export default function AdminDashboard({
                             Відхилити
                           </button>
                         </div>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            if (confirm(`Анулювати та видалити відпустку для ${req.user_name}?`)) {
+                              onDeleteRequest(req.id);
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 rounded-lg text-xs font-semibold transition"
+                        >
+                          Скасувати / Видалити
+                        </button>
                       )}
                     </td>
                   </tr>

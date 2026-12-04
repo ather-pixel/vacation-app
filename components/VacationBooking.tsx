@@ -13,9 +13,10 @@ interface VacationBookingProps {
   user: { email: string; fullName: string; hireDate: string };
   requests: VacationRequest[];
   onAddRequest: (req: Omit<VacationRequest, 'id' | 'status'>) => void;
+  onCancelRequest: (id: string) => void;
 }
 
-export default function VacationBooking({ user, requests, onAddRequest }: VacationBookingProps) {
+export default function VacationBooking({ user, requests, onAddRequest, onCancelRequest }: VacationBookingProps) {
   const [selectedYear, setSelectedYear] = useState(2027);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -121,10 +122,11 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
         : 'Відпустку успішно подано та підтверджено!'
     );
 
-    // Скидання вибору у формі
     setStartDate('');
     setEndDate('');
   };
+
+  const activeMyRequests = myRequests.filter((r) => r.status !== 'rejected');
 
   return (
     <div className="space-y-5">
@@ -229,60 +231,99 @@ export default function VacationBooking({ user, requests, onAddRequest }: Vacati
           </div>
         </div>
 
-        <div className="w-full xl:w-72 flex-shrink-0 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl sticky top-20">
-          <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
+        {/* Правий блок */}
+        <div className="w-full xl:w-72 flex-shrink-0 space-y-4">
+          <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
+            <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
 
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">Початок</label>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">Кінець</label>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
-              />
-            </div>
-
-            {errorMessage && (
-              <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-[11px] rounded-xl font-medium">
-                {errorMessage}
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Початок</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
+                  required
+                />
               </div>
-            )}
-
-            {successMessage && (
-              <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-[11px] rounded-xl font-medium">
-                {successMessage}
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Кінець</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={balances.totalAvailable === 0}
-              className={`w-full py-2.5 font-bold text-xs rounded-xl border transition duration-150 ${
-                balances.totalAvailable === 0
-                  ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+              {errorMessage && (
+                <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-[11px] rounded-xl font-medium">
+                  {errorMessage}
+                </div>
+              )}
+
+              {successMessage && (
+                <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-[11px] rounded-xl font-medium">
+                  {successMessage}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={balances.totalAvailable === 0}
+                className={`w-full py-2.5 font-bold text-xs rounded-xl border transition duration-150 ${
+                  balances.totalAvailable === 0
+                    ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+                    : usesAdvance
+                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300'
+                    : 'bg-[#1E2A45] hover:bg-slate-700 text-white border-slate-600/50'
+                }`}
+              >
+                {balances.totalAvailable === 0
+                  ? 'Ліміт днів вичерпано'
                   : usesAdvance
-                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300'
-                  : 'bg-[#1E2A45] hover:bg-slate-700 text-white border-slate-600/50'
-              }`}
-            >
-              {balances.totalAvailable === 0
-                ? 'Ліміт днів вичерпано'
-                : usesAdvance
-                ? 'Надіслати на погодження'
-                : 'Подати'}
-            </button>
-          </form>
+                  ? 'Надіслати на погодження'
+                  : 'Подати'}
+              </button>
+            </form>
+          </div>
+
+          {/* Список моїх відпусток з кнопкою Скасувати */}
+          {activeMyRequests.length > 0 && (
+            <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
+              <div className="space-y-2">
+                {activeMyRequests.map((req) => (
+                  <div key={req.id} className="p-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-1.5">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-slate-200">
+                        {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        req.status === 'approved' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
+                      }`}>
+                        {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center pt-1 border-t border-[#1E2A45]/60">
+                      <span className="text-slate-400 text-[11px]">{req.days_count} дн.</span>
+                      <button
+                        onClick={() => {
+                          if (confirm('Ви впевнені, що хочете скасувати та видалити цю відпустку?')) {
+                            onCancelRequest(req.id);
+                          }
+                        }}
+                        className="px-2.5 py-1 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 rounded-lg font-semibold text-[10px] transition"
+                      >
+                        Скасувати відпустку
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
