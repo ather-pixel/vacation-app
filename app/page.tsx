@@ -39,7 +39,6 @@ export default function Home() {
 
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
 
-  // Отримання повного стану з сервера (заявки + користувачі + тімліди)
   const syncWithServer = async () => {
     try {
       const res = await fetch('/api/vacations', { cache: 'no-store' });
@@ -54,7 +53,6 @@ export default function Home() {
     }
   };
 
-  // Відправка повного стану на сервер
   const saveToServer = async (
     newRequests = requests,
     newUsers = registeredUsers,
@@ -201,18 +199,27 @@ export default function Home() {
           <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
             <button
               type="button"
-              onClick={() => setAuthMode('login')}
+              onClick={() => { setAuthMode('login'); setAuthError(null); }}
               className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
             >
               Вхід
             </button>
             <button
               type="button"
-              onClick={() => setAuthMode('register')}
+              onClick={() => { setAuthMode('register'); setAuthError(null); }}
               className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
             >
               Реєстрація
             </button>
+          </div>
+
+          <div>
+            <h2 className="text-xl font-black text-white">
+              {authMode === 'login' ? 'Авторизація в порталі ShiftON' : 'Реєстрація співробітника'}
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              Введіть дані для входу або створення акаунту
+            </p>
           </div>
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
@@ -220,44 +227,63 @@ export default function Home() {
               <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
               <input
                 type="email"
+                placeholder="name@checkbox.ua"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none"
+                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
                 required
               />
             </div>
+
             {authMode === 'register' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ</label>
-                <input
-                  type="text"
-                  value={fullNameInput}
-                  onChange={(e) => setFullNameInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none"
-                  required
-                />
-              </div>
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
+                  <input
+                    type="text"
+                    placeholder="Олексій Шалда"
+                    value={fullNameInput}
+                    onChange={(e) => setFullNameInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">Дата початку роботи (найму)</label>
+                  <input
+                    type="date"
+                    value={hireDateInput}
+                    onChange={(e) => setHireDateInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                    required
+                  />
+                </div>
+              </>
             )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
               <input
                 type="password"
+                placeholder="Вкажіть ваш пароль"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none"
+                className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
                 required
               />
             </div>
 
-            {authError && <div className="p-3 bg-rose-950/60 text-rose-300 text-xs rounded-xl">{authError}</div>}
+            {authError && <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">{authError}</div>}
 
-            <button type="submit" className="w-full py-3 bg-cyan-500 text-slate-950 font-bold text-sm rounded-xl">
+            <button type="submit" className="w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm rounded-xl transition">
               {authMode === 'login' ? 'Увійти' : 'Зареєструватися'}
             </button>
           </form>
         </div>
+
         <footer className="py-2 text-center text-[11px] font-mono text-slate-500">
-          ShiftON build: <span className="text-cyan-400">{commitHash}</span>
+          ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
         </footer>
       </main>
     );
