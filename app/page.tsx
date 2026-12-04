@@ -12,12 +12,7 @@ interface RegisteredUser {
   hireDate: string;
 }
 
-const DEFAULT_USERS: RegisteredUser[] = [
-  { email: 'user1@checkbox.ua', fullName: 'Анна Ковальчук', password: 'password123', hireDate: '2024-01-15' },
-  { email: 'user2@checkbox.ua', fullName: 'Дмитро Бондаренко', password: 'password123', hireDate: '2024-02-01' },
-  { email: 'user3@checkbox.ua', fullName: 'Марія Мельник', password: 'password123', hireDate: '2024-03-10' },
-  { email: 'user4@checkbox.ua', fullName: 'Сергій Ткаченко', password: 'password123', hireDate: '2024-04-05' },
-];
+const DEFAULT_USERS: RegisteredUser[] = [];
 
 export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -45,7 +40,7 @@ export default function Home() {
       if (res.ok) {
         const data = await res.json();
         if (data.requests) setRequests(data.requests);
-        if (data.registeredUsers && data.registeredUsers.length > 0) setRegisteredUsers(data.registeredUsers);
+        if (data.registeredUsers) setRegisteredUsers(data.registeredUsers);
         if (data.leadEmails && data.leadEmails.length > 0) setLeadEmails(data.leadEmails);
       }
     } catch (err) {
@@ -294,10 +289,13 @@ export default function Home() {
       <div>
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
           <div className="max-w-[1500px] mx-auto px-4 py-3 flex justify-between items-center">
+            {/* Оновлений логотип з літерами УП та підписом 'Графіки та відпустки' */}
             <div className="flex items-center gap-3">
-              <div className="text-2xl font-black italic bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent">У</div>
+              <div className="text-2xl font-black italic bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent">
+                УП
+              </div>
               <div>
-                <div className="text-xs font-semibold text-slate-300">Підтримці</div>
+                <div className="text-xs font-semibold text-slate-300">Графіки та відпустки</div>
                 <div className="text-base font-black text-white">ShiftON</div>
               </div>
             </div>
