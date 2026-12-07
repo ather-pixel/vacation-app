@@ -29,17 +29,12 @@ export function isMonthLocked(targetYear: number, targetMonth: number, now: Date
   return now > deadline;
 }
 
-/**
- * Обчислює дату, з якої можна РОЗПОЧАТИ відпустку (після 6 повністю відпрацьованих місяців)
- */
 export function getVacationEligibilityDate(hireDateStr: string): Date {
   const [y, m, d] = hireDateStr.split('-').map(Number);
 
   if (d === 1) {
-    // З 1-го числа: 6 повних місяців (наприклад, 01.01 -> з 01.07)
     return new Date(y, m - 1 + 6, 1);
   } else {
-    // З 2-го по 31-ше число: першим повним місяцем є наступний (наприклад, 11.05 -> з 01.12)
     return new Date(y, m - 1 + 7, 1);
   }
 }
@@ -54,15 +49,11 @@ export function calculateVacationBalances(
   const [hYear, hMonth, hDay] = hireDateStr.split('-').map(Number);
 
   let baseActualDays = 0;
-  let baseAdvanceDays = 2;
 
   if (selectedYear < currentYear) {
     baseActualDays = 0;
-    baseAdvanceDays = 0;
   } else {
     if (selectedYear === hYear) {
-      // Якщо 1-ше число -> нараховуємо +2 за місяць найму (12 - hMonth + 1)
-      // Якщо 2..31 число -> не нараховуємо за місяць найму (12 - hMonth)
       const monthsWorkedWithAccrual = hDay === 1 ? (12 - hMonth + 1) : Math.max(0, 12 - hMonth);
       baseActualDays = monthsWorkedWithAccrual * 2;
     } else if (selectedYear > hYear) {
@@ -78,8 +69,13 @@ export function calculateVacationBalances(
 
   const remainingActual = Math.max(0, baseActualDays - usedDays);
   const overflow = Math.max(0, usedDays - baseActualDays);
+
+  // Аванс доступен только если еще не накоплен максимума в 24 дня за год
+  const baseAdvanceDays = (baseActualDays >= MAX_CAP || selectedYear < currentYear) ? 0 : 2;
   const remainingAdvance = Math.max(0, baseAdvanceDays - overflow);
-  const totalAvailable = remainingActual + remainingAdvance;
+
+  // Итоговый доступный баланс строго ограничен MAX_CAP (24 дня)
+  const totalAvailable = Math.min(MAX_CAP, remainingActual + remainingAdvance);
 
   const eligibilityDate = getVacationEligibilityDate(hireDateStr);
 
@@ -100,7 +96,6 @@ export function validateOccupancy(
   currentUserId: string,
   hireDateStr?: string
 ) {
-  // Перевірка 6 повністю відпрацьованих місяців
   if (hireDateStr) {
     const eligibilityDate = getVacationEligibilityDate(hireDateStr);
     const startCompare = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
