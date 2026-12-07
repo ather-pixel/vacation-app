@@ -5,8 +5,8 @@ export interface VacationRequest {
   user_id: string;
   user_email: string;
   user_name: string;
-  start_date: string; // 'YYYY-MM-DD'
-  end_date: string;   // 'YYYY-MM-DD'
+  start_date: string;
+  end_date: string;
   days_count: number;
   status: 'pending' | 'approved' | 'rejected';
   is_first_week: boolean;
@@ -29,6 +29,21 @@ export function isMonthLocked(targetYear: number, targetMonth: number, now: Date
   return now > deadline;
 }
 
+/**
+ * Обчислює дату, з якої можна РОЗПОЧАТИ відпустку (після 6 повністю відпрацьованих місяців)
+ */
+export function getVacationEligibilityDate(hireDateStr: string): Date {
+  const [y, m, d] = hireDateStr.split('-').map(Number);
+
+  if (d === 1) {
+    // З 1-го числа: 6 повних місяців (наприклад, 01.01 -> з 01.07)
+    return new Date(y, m - 1 + 6, 1);
+  } else {
+    // З 2-го по 31-ше число: першим повним місяцем є наступний (наприклад, 11.05 -> з 01.12)
+    return new Date(y, m - 1 + 7, 1);
+  }
+}
+
 export function calculateVacationBalances(
   hireDateStr: string,
   selectedYear: number,
@@ -36,20 +51,25 @@ export function calculateVacationBalances(
 ) {
   const now = new Date();
   const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth();
+  const [hYear, hMonth, hDay] = hireDateStr.split('-').map(Number);
 
   let baseActualDays = 0;
-  let baseAdvanceDays = 0;
+  let baseAdvanceDays = 2;
 
   if (selectedYear < currentYear) {
     baseActualDays = 0;
     baseAdvanceDays = 0;
-  } else if (selectedYear === currentYear) {
-    baseActualDays = currentMonth * 2;
-    baseAdvanceDays = 2;
   } else {
-    baseActualDays = 0;
-    baseAdvanceDays = 2;
+    if (selectedYear === hYear) {
+      // Якщо 1-ше число -> нараховуємо +2 за місяць найму (12 - hMonth + 1)
+      // Якщо 2..31 число -> не нараховуємо за місяць найму (12 - hMonth)
+      const monthsWorkedWithAccrual = hDay === 1 ? (12 - hMonth + 1) : Math.max(0, 12 - hMonth);
+      baseActualDays = monthsWorkedWithAccrual * 2;
+    } else if (selectedYear > hYear) {
+      baseActualDays = 24;
+    } else {
+      baseActualDays = 0;
+    }
   }
 
   const usedDays = userRequests
@@ -61,12 +81,15 @@ export function calculateVacationBalances(
   const remainingAdvance = Math.max(0, baseAdvanceDays - overflow);
   const totalAvailable = remainingActual + remainingAdvance;
 
+  const eligibilityDate = getVacationEligibilityDate(hireDateStr);
+
   return {
     actualDays: remainingActual,
     advanceDays: remainingAdvance,
     totalAvailable,
     usedDays,
     maxCap: MAX_CAP,
+    eligibilityDate,
   };
 }
 
@@ -74,9 +97,22 @@ export function validateOccupancy(
   startDate: Date,
   endDate: Date,
   existingRequests: VacationRequest[],
-  currentUserId: string
+  currentUserId: string,
+  hireDateStr?: string
 ) {
-  // Враховуємо як схвалені (approved), так і заявки на погодженні (pending)
+  // Перевірка 6 повністю відпрацьованих місяців
+  if (hireDateStr) {
+    const eligibilityDate = getVacationEligibilityDate(hireDateStr);
+    const startCompare = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    
+    if (startCompare < eligibilityDate) {
+      return {
+        isValid: false,
+        error: `Початок відпустки можливий лише після 6 повністю відпрацьованих місяців (з ${eligibilityDate.toLocaleDateString('uk-UA')}).`,
+      };
+    }
+  }
+
   const activeBookings = existingRequests.filter(
     (r) => r.status !== 'rejected' && r.user_id !== currentUserId
   );
@@ -123,7 +159,7 @@ export function validateOccupancy(
     if (hasFirstWeekBooking) {
       return {
         isValid: false,
-        error: 'На перший тиждень місяця (1–7 число) вже є бронювання або заявка на погодженні від іншого співробітника. Ліміт — 1 людина!',
+        error: 'На перший тиждень місяця (1–7 число) вже є бронювання від іншого співробітника. Ліміт — 1 людина!',
       };
     }
   }
@@ -131,14 +167,6 @@ export function validateOccupancy(
   return { isValid: true, isFirstWeek: touchesFirstWeek };
 }
 
-/**
- * ОНОВЛЕНИЙ РОЗРАХУНОК КОЛЬОРІВ:
- * - 1–7 числа: 1 людина = ЧЕРВОНИЙ КОЛІР (ліміт вичерпано)
- * - Інші дні:
- *    - 1–2 людини = Зелений
- *    - 3 людини = Помаранчевий
- *    - 4 людини = Червоний
- */
 export function getDayStatusColor(
   date: Date,
   requests: VacationRequest[],
@@ -152,15 +180,12 @@ export function getDayStatusColor(
     return 'bg-[#0B0F19]/70 text-slate-600 border-[#1E2A45]/30 cursor-not-allowed';
   }
 
-  // Тимчасовий вибір у формі (Жовтий)
   if (isSelected || isInRange) {
     return 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-400/30 rounded-lg scale-105 z-10';
   }
 
   const day = date.getDate();
   const time = new Date(year, month, day).getTime();
-
-  // Враховуємо і 'approved', і 'pending'
   const activeBookings = requests.filter((r) => r.status !== 'rejected');
 
   const count = activeBookings.filter((req) => {
@@ -171,31 +196,25 @@ export function getDayStatusColor(
 
   const isFirstWeek = day >= 1 && day <= 7;
 
-  // 1. Для 1–7 числа: якщо є хоч 1 бронювання — відразу ЧЕРВОНИЙ (ліміт 1 людина)
   if (isFirstWeek && count >= 1) {
     return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  // 2. Для звичайних днів (8–31): якщо 4 або більше — ЧЕРВОНИЙ
   if (!isFirstWeek && count >= 4) {
     return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  // 3. 3 людини — ПОМАРАНЧЕВИЙ (для днів 8–31)
   if (!isFirstWeek && count === 3) {
     return 'bg-amber-500 text-slate-950 border-amber-400 font-bold rounded-lg shadow-sm';
   }
 
-  // 4. 1–2 людини — ЗЕЛЕНИЙ (для днів 8–31)
   if (!isFirstWeek && count > 0 && count < 3) {
     return 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold rounded-lg shadow-sm';
   }
 
-  // 5. Вільний 1-й тиждень (0 броньовань) — ФІОЛЕТОВИЙ
   if (isFirstWeek && count === 0) {
     return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-800/60 rounded-lg';
   }
 
-  // 6. Звичайний вільний день
   return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-cyan-500/60 rounded-lg';
 }

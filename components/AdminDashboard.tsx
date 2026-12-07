@@ -18,6 +18,7 @@ interface AdminDashboardProps {
   onGrantLeadRole: (email: string) => void;
   onRemoveLeadRole: (email: string) => void;
   onDeleteUser: (email: string) => void;
+  onUpdateUserHireDate: (email: string, newHireDate: string) => void;
   leadEmails: string[];
 }
 
@@ -30,6 +31,7 @@ export default function AdminDashboard({
   onGrantLeadRole,
   onRemoveLeadRole,
   onDeleteUser,
+  onUpdateUserHireDate,
   leadEmails,
 }: AdminDashboardProps) {
   const [newLeadEmail, setNewLeadEmail] = useState('');
@@ -51,11 +53,9 @@ export default function AdminDashboard({
     return a.fullName.localeCompare(b.fullName);
   });
 
-  // Фільтрація заявок
   const pendingRequests = requests.filter((r) => r.status === 'pending');
   const approvedRequests = requests.filter((r) => r.status === 'approved');
 
-  // Групування схвалених відпусток за місяцями
   const monthNames = [
     'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
     'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
@@ -113,10 +113,10 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 2. Зареєстровані співробітники */}
+      {/* 2. Зареєстровані співробітники з можливістю зміни дати найму для не-тімлідів */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
-        <p className="text-xs text-slate-400 mb-4">Керування акаунтами у системі (Тімліди відображаються угорі)</p>
+        <p className="text-xs text-slate-400 mb-4">Натисніть на дату найму для її зміни (окрім Тімлідів)</p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -143,7 +143,19 @@ export default function AdminDashboard({
                       )}
                     </td>
                     <td className="p-3 font-mono text-xs text-slate-400">{u.email}</td>
-                    <td className="p-3 text-slate-400">{u.hireDate}</td>
+                    <td className="p-3 text-slate-400">
+                      {isUserLead ? (
+                        <span className="text-slate-500 font-mono text-xs">{u.hireDate} (заблоковано)</span>
+                      ) : (
+                        <input
+                          type="date"
+                          value={u.hireDate}
+                          onChange={(e) => onUpdateUserHireDate(u.email, e.target.value)}
+                          className="px-2.5 py-1 bg-[#0B0F19] border border-[#1E2A45] hover:border-cyan-400 rounded text-xs text-cyan-300 font-mono outline-none focus:border-cyan-400 cursor-pointer"
+                          title="Натисніть щоб змінити дату найму"
+                        />
+                      )}
+                    </td>
                     <td className="p-3">
                       <button
                         onClick={() => {
@@ -164,7 +176,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 3. Оновлена секція заявок з розділеними вкладками */}
+      {/* 3. Вхідні та погоджені відпустки */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#1E2A45] pb-3">
           <h3 className="text-base font-bold text-white">Управління відпустками</h3>
@@ -189,7 +201,6 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        {/* Таблиця Вхідних Заявок на погодження */}
         {activeTab === 'pending' && (
           <div>
             {pendingRequests.length === 0 ? (
@@ -261,7 +272,6 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {/* Таблиця Погоджених Відпусток за місяцями */}
         {activeTab === 'approved' && (
           <div className="space-y-6">
             {Object.keys(groupedApproved).length === 0 ? (

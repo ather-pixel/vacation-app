@@ -97,7 +97,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
       return;
     }
 
-    const occupancyCheck = validateOccupancy(start, end, requests, user.email);
+    const occupancyCheck = validateOccupancy(start, end, requests, user.email, user.hireDate);
     if (!occupancyCheck.isValid) {
       setErrorMessage(occupancyCheck.error || 'Дата недоступна.');
       return;
@@ -142,7 +142,9 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
             {balances.actualDays} <span className="text-sm font-normal text-slate-400">/ {balances.totalAvailable} всього доступно</span>
           </div>
           <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Фактичні (100%) дні відпустки</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Використано за рік: {balances.usedDays} дн.</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            Відпустка можлива з: <span className="text-cyan-300 font-semibold">{balances.eligibilityDate.toLocaleDateString('uk-UA')}</span>
+          </div>
         </div>
       </div>
 
@@ -162,7 +164,6 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               </select>
             </div>
 
-            {/* Оновлені плашки легенди згідно з вимогами */}
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
                 1–2 людини
@@ -243,7 +244,6 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
           </div>
         </div>
 
-        {/* Розширений блок під обраний період і списки відпусток */}
         <div className="w-full xl:w-[340px] flex-shrink-0 space-y-4">
           <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
             <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
@@ -307,7 +307,6 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               <div className="space-y-2">
                 {activeMyRequests.map((req) => (
                   <div key={req.id} className="p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2">
-                    {/* Розширена лінія: дати в один рядок та компактна плашка статусу */}
                     <div className="flex justify-between items-center gap-2">
                       <span className="font-bold text-slate-200 whitespace-nowrap text-[11px]">
                         {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}

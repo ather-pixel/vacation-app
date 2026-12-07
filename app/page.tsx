@@ -8,7 +8,7 @@ import { VacationRequest } from '../lib/vacationRules';
 interface RegisteredUser {
   email: string;
   fullName: string;
-  password: string;
+  password?: string;
   hireDate: string;
 }
 
@@ -29,7 +29,6 @@ export default function Home() {
   const [hireDateInput, setHireDateInput] = useState('2024-05-08');
   
   const [authError, setAuthError] = useState<string | null>(null);
-  const [authSuccess, setAuthSuccess] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
@@ -147,10 +146,22 @@ export default function Home() {
     await saveToServer(requests, updatedUsers, updatedLeads);
   };
 
+  const handleUpdateUserHireDate = async (email: string, newHireDate: string) => {
+    const updatedUsers = registeredUsers.map((u) =>
+      u.email === email ? { ...u, hireDate: newHireDate } : u
+    );
+    setRegisteredUsers(updatedUsers);
+
+    if (user && user.email === email) {
+      setUser({ ...user, hireDate: newHireDate });
+    }
+
+    await saveToServer(requests, updatedUsers, leadEmails);
+  };
+
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    setAuthSuccess(null);
     const cleanEmail = emailInput.trim().toLowerCase();
 
     if (authMode === 'register') {
@@ -289,7 +300,6 @@ export default function Home() {
       <div>
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
           <div className="max-w-[1500px] mx-auto px-4 py-3 flex justify-between items-center">
-            {/* Оновлений логотип з літерами УП та підписом 'Графіки та відпустки' */}
             <div className="flex items-center gap-3">
               <div className="text-2xl font-black italic bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent">
                 УП
@@ -332,6 +342,7 @@ export default function Home() {
               onGrantLeadRole={handleGrantLeadRole}
               onRemoveLeadRole={handleRemoveLeadRole}
               onDeleteUser={handleDeleteUser}
+              onUpdateUserHireDate={handleUpdateUserHireDate}
               leadEmails={leadEmails}
             />
           )}

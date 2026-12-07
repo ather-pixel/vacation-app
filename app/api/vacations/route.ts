@@ -1,13 +1,6 @@
 import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 
-const DEFAULT_USERS = [
-  { email: 'user1@checkbox.ua', fullName: 'Анна Ковальчук', password: 'password123', hireDate: '2024-01-15' },
-  { email: 'user2@checkbox.ua', fullName: 'Дмитро Бондаренко', password: 'password123', hireDate: '2024-02-01' },
-  { email: 'user3@checkbox.ua', fullName: 'Марія Мельник', password: 'password123', hireDate: '2024-03-10' },
-  { email: 'user4@checkbox.ua', fullName: 'Сергій Ткаченко', password: 'password123', hireDate: '2024-04-05' },
-];
-
 const DEFAULT_DATA = {
   requests: [],
   registeredUsers: DEFAULT_USERS,
