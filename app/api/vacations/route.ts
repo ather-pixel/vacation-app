@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 
-const KV_KEY = 'vacation_portal_data';
+const KV_KEY = 'shifton_vacation_data';
 
 const DEFAULT_DATA = {
   requests: [],
