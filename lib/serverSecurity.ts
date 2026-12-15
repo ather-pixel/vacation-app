@@ -1,14 +1,23 @@
 // lib/serverSecurity.ts
 import crypto from 'crypto';
+import { kv } from '@vercel/kv';
+import { VacationRequest } from './vacationRules';
 
 export const SESSION_COOKIE_NAME = 'vacation_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 днів
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const RATE_LIMIT_TTL_SECONDS = 8 * 24 * 60 * 60; // 8 діб зберігання лічильника в Redis
+
+const MAX_EMAIL_ATTEMPTS = 5;
+const MAX_IP_ATTEMPTS = 15;
 
 export interface StoredUser {
   email: string;
   fullName: string;
   hireDate: string;
-  password?: string; // для автоматичної міграції старих записів
+  password?: string;
   passwordHash?: string;
   passwordSalt?: string;
 }
@@ -19,12 +28,212 @@ export interface PublicUser {
   hireDate: string;
 }
 
+export interface PortalData {
+  requests: VacationRequest[];
+  registeredUsers: StoredUser[];
+  leadEmails: string[];
+  allowedEmails?: string[];
+}
+
+interface RateLimitRecord {
+  attempts: number;
+  lockoutCount: number;
+  lockedUntil: number;
+}
+
 function getSecretKey(): string {
   return (
     process.env.AUTH_SECRET ||
     process.env.KV_REST_API_TOKEN ||
     'local-dev-secret-key-change-in-prod'
   );
+}
+
+/**
+ * Повертає актуальний список дозволених email для реєстрації.
+ * Якщо список ще не створювався, ініціалізує його з поточних користувачів та Тімлідів.
+ */
+export function getEffectiveAllowedEmails(data: PortalData): string[] {
+  if (Array.isArray(data.allowedEmails)) {
+    return Array.from(new Set(data.allowedEmails.map((e) => e.trim().toLowerCase()).filter(Boolean)));
+  }
+
+  const seeded = new Set<string>();
+  for (const u of data.registeredUsers || []) {
+    if (u.email) seeded.add(u.email.trim().toLowerCase());
+  }
+  for (const lead of data.leadEmails || []) {
+    if (lead) seeded.add(lead.trim().toLowerCase());
+  }
+  return Array.from(seeded);
+}
+
+/**
+ * Перевіряє коректність формату email
+ */
+export function isValidEmail(email: string): boolean {
+  if (!email || email.length > 254) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+/**
+ * Сувора перевірка календарної дати у форматі YYYY-MM-DD
+ */
+export function isValidDateString(dateStr: string): boolean {
+  if (typeof dateStr !== 'string') return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) {
+    return false;
+  }
+
+  const dateObj = new Date(y, m - 1, d);
+  return (
+    dateObj.getFullYear() === y &&
+    dateObj.getMonth() === m - 1 &&
+    dateObj.getDate() === d
+  );
+}
+
+/**
+ * Отримує IP-адресу клієнта із заголовків запиту
+ */
+export function getClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return request.headers.get('x-real-ip')?.trim() || 'unknown';
+}
+
+function formatKyivDateTime(timestampMs: number): string {
+  return new Date(timestampMs).toLocaleString('uk-UA', {
+    timeZone: 'Europe/Kyiv',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getLockDurationLabel(lockoutCount: number): string {
+  return lockoutCount <= 1 ? '1 добу' : '7 діб';
+}
+
+/**
+ * Перевіряє, чи не заблокований зараз вхід для вказаного email або IP
+ */
+export async function checkLoginRateLimit(
+  email: string,
+  ip: string
+): Promise<{ blocked: boolean; error?: string }> {
+  const now = Date.now();
+  const emailKey = `shifton_rl:email:${email.trim().toLowerCase()}`;
+  const ipKey = `shifton_rl:ip:${ip}`;
+
+  const [emailRec, ipRec] = await Promise.all([
+    kv.get<RateLimitRecord>(emailKey),
+    ip !== 'unknown' ? kv.get<RateLimitRecord>(ipKey) : Promise.resolve(null),
+  ]);
+
+  if (emailRec && emailRec.lockedUntil > now) {
+    const label = getLockDurationLabel(emailRec.lockoutCount);
+    return {
+      blocked: true,
+      error: `Вхід для цього акаунту заблоковано на ${label} через перевищення кількості спроб (до ${formatKyivDateTime(emailRec.lockedUntil)}).`,
+    };
+  }
+
+  if (ipRec && ipRec.lockedUntil > now) {
+    const label = getLockDurationLabel(ipRec.lockoutCount);
+    return {
+      blocked: true,
+      error: `З вашої мережі зафіксовано забагато невдалих спроб. Вхід заблоковано на ${label} (до ${formatKyivDateTime(ipRec.lockedUntil)}).`,
+    };
+  }
+
+  return { blocked: false };
+}
+
+/**
+ * Реєструє невдалу спробу входу:
+ * 1-ше блокування — 1 доба (24 год), кожне наступне — 7 діб.
+ */
+export async function recordFailedLogin(email: string, ip: string): Promise<string> {
+  const now = Date.now();
+  const emailKey = `shifton_rl:email:${email.trim().toLowerCase()}`;
+
+  const currentEmailRec = (await kv.get<RateLimitRecord>(emailKey)) || {
+    attempts: 0,
+    lockoutCount: 0,
+    lockedUntil: 0,
+  };
+
+  // Якщо попереднє блокування вже минуло, починаємо новий цикл спроб, але зберігаємо lockoutCount
+  if (currentEmailRec.lockedUntil > 0 && currentEmailRec.lockedUntil <= now) {
+    currentEmailRec.lockedUntil = 0;
+  }
+
+  currentEmailRec.attempts += 1;
+
+  let responseError = 'Невірний email або пароль.';
+
+  if (currentEmailRec.attempts >= MAX_EMAIL_ATTEMPTS) {
+    currentEmailRec.lockoutCount += 1;
+    currentEmailRec.attempts = 0;
+    const duration = currentEmailRec.lockoutCount === 1 ? ONE_DAY_MS : SEVEN_DAYS_MS;
+    currentEmailRec.lockedUntil = now + duration;
+
+    const label = getLockDurationLabel(currentEmailRec.lockoutCount);
+    responseError = `Забагато невдалих спроб входу. Доступ заблоковано на ${label} (до ${formatKyivDateTime(currentEmailRec.lockedUntil)}).`;
+  } else {
+    const remaining = MAX_EMAIL_ATTEMPTS - currentEmailRec.attempts;
+    if (remaining <= 2) {
+      responseError = `Невірний email або пароль. Залишилось спроб до блокування: ${remaining}.`;
+    }
+  }
+
+  await kv.set(emailKey, currentEmailRec, { ex: RATE_LIMIT_TTL_SECONDS });
+
+  if (ip !== 'unknown') {
+    const ipKey = `shifton_rl:ip:${ip}`;
+    const currentIpRec = (await kv.get<RateLimitRecord>(ipKey)) || {
+      attempts: 0,
+      lockoutCount: 0,
+      lockedUntil: 0,
+    };
+
+    if (currentIpRec.lockedUntil > 0 && currentIpRec.lockedUntil <= now) {
+      currentIpRec.lockedUntil = 0;
+    }
+
+    currentIpRec.attempts += 1;
+    if (currentIpRec.attempts >= MAX_IP_ATTEMPTS) {
+      currentIpRec.lockoutCount += 1;
+      currentIpRec.attempts = 0;
+      const duration = currentIpRec.lockoutCount === 1 ? ONE_DAY_MS : SEVEN_DAYS_MS;
+      currentIpRec.lockedUntil = now + duration;
+    }
+
+    await kv.set(ipKey, currentIpRec, { ex: RATE_LIMIT_TTL_SECONDS });
+  }
+
+  return responseError;
+}
+
+/**
+ * Скидає лічильник невдалих спроб після успішного входу або скидання пароля Тімлідом
+ */
+export async function clearLoginRateLimit(email: string, ip?: string): Promise<void> {
+  const emailKey = `shifton_rl:email:${email.trim().toLowerCase()}`;
+  const tasks: Promise<unknown>[] = [kv.del(emailKey)];
+  if (ip && ip !== 'unknown') {
+    tasks.push(kv.del(`shifton_rl:ip:${ip}`));
+  }
+  await Promise.all(tasks);
 }
 
 /**
@@ -55,7 +264,6 @@ export function verifyPassword(
     };
   }
 
-  // Підтримка старих записів із відкритим паролем для одноразової міграції при вході
   if (typeof user.password === 'string') {
     const inputBuf = Buffer.from(password, 'utf8');
     const storedBuf = Buffer.from(user.password, 'utf8');

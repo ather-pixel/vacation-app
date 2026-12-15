@@ -3,7 +3,12 @@ import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import {
   SESSION_COOKIE_NAME,
-  StoredUser,
+  PortalData,
+  getEffectiveAllowedEmails,
+  isValidEmail,
+  isValidDateString,
+  hashPassword,
+  clearLoginRateLimit,
   sanitizeUser,
   verifySessionToken,
   getCookieFromRequest,
@@ -17,16 +22,11 @@ import {
 
 const KV_KEY = 'shifton_vacation_data';
 
-interface PortalData {
-  requests: VacationRequest[];
-  registeredUsers: StoredUser[];
-  leadEmails: string[];
-}
-
 const DEFAULT_DATA: PortalData = {
   requests: [],
   registeredUsers: [],
   leadEmails: ['oleksii.shalda@checkbox.ua'],
+  allowedEmails: ['oleksii.shalda@checkbox.ua'],
 };
 
 function getAuthenticatedEmail(request: Request): string | null {
@@ -39,7 +39,13 @@ export async function GET(request: Request) {
     const sessionEmail = getAuthenticatedEmail(request);
     if (!sessionEmail) {
       return NextResponse.json(
-        { error: 'Необхідна авторизація', requests: [], registeredUsers: [], leadEmails: [] },
+        {
+          error: 'Необхідна авторизація',
+          requests: [],
+          registeredUsers: [],
+          leadEmails: [],
+          allowedEmails: [],
+        },
         { status: 401, headers: { 'Cache-Control': 'no-store, max-age=0' } }
       );
     }
@@ -50,11 +56,14 @@ export async function GET(request: Request) {
       await kv.set(KV_KEY, DEFAULT_DATA);
     }
 
+    const allowedEmails = getEffectiveAllowedEmails(data);
+
     return NextResponse.json(
       {
         requests: data.requests || [],
         registeredUsers: (data.registeredUsers || []).map(sanitizeUser),
         leadEmails: data.leadEmails || [],
+        allowedEmails,
       },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );
@@ -81,6 +90,7 @@ export async function POST(request: Request) {
     if (!Array.isArray(currentData.requests)) currentData.requests = [];
     if (!Array.isArray(currentData.registeredUsers)) currentData.registeredUsers = [];
     if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = DEFAULT_DATA.leadEmails;
+    currentData.allowedEmails = getEffectiveAllowedEmails(currentData);
 
     const sessionUser = currentData.registeredUsers.find(
       (u) => u.email.trim().toLowerCase() === sessionEmail
@@ -98,11 +108,14 @@ export async function POST(request: Request) {
 
     // 1. Подання нової заявки на відпустку
     if (action === 'add_request') {
-      const startDateStr = String(body?.start_date || '');
-      const endDateStr = String(body?.end_date || startDateStr);
+      const startDateStr = String(body?.start_date || '').trim();
+      const endDateStr = String(body?.end_date || startDateStr).trim();
 
-      if (!startDateStr || !endDateStr) {
-        return NextResponse.json({ success: false, error: 'Не вказано дати відпустки.' }, { status: 400 });
+      if (!isValidDateString(startDateStr) || !isValidDateString(endDateStr)) {
+        return NextResponse.json(
+          { success: false, error: 'Некоректний формат дати (очікується YYYY-MM-DD).' },
+          { status: 400 }
+        );
       }
 
       const [sY, sM, sD] = startDateStr.split('-').map(Number);
@@ -110,7 +123,7 @@ export async function POST(request: Request) {
       const start = new Date(sY, sM - 1, sD);
       const end = new Date(eY, eM - 1, eD);
 
-      if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) {
+      if (end < start) {
         return NextResponse.json({ success: false, error: 'Некоректний діапазон дат.' }, { status: 400 });
       }
 
@@ -163,7 +176,7 @@ export async function POST(request: Request) {
 
     // 2. Скасування / видалення заявки
     else if (action === 'cancel_request') {
-      const reqId = String(body?.id || '');
+      const reqId = String(body?.id || '').trim();
       const targetReq = currentData.requests.find((r) => r.id === reqId);
 
       if (!targetReq) {
@@ -194,7 +207,7 @@ export async function POST(request: Request) {
       if (!isLead) {
         return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
       }
-      const reqId = String(body?.id || '');
+      const reqId = String(body?.id || '').trim();
       currentData.requests = currentData.requests.map((r) =>
         r.id === reqId ? { ...r, status: 'approved' as const } : r
       );
@@ -206,8 +219,8 @@ export async function POST(request: Request) {
       if (!isLead) {
         return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
       }
-      const reqId = String(body?.id || '');
-      const comment = String(body?.comment || 'Відхилено Тімлідом').trim();
+      const reqId = String(body?.id || '').trim();
+      const comment = String(body?.comment || 'Відхилено Тімлідом').trim().slice(0, 200);
       currentData.requests = currentData.requests.map((r) =>
         r.id === reqId ? { ...r, status: 'rejected' as const, lead_comment: comment } : r
       );
@@ -220,10 +233,16 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
       }
       const targetEmail = String(body?.email || '').trim().toLowerCase();
-      if (targetEmail && !currentData.leadEmails.includes(targetEmail)) {
-        currentData.leadEmails.push(targetEmail);
-        await kv.set(KV_KEY, currentData);
+      if (!isValidEmail(targetEmail)) {
+        return NextResponse.json({ success: false, error: 'Некоректний email.' }, { status: 400 });
       }
+      if (!currentData.leadEmails.includes(targetEmail)) {
+        currentData.leadEmails.push(targetEmail);
+      }
+      if (!currentData.allowedEmails.includes(targetEmail)) {
+        currentData.allowedEmails.push(targetEmail);
+      }
+      await kv.set(KV_KEY, currentData);
     }
 
     // 6. Зняття прав Тімліда (тільки Тімлід)
@@ -244,7 +263,40 @@ export async function POST(request: Request) {
       await kv.set(KV_KEY, currentData);
     }
 
-    // 7. Видалення акаунту користувача (тільки Тімлід)
+    // 7. Додавання email у білий список реєстрації (тільки Тімлід)
+    else if (action === 'add_allowed_email') {
+      if (!isLead) {
+        return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
+      }
+      const targetEmail = String(body?.email || '').trim().toLowerCase();
+      if (!isValidEmail(targetEmail)) {
+        return NextResponse.json({ success: false, error: 'Некоректний формат email.' }, { status: 400 });
+      }
+      if (!currentData.allowedEmails.includes(targetEmail)) {
+        currentData.allowedEmails.push(targetEmail);
+        await kv.set(KV_KEY, currentData);
+      }
+    }
+
+    // 8. Видалення email зі списку дозволених для реєстрації (тільки Тімлід)
+    else if (action === 'remove_allowed_email') {
+      if (!isLead) {
+        return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
+      }
+      const targetEmail = String(body?.email || '').trim().toLowerCase();
+      if (currentData.leadEmails.map((e) => e.trim().toLowerCase()).includes(targetEmail)) {
+        return NextResponse.json(
+          { success: false, error: 'Неможливо видалити email активного Тімліда зі списку дозволених.' },
+          { status: 400 }
+        );
+      }
+      currentData.allowedEmails = currentData.allowedEmails.filter(
+        (e) => e.trim().toLowerCase() !== targetEmail
+      );
+      await kv.set(KV_KEY, currentData);
+    }
+
+    // 9. Видалення акаунту користувача (тільки Тімлід)
     else if (action === 'delete_user') {
       if (!isLead) {
         return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
@@ -259,13 +311,20 @@ export async function POST(request: Request) {
       await kv.set(KV_KEY, currentData);
     }
 
-    // 8. Оновлення дати найму співробітника (тільки Тімлід)
+    // 10. Оновлення дати найму співробітника (тільки Тімлід)
     else if (action === 'update_hire_date') {
       if (!isLead) {
         return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
       }
       const targetEmail = String(body?.email || '').trim().toLowerCase();
       const newHireDate = String(body?.hireDate || '').trim();
+
+      if (!isValidDateString(newHireDate)) {
+        return NextResponse.json(
+          { success: false, error: 'Некоректний формат дати найму.' },
+          { status: 400 }
+        );
+      }
 
       if (currentData.leadEmails.map((e) => e.trim().toLowerCase()).includes(targetEmail)) {
         return NextResponse.json(
@@ -278,6 +337,47 @@ export async function POST(request: Request) {
         u.email.trim().toLowerCase() === targetEmail ? { ...u, hireDate: newHireDate } : u
       );
       await kv.set(KV_KEY, currentData);
+    }
+
+    // 11. Скидання пароля користувача Тімлідом
+    else if (action === 'reset_user_password') {
+      if (!isLead) {
+        return NextResponse.json({ success: false, error: 'Доступ заборонено.' }, { status: 403 });
+      }
+      const targetEmail = String(body?.email || '').trim().toLowerCase();
+      const newPassword = String(body?.newPassword || '');
+
+      if (newPassword.length < 6 || newPassword.length > 128) {
+        return NextResponse.json(
+          { success: false, error: 'Новий пароль має містити від 6 до 128 символів.' },
+          { status: 400 }
+        );
+      }
+
+      const userExists = currentData.registeredUsers.some(
+        (u) => u.email.trim().toLowerCase() === targetEmail
+      );
+      if (!userExists) {
+        return NextResponse.json(
+          { success: false, error: 'Користувача не знайдено.' },
+          { status: 404 }
+        );
+      }
+
+      const { hash, salt } = hashPassword(newPassword);
+      currentData.registeredUsers = currentData.registeredUsers.map((u) => {
+        if (u.email.trim().toLowerCase() !== targetEmail) return u;
+        return {
+          email: u.email,
+          fullName: u.fullName,
+          hireDate: u.hireDate,
+          passwordHash: hash,
+          passwordSalt: salt,
+        };
+      });
+
+      await kv.set(KV_KEY, currentData);
+      await clearLoginRateLimit(targetEmail);
     } else {
       return NextResponse.json({ success: false, error: 'Невідома дія.' }, { status: 400 });
     }
@@ -287,6 +387,7 @@ export async function POST(request: Request) {
       requests: currentData.requests,
       registeredUsers: currentData.registeredUsers.map(sanitizeUser),
       leadEmails: currentData.leadEmails,
+      allowedEmails: currentData.allowedEmails,
     });
   } catch (error) {
     console.error('KV POST Error:', error);

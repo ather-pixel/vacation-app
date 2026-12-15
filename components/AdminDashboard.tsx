@@ -12,37 +12,73 @@ interface RegisteredUser {
 interface AdminDashboardProps {
   requests: VacationRequest[];
   registeredUsers: RegisteredUser[];
+  leadEmails: string[];
+  allowedEmails: string[];
   onApprove: (id: string) => void;
   onReject: (id: string, comment: string) => void;
   onDeleteRequest: (id: string) => void;
   onGrantLeadRole: (email: string) => void;
   onRemoveLeadRole: (email: string) => void;
+  onAddAllowedEmail: (email: string) => void;
+  onRemoveAllowedEmail: (email: string) => void;
   onDeleteUser: (email: string) => void;
   onUpdateUserHireDate: (email: string, newHireDate: string) => void;
-  leadEmails: string[];
+  onResetUserPassword: (email: string, newPassword: string) => Promise<boolean>;
 }
 
 export default function AdminDashboard({
   requests,
   registeredUsers,
+  leadEmails,
+  allowedEmails,
   onApprove,
   onReject,
   onDeleteRequest,
   onGrantLeadRole,
   onRemoveLeadRole,
+  onAddAllowedEmail,
+  onRemoveAllowedEmail,
   onDeleteUser,
   onUpdateUserHireDate,
-  leadEmails,
+  onResetUserPassword,
 }: AdminDashboardProps) {
   const [newLeadEmail, setNewLeadEmail] = useState('');
+  const [newAllowedEmail, setNewAllowedEmail] = useState('');
   const [rejectComment, setRejectComment] = useState<{ [key: string]: string }>({});
   const [activeTab, setActiveTab] = useState<'pending' | 'approved'>('pending');
+
+  // Стан для inline-форми скидання пароля
+  const [resetTargetEmail, setResetTargetEmail] = useState<string | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   const handleGrant = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLeadEmail) return;
     onGrantLeadRole(newLeadEmail.trim().toLowerCase());
     setNewLeadEmail('');
+  };
+
+  const handleAddAllowed = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAllowedEmail) return;
+    onAddAllowedEmail(newAllowedEmail.trim().toLowerCase());
+    setNewAllowedEmail('');
+  };
+
+  const handlePasswordResetSubmit = async (email: string) => {
+    if (resetPasswordValue.length < 6) {
+      alert('Новий пароль має містити щонайменше 6 символів.');
+      return;
+    }
+    setIsResettingPassword(true);
+    const ok = await onResetUserPassword(email, resetPasswordValue);
+    setIsResettingPassword(false);
+    if (ok) {
+      alert(`Пароль для ${email} успішно оновлено!`);
+      setResetTargetEmail(null);
+      setResetPasswordValue('');
+    }
   };
 
   const sortedUsers = [...registeredUsers].sort((a, b) => {
@@ -71,44 +107,94 @@ export default function AdminDashboard({
 
   return (
     <div className="space-y-6">
-      {/* 1. Управління Тімлідами */}
-      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-        <h3 className="text-base font-bold text-white mb-1">Управління Тімлідами</h3>
-        <p className="text-xs text-slate-400 mb-4">Вкажіть email співробітника для надання прав погодження</p>
+      {/* 1. Управління Тімлідами та Дозволеними поштами для реєстрації */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+          <h3 className="text-base font-bold text-white mb-1">Управління Тімлідами</h3>
+          <p className="text-xs text-slate-400 mb-4">Вкажіть email співробітника для надання прав погодження</p>
 
-        <form onSubmit={handleGrant} className="flex gap-2 max-w-md mb-4">
-          <input
-            type="email"
-            placeholder="lead@company.com"
-            value={newLeadEmail}
-            onChange={(e) => setNewLeadEmail(e.target.value)}
-            className="flex-1 px-3.5 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-            required
-          />
-          <button type="submit" className="px-4 py-2 bg-[#1E2A45] hover:bg-slate-700 text-white font-bold text-xs rounded-xl border border-slate-600/50 transition">
-            Надати доступ
-          </button>
-        </form>
+          <form onSubmit={handleGrant} className="flex gap-2 mb-4">
+            <input
+              type="email"
+              placeholder="lead@company.com"
+              value={newLeadEmail}
+              onChange={(e) => setNewLeadEmail(e.target.value)}
+              className="flex-1 px-3.5 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+              required
+            />
+            <button type="submit" className="px-4 py-2 bg-[#1E2A45] hover:bg-slate-700 text-white font-bold text-xs rounded-xl border border-slate-600/50 transition whitespace-nowrap">
+              Надати доступ
+            </button>
+          </form>
 
-        <div>
-          <span className="text-xs font-semibold text-slate-400 block mb-2">Активні Тімліди:</span>
-          <div className="flex flex-wrap gap-2">
-            {leadEmails.map((email) => (
-              <span
-                key={email}
-                className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-900/40 text-purple-200 border border-purple-700/60 rounded-full text-xs font-mono"
-              >
-                👑 {email}
-                <button
-                  type="button"
-                  onClick={() => onRemoveLeadRole(email)}
-                  className="text-purple-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
-                  title="Видалити роль"
+          <div>
+            <span className="text-xs font-semibold text-slate-400 block mb-2">Активні Тімліди:</span>
+            <div className="flex flex-wrap gap-2">
+              {leadEmails.map((email) => (
+                <span
+                  key={email}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-900/40 text-purple-200 border border-purple-700/60 rounded-full text-xs font-mono"
                 >
-                  ×
-                </button>
-              </span>
-            ))}
+                  👑 {email}
+                  <button
+                    type="button"
+                    onClick={() => onRemoveLeadRole(email)}
+                    className="text-purple-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
+                    title="Видалити роль"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+          <h3 className="text-base font-bold text-white mb-1">Дозволені email для реєстрації</h3>
+          <p className="text-xs text-slate-400 mb-4">Зареєструватися на порталі можуть лише пошти з цього списку</p>
+
+          <form onSubmit={handleAddAllowed} className="flex gap-2 mb-4">
+            <input
+              type="email"
+              placeholder="colleague@gmail.com"
+              value={newAllowedEmail}
+              onChange={(e) => setNewAllowedEmail(e.target.value)}
+              className="flex-1 px-3.5 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+              required
+            />
+            <button type="submit" className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs rounded-xl transition whitespace-nowrap">
+              Додати email
+            </button>
+          </form>
+
+          <div>
+            <span className="text-xs font-semibold text-slate-400 block mb-2">
+              Білий список ({allowedEmails.length}):
+            </span>
+            <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
+              {allowedEmails.map((email) => {
+                const isLeadEmail = leadEmails.map((e) => e.toLowerCase()).includes(email.toLowerCase());
+                return (
+                  <span
+                    key={email}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#0B0F19] text-cyan-200 border border-[#1E2A45] rounded-full text-xs font-mono"
+                  >
+                    ✉️ {email}
+                    {!isLeadEmail && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveAllowedEmail(email)}
+                        className="text-slate-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
+                        title="Видалити зі списку дозволених"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -116,7 +202,7 @@ export default function AdminDashboard({
       {/* 2. Зареєстровані співробітники */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
-        <p className="text-xs text-slate-400 mb-4">Натисніть на дату найму для її зміни (окрім Тімлідів)</p>
+        <p className="text-xs text-slate-400 mb-4">Керування датою найму, скиданням пароля та акаунтами</p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -131,16 +217,20 @@ export default function AdminDashboard({
             <tbody className="divide-y divide-[#1E2A45]/60">
               {sortedUsers.map((u) => {
                 const isUserLead = leadEmails.includes(u.email.toLowerCase());
+                const isResettingThisUser = resetTargetEmail === u.email;
+
                 return (
                   <tr key={u.email} className={`transition ${isUserLead ? 'bg-purple-950/20 hover:bg-purple-950/30' : 'hover:bg-[#0B0F19]/40'}`}>
-                    <td className="p-3 font-medium text-slate-200 flex items-center gap-2">
-                      {isUserLead && <span title="Тімлід">👑</span>}
-                      <span className={isUserLead ? 'text-purple-200 font-bold' : ''}>{u.fullName}</span>
-                      {isUserLead && (
-                        <span className="px-2 py-0.5 bg-purple-900/60 border border-purple-700/60 text-purple-300 text-[10px] font-bold rounded-full">
-                          Тімлід
-                        </span>
-                      )}
+                    <td className="p-3 font-medium text-slate-200">
+                      <div className="flex items-center gap-2">
+                        {isUserLead && <span title="Тімлід">👑</span>}
+                        <span className={isUserLead ? 'text-purple-200 font-bold' : ''}>{u.fullName}</span>
+                        {isUserLead && (
+                          <span className="px-2 py-0.5 bg-purple-900/60 border border-purple-700/60 text-purple-300 text-[10px] font-bold rounded-full">
+                            Тімлід
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3 font-mono text-xs text-slate-400">{u.email}</td>
                     <td className="p-3 text-slate-400">
@@ -157,16 +247,60 @@ export default function AdminDashboard({
                       )}
                     </td>
                     <td className="p-3">
-                      <button
-                        onClick={() => {
-                          if (confirm(`Видалити акаунт ${u.email}?`)) {
-                            onDeleteUser(u.email);
-                          }
-                        }}
-                        className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
-                      >
-                        Видалити акаунт
-                      </button>
+                      {isResettingThisUser ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="Новий пароль (мін. 6)"
+                            value={resetPasswordValue}
+                            onChange={(e) => setResetPasswordValue(e.target.value)}
+                            className="px-2.5 py-1 bg-[#0B0F19] border border-cyan-500/60 rounded-lg text-xs text-slate-200 w-44 outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            disabled={isResettingPassword}
+                            onClick={() => handlePasswordResetSubmit(u.email)}
+                            className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold rounded-lg text-xs transition"
+                          >
+                            Зберегти
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetTargetEmail(null);
+                              setResetPasswordValue('');
+                            }}
+                            className="px-2 py-1 bg-[#0B0F19] hover:bg-slate-800 text-slate-400 border border-[#1E2A45] rounded-lg text-xs transition"
+                          >
+                            Скасувати
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetTargetEmail(u.email);
+                              setResetPasswordValue('');
+                            }}
+                            className="px-3 py-1 bg-[#0B0F19] hover:bg-slate-800 text-cyan-300 border border-cyan-800/60 rounded-lg text-xs font-semibold transition"
+                          >
+                            🔑 Скинути пароль
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (confirm(`Видалити акаунт ${u.email}?`)) {
+                                onDeleteUser(u.email);
+                              }
+                            }}
+                            className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
+                          >
+                            Видалити акаунт
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );

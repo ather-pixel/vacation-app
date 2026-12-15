@@ -15,6 +15,7 @@ export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [leadEmails, setLeadEmails] = useState<string[]>([]);
+  const [allowedEmails, setAllowedEmails] = useState<string[]>([]);
 
   const [requests, setRequests] = useState<VacationRequest[]>([]);
   const [user, setUser] = useState<RegisteredUser | null>(null);
@@ -52,6 +53,7 @@ export default function Home() {
           });
         }
         if (Array.isArray(data.leadEmails)) setLeadEmails(data.leadEmails);
+        if (Array.isArray(data.allowedEmails)) setAllowedEmails(data.allowedEmails);
       }
     } catch (err) {
       console.error('Помилка синхронізації:', err);
@@ -76,6 +78,7 @@ export default function Home() {
       if (Array.isArray(data.requests)) setRequests(data.requests);
       if (Array.isArray(data.registeredUsers)) setRegisteredUsers(data.registeredUsers);
       if (Array.isArray(data.leadEmails)) setLeadEmails(data.leadEmails);
+      if (Array.isArray(data.allowedEmails)) setAllowedEmails(data.allowedEmails);
       return true;
     } catch (err) {
       console.error('Помилка запиту:', err);
@@ -84,11 +87,9 @@ export default function Home() {
     }
   };
 
-  // Перевірка активної HttpOnly-сесії при відкритті сторінки
   useEffect(() => {
     const initSession = async () => {
       try {
-        // Очищаємо старий незахищений запис із localStorage, якщо він там лишився
         localStorage.removeItem('vacation_current_user');
 
         const res = await fetch('/api/auth', { cache: 'no-store' });
@@ -109,7 +110,6 @@ export default function Home() {
     initSession();
   }, []);
 
-  // Періодична синхронізація даних для авторизованого користувача
   useEffect(() => {
     if (!user) return;
     const interval = setInterval(syncWithServer, 4000);
@@ -144,6 +144,14 @@ export default function Home() {
     await sendMutation({ action: 'remove_lead', email });
   };
 
+  const handleAddAllowedEmail = async (email: string) => {
+    await sendMutation({ action: 'add_allowed_email', email });
+  };
+
+  const handleRemoveAllowedEmail = async (email: string) => {
+    await sendMutation({ action: 'remove_allowed_email', email });
+  };
+
   const handleDeleteUser = async (email: string) => {
     const ok = await sendMutation({ action: 'delete_user', email });
     if (ok && user && user.email.toLowerCase() === email.toLowerCase()) {
@@ -153,6 +161,10 @@ export default function Home() {
 
   const handleUpdateUserHireDate = async (email: string, newHireDate: string) => {
     await sendMutation({ action: 'update_hire_date', email, hireDate: newHireDate });
+  };
+
+  const handleResetUserPassword = async (email: string, newPassword: string) => {
+    return sendMutation({ action: 'reset_user_password', email, newPassword });
   };
 
   const handleLogout = async () => {
@@ -169,6 +181,7 @@ export default function Home() {
       setRequests([]);
       setRegisteredUsers([]);
       setLeadEmails([]);
+      setAllowedEmails([]);
       setActiveTab('booking');
     }
   };
@@ -239,7 +252,9 @@ export default function Home() {
               {authMode === 'login' ? 'Графіки та відпустки' : 'Реєстрація співробітника'}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Введіть дані для входу або створення акаунту
+              {authMode === 'login'
+                ? 'Введіть дані для входу в акаунт'
+                : 'Реєстрація доступна для пошт, доданих Тімлідом'}
             </p>
           </div>
 
@@ -248,7 +263,7 @@ export default function Home() {
               <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
               <input
                 type="email"
-                placeholder="name@checkbox.ua"
+                placeholder="name@gmail.com"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
@@ -375,14 +390,18 @@ export default function Home() {
             <AdminDashboard
               requests={requests}
               registeredUsers={registeredUsers}
+              leadEmails={leadEmails}
+              allowedEmails={allowedEmails}
               onApprove={handleApprove}
               onReject={handleReject}
               onDeleteRequest={handleCancelOrDeleteRequest}
               onGrantLeadRole={handleGrantLeadRole}
               onRemoveLeadRole={handleRemoveLeadRole}
+              onAddAllowedEmail={handleAddAllowedEmail}
+              onRemoveAllowedEmail={handleRemoveAllowedEmail}
               onDeleteUser={handleDeleteUser}
               onUpdateUserHireDate={handleUpdateUserHireDate}
-              leadEmails={leadEmails}
+              onResetUserPassword={handleResetUserPassword}
             />
           )}
         </div>

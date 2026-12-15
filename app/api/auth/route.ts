@@ -3,7 +3,15 @@ import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import {
   SESSION_COOKIE_NAME,
+  PortalData,
   StoredUser,
+  getEffectiveAllowedEmails,
+  isValidEmail,
+  isValidDateString,
+  getClientIp,
+  checkLoginRateLimit,
+  recordFailedLogin,
+  clearLoginRateLimit,
   hashPassword,
   verifyPassword,
   sanitizeUser,
@@ -12,20 +20,14 @@ import {
   getCookieFromRequest,
   getSessionCookieOptions,
 } from '../../../lib/serverSecurity';
-import { VacationRequest } from '../../../lib/vacationRules';
 
 const KV_KEY = 'shifton_vacation_data';
-
-interface PortalData {
-  requests: VacationRequest[];
-  registeredUsers: StoredUser[];
-  leadEmails: string[];
-}
 
 const DEFAULT_DATA: PortalData = {
   requests: [],
   registeredUsers: [],
   leadEmails: ['oleksii.shalda@checkbox.ua'],
+  allowedEmails: ['oleksii.shalda@checkbox.ua'],
 };
 
 export async function GET(request: Request) {
@@ -74,10 +76,25 @@ export async function POST(request: Request) {
 
     const cleanEmail = String(body?.email || '').trim().toLowerCase();
     const password = String(body?.password || '');
+    const clientIp = getClientIp(request);
 
     if (!cleanEmail || !password) {
       return NextResponse.json(
         { success: false, error: 'Вкажіть email та пароль.' },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidEmail(cleanEmail)) {
+      return NextResponse.json(
+        { success: false, error: 'Некоректний формат email.' },
+        { status: 400 }
+      );
+    }
+
+    if (password.length > 128) {
+      return NextResponse.json(
+        { success: false, error: 'Пароль занадто довгий.' },
         { status: 400 }
       );
     }
@@ -88,6 +105,17 @@ export async function POST(request: Request) {
     if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = DEFAULT_DATA.leadEmails;
 
     if (action === 'register') {
+      const allowedList = getEffectiveAllowedEmails(currentData);
+      if (!allowedList.includes(cleanEmail)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Реєстрацію для цієї пошти не дозволено. Зверніться до Тімліда для додавання вашого email до списку.',
+          },
+          { status: 403 }
+        );
+      }
+
       if (password.length < 6) {
         return NextResponse.json(
           { success: false, error: 'Пароль має містити щонайменше 6 символів.' },
@@ -105,8 +133,22 @@ export async function POST(request: Request) {
         );
       }
 
-      const fullName = String(body?.fullName || '').trim() || cleanEmail;
-      const hireDate = String(body?.hireDate || '2024-05-08').trim();
+      const fullName = String(body?.fullName || '').trim().slice(0, 100);
+      if (!fullName) {
+        return NextResponse.json(
+          { success: false, error: 'Вкажіть ваше ПІБ.' },
+          { status: 400 }
+        );
+      }
+
+      const hireDate = String(body?.hireDate || '').trim();
+      if (!isValidDateString(hireDate)) {
+        return NextResponse.json(
+          { success: false, error: 'Некоректна дата початку роботи.' },
+          { status: 400 }
+        );
+      }
+
       const { hash, salt } = hashPassword(password);
 
       const newUser: StoredUser = {
@@ -117,8 +159,11 @@ export async function POST(request: Request) {
         passwordSalt: salt,
       };
 
+      currentData.allowedEmails = allowedList;
       currentData.registeredUsers.push(newUser);
       await kv.set(KV_KEY, currentData);
+
+      await clearLoginRateLimit(cleanEmail, clientIp);
 
       const token = createSessionToken(cleanEmail);
       const res = NextResponse.json({ success: true, user: sanitizeUser(newUser) });
@@ -127,13 +172,22 @@ export async function POST(request: Request) {
     }
 
     if (action === 'login') {
+      const rateCheck = await checkLoginRateLimit(cleanEmail, clientIp);
+      if (rateCheck.blocked) {
+        return NextResponse.json(
+          { success: false, error: rateCheck.error },
+          { status: 429 }
+        );
+      }
+
       const userIndex = currentData.registeredUsers.findIndex(
         (u) => u.email.trim().toLowerCase() === cleanEmail
       );
 
       if (userIndex === -1) {
+        const failMsg = await recordFailedLogin(cleanEmail, clientIp);
         return NextResponse.json(
-          { success: false, error: 'Невірний email або пароль.' },
+          { success: false, error: failMsg },
           { status: 401 }
         );
       }
@@ -142,13 +196,15 @@ export async function POST(request: Request) {
       const check = verifyPassword(password, userRecord);
 
       if (!check.valid) {
+        const failMsg = await recordFailedLogin(cleanEmail, clientIp);
         return NextResponse.json(
-          { success: false, error: 'Невірний email або пароль.' },
+          { success: false, error: failMsg },
           { status: 401 }
         );
       }
 
-      // Автоматична міграція старого пароля на безпечний scrypt-хеш
+      await clearLoginRateLimit(cleanEmail, clientIp);
+
       if (check.needsMigration) {
         const { hash, salt } = hashPassword(password);
         const migratedUser: StoredUser = {
