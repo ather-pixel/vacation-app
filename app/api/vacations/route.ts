@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import {
   SESSION_COOKIE_NAME,
+  PROTECTED_LEAD_EMAIL,
   PortalData,
   StoredUser,
   validatePasswordStrength,
@@ -30,9 +31,17 @@ const KV_KEY = 'shifton_vacation_data';
 const DEFAULT_DATA: PortalData = {
   requests: [],
   registeredUsers: [],
-  leadEmails: ['oleksii.shalda@checkbox.ua'],
-  allowedEmails: ['oleksii.shalda@checkbox.ua'],
+  leadEmails: [PROTECTED_LEAD_EMAIL],
+  allowedEmails: [PROTECTED_LEAD_EMAIL],
 };
+
+function normalizeLeadEmails(leadEmails?: string[]): string[] {
+  const set = new Set<string>([PROTECTED_LEAD_EMAIL]);
+  for (const e of leadEmails || []) {
+    if (e) set.add(e.trim().toLowerCase());
+  }
+  return Array.from(set);
+}
 
 function resolveSessionUser(
   request: Request,
@@ -53,12 +62,6 @@ function resolveSessionUser(
   return { user };
 }
 
-/**
- * Мінімізація даних перед відправкою на клієнт:
- * - Тімліди отримують повну інформацію для управління командою.
- * - Звичайні співробітники отримують лише свої заявки повністю, а в чужих
- *   бачать тільки дати й статус зайнятості слотів (без пошт, імен і коментарів).
- */
 function buildScopedPayload(
   data: PortalData,
   sessionUser: StoredUser,
@@ -72,7 +75,7 @@ function buildScopedPayload(
       isLead: true,
       requests: allRequests,
       registeredUsers: (data.registeredUsers || []).map(sanitizeUser),
-      leadEmails: data.leadEmails || [],
+      leadEmails: normalizeLeadEmails(data.leadEmails),
       allowedEmails: getEffectiveAllowedEmails(data),
     };
   }
@@ -133,9 +136,7 @@ export async function GET(request: Request) {
     }
 
     const sessionEmail = auth.user.email.trim().toLowerCase();
-    const isLead = (data.leadEmails || [])
-      .map((e) => e.trim().toLowerCase())
-      .includes(sessionEmail);
+    const isLead = normalizeLeadEmails(data.leadEmails).includes(sessionEmail);
 
     return NextResponse.json(buildScopedPayload(data, auth.user, isLead), {
       headers: { 'Cache-Control': 'no-store, max-age=0' },
@@ -165,7 +166,7 @@ export async function POST(request: Request) {
       const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
       if (!Array.isArray(currentData.requests)) currentData.requests = [];
       if (!Array.isArray(currentData.registeredUsers)) currentData.registeredUsers = [];
-      if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = DEFAULT_DATA.leadEmails;
+      currentData.leadEmails = normalizeLeadEmails(currentData.leadEmails);
       currentData.allowedEmails = getEffectiveAllowedEmails(currentData);
 
       const auth = resolveSessionUser(request, currentData);
@@ -180,9 +181,7 @@ export async function POST(request: Request) {
 
       const sessionUser = auth.user;
       const sessionEmail = sessionUser.email.trim().toLowerCase();
-      const isLead = currentData.leadEmails
-        .map((e) => e.trim().toLowerCase())
-        .includes(sessionEmail);
+      const isLead = currentData.leadEmails.includes(sessionEmail);
 
       // 1. Подання нової заявки на відпустку
       if (action === 'add_request') {
@@ -335,6 +334,13 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
         const targetEmail = String(body?.email || '').trim().toLowerCase();
+        if (targetEmail === PROTECTED_LEAD_EMAIL) {
+          return {
+            ok: false as const,
+            status: 403,
+            error: 'Неможливо зняти права Тімліда із захищеного акаунту.',
+          };
+        }
         if (currentData.leadEmails.length <= 1) {
           return {
             ok: false as const,
@@ -342,9 +348,7 @@ export async function POST(request: Request) {
             error: 'Неможливо видалити єдиного Тімліда.',
           };
         }
-        currentData.leadEmails = currentData.leadEmails.filter(
-          (e) => e.trim().toLowerCase() !== targetEmail
-        );
+        currentData.leadEmails = currentData.leadEmails.filter((e) => e !== targetEmail);
         await kv.set(KV_KEY, currentData);
       }
 
@@ -369,30 +373,47 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
         const targetEmail = String(body?.email || '').trim().toLowerCase();
-        if (currentData.leadEmails.map((e) => e.trim().toLowerCase()).includes(targetEmail)) {
+        if (targetEmail === PROTECTED_LEAD_EMAIL || currentData.leadEmails.includes(targetEmail)) {
           return {
             ok: false as const,
             status: 400,
             error: 'Неможливо видалити email активного Тімліда зі списку дозволених.',
           };
         }
-        currentData.allowedEmails = currentData.allowedEmails.filter(
-          (e) => e.trim().toLowerCase() !== targetEmail
-        );
+        currentData.allowedEmails = currentData.allowedEmails.filter((e) => e !== targetEmail);
         await kv.set(KV_KEY, currentData);
       }
 
-      // 9. Видалення акаунту користувача (тільки Тімлід)
+      // 9. Видалення акаунту користувача (тільки Тімлід, із захистом головного Тімліда)
       else if (action === 'delete_user') {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
         const targetEmail = String(body?.email || '').trim().toLowerCase();
+
+        if (targetEmail === PROTECTED_LEAD_EMAIL) {
+          return {
+            ok: false as const,
+            status: 403,
+            error: 'Акаунт головного Тімліда захищено від видалення.',
+          };
+        }
+
+        if (currentData.leadEmails.includes(targetEmail) && currentData.leadEmails.length <= 1) {
+          return {
+            ok: false as const,
+            status: 400,
+            error: 'Неможливо видалити єдиного Тімліда.',
+          };
+        }
+
         currentData.registeredUsers = currentData.registeredUsers.filter(
           (u) => u.email.trim().toLowerCase() !== targetEmail
         );
-        currentData.leadEmails = currentData.leadEmails.filter(
-          (e) => e.trim().toLowerCase() !== targetEmail
+        currentData.leadEmails = currentData.leadEmails.filter((e) => e !== targetEmail);
+        currentData.allowedEmails = currentData.allowedEmails.filter((e) => e !== targetEmail);
+        currentData.requests = currentData.requests.filter(
+          (r) => !(r.user_id.trim().toLowerCase() === targetEmail && r.status === 'pending')
         );
         await kv.set(KV_KEY, currentData);
       }
@@ -409,7 +430,7 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 400, error: 'Некоректний формат дати найму.' };
         }
 
-        if (currentData.leadEmails.map((e) => e.trim().toLowerCase()).includes(targetEmail)) {
+        if (currentData.leadEmails.includes(targetEmail)) {
           return {
             ok: false as const,
             status: 400,
@@ -447,7 +468,7 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
         }
 
-        const { hash, salt } = hashPassword(newPassword);
+        const { hash, salt } = await hashPassword(newPassword);
         currentData.registeredUsers = currentData.registeredUsers.map((u) => {
           if (u.email.trim().toLowerCase() !== targetEmail) return u;
           return {

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { VacationRequest } from '../lib/vacationRules';
 
+const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';
+
 interface RegisteredUser {
   email: string;
   fullName: string;
@@ -129,22 +131,27 @@ export default function AdminDashboard({
           <div>
             <span className="text-xs font-semibold text-slate-400 block mb-2">Активні Тімліди:</span>
             <div className="flex flex-wrap gap-2">
-              {leadEmails.map((email) => (
-                <span
-                  key={email}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-900/40 text-purple-200 border border-purple-700/60 rounded-full text-xs font-mono"
-                >
-                  👑 {email}
-                  <button
-                    type="button"
-                    onClick={() => onRemoveLeadRole(email)}
-                    className="text-purple-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
-                    title="Видалити роль"
+              {leadEmails.map((email) => {
+                const isProtected = email.trim().toLowerCase() === PROTECTED_LEAD_EMAIL;
+                return (
+                  <span
+                    key={email}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-900/40 text-purple-200 border border-purple-700/60 rounded-full text-xs font-mono"
                   >
-                    ×
-                  </button>
-                </span>
-              ))}
+                    👑 {email}
+                    {!isProtected && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveLeadRole(email)}
+                        className="text-purple-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
+                        title="Видалити роль"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -215,7 +222,9 @@ export default function AdminDashboard({
             </thead>
             <tbody className="divide-y divide-[#1E2A45]/60">
               {sortedUsers.map((u) => {
-                const isUserLead = leadEmails.includes(u.email.toLowerCase());
+                const cleanEmail = u.email.trim().toLowerCase();
+                const isUserLead = leadEmails.includes(cleanEmail);
+                const isProtectedUser = cleanEmail === PROTECTED_LEAD_EMAIL;
                 const isResettingThisUser = resetTargetEmail === u.email;
 
                 return (
@@ -287,17 +296,23 @@ export default function AdminDashboard({
                           >
                             🔑 Скинути пароль
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (confirm(`Видалити акаунт ${u.email}?`)) {
-                                onDeleteUser(u.email);
-                              }
-                            }}
-                            className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
-                          >
-                            Видалити акаунт
-                          </button>
+                          {isProtectedUser ? (
+                            <span className="px-2.5 py-1 bg-purple-950/60 text-purple-300 border border-purple-800/60 rounded-lg text-xs font-semibold">
+                              🛡️ Захищений
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm(`Видалити акаунт ${u.email}?`)) {
+                                  onDeleteUser(u.email);
+                                }
+                              }}
+                              className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
+                            >
+                              Видалити акаунт
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>

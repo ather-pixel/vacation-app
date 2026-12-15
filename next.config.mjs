@@ -28,6 +28,10 @@ const nextConfig = {
             value: cspDirectives,
           },
           {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive',
+          },
+          {
             key: 'X-Frame-Options',
             value: 'DENY',
           },

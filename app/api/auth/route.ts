@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import {
   SESSION_COOKIE_NAME,
+  PROTECTED_LEAD_EMAIL,
   PortalData,
   StoredUser,
   validatePasswordStrength,
@@ -18,6 +19,7 @@ import {
   recordFailedRegister,
   clearLoginRateLimit,
   hashPassword,
+  performDummyPasswordCheck,
   verifyPassword,
   sanitizeUser,
   createSessionToken,
@@ -31,8 +33,8 @@ const KV_KEY = 'shifton_vacation_data';
 const DEFAULT_DATA: PortalData = {
   requests: [],
   registeredUsers: [],
-  leadEmails: ['oleksii.shalda@checkbox.ua'],
-  allowedEmails: ['oleksii.shalda@checkbox.ua'],
+  leadEmails: [PROTECTED_LEAD_EMAIL],
+  allowedEmails: [PROTECTED_LEAD_EMAIL],
 };
 
 export async function GET(request: Request) {
@@ -60,9 +62,9 @@ export async function GET(request: Request) {
       return res;
     }
 
-    const isLead = (data.leadEmails || [])
-      .map((e) => e.trim().toLowerCase())
-      .includes(session.email);
+    const isLead =
+      session.email === PROTECTED_LEAD_EMAIL ||
+      (data.leadEmails || []).map((e) => e.trim().toLowerCase()).includes(session.email);
 
     return NextResponse.json(
       { authenticated: true, user: sanitizeUser(foundUser), isLead },
@@ -190,12 +192,12 @@ export async function POST(request: Request) {
           };
         }
 
-        const passCheck = verifyPassword(currentPassword, userRecord);
+        const passCheck = await verifyPassword(currentPassword, userRecord);
         if (!passCheck.valid) {
           return { ok: false as const, status: 401, wrongCurrentPassword: true };
         }
 
-        const { hash, salt } = hashPassword(newPassword);
+        const { hash, salt } = await hashPassword(newPassword);
         const nextVersion = currentVersion + 1;
 
         currentData.registeredUsers[idx] = {
@@ -298,7 +300,7 @@ export async function POST(request: Request) {
         const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
         if (!Array.isArray(currentData.registeredUsers)) currentData.registeredUsers = [];
         if (!Array.isArray(currentData.requests)) currentData.requests = [];
-        if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = DEFAULT_DATA.leadEmails;
+        if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = [PROTECTED_LEAD_EMAIL];
 
         const allowedList = getEffectiveAllowedEmails(currentData);
         if (!allowedList.includes(cleanEmail)) {
@@ -321,7 +323,7 @@ export async function POST(request: Request) {
           };
         }
 
-        const { hash, salt } = hashPassword(password);
+        const { hash, salt } = await hashPassword(password);
         const newUser: StoredUser = {
           email: cleanEmail,
           fullName,
@@ -335,9 +337,9 @@ export async function POST(request: Request) {
         currentData.registeredUsers.push(newUser);
         await kv.set(KV_KEY, currentData);
 
-        const isLead = currentData.leadEmails
-          .map((e) => e.trim().toLowerCase())
-          .includes(cleanEmail);
+        const isLead =
+          cleanEmail === PROTECTED_LEAD_EMAIL ||
+          currentData.leadEmails.map((e) => e.trim().toLowerCase()).includes(cleanEmail);
 
         return { ok: true as const, user: newUser, isLead };
       });
@@ -382,11 +384,12 @@ export async function POST(request: Request) {
       );
 
       if (!userRecord) {
+        await performDummyPasswordCheck(password);
         const failMsg = await recordFailedLogin(cleanEmail, clientIp);
         return NextResponse.json({ success: false, error: failMsg }, { status: 401 });
       }
 
-      const check = verifyPassword(password, userRecord);
+      const check = await verifyPassword(password, userRecord);
       if (!check.valid) {
         const failMsg = await recordFailedLogin(cleanEmail, clientIp);
         return NextResponse.json({ success: false, error: failMsg }, { status: 401 });
@@ -397,7 +400,7 @@ export async function POST(request: Request) {
       const sessionVersion = userRecord.sessionVersion ?? 1;
 
       if (check.needsMigration) {
-        const { hash, salt } = hashPassword(password);
+        const { hash, salt } = await hashPassword(password);
         await withDataLock(async () => {
           const freshData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
           if (!Array.isArray(freshData.registeredUsers)) return;
@@ -419,9 +422,9 @@ export async function POST(request: Request) {
         });
       }
 
-      const isLead = (currentData.leadEmails || [])
-        .map((e) => e.trim().toLowerCase())
-        .includes(cleanEmail);
+      const isLead =
+        cleanEmail === PROTECTED_LEAD_EMAIL ||
+        (currentData.leadEmails || []).map((e) => e.trim().toLowerCase()).includes(cleanEmail);
 
       const token = createSessionToken(cleanEmail, sessionVersion);
       const res = NextResponse.json({

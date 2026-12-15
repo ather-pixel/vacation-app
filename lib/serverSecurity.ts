@@ -4,10 +4,20 @@ import { kv } from '@vercel/kv';
 import { VacationRequest } from './vacationRules';
 
 export const SESSION_COOKIE_NAME = 'vacation_session';
+export const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';
+
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 днів
 
 const LOCK_KEY = 'shifton_data_lock';
 const LOCK_TTL_MS = 5000;
+
+const RELEASE_LOCK_LUA = `
+  if redis.call("get", KEYS[1]) == ARGV[1] then
+    return redis.call("del", KEYS[1])
+  else
+    return 0
+  end
+`;
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,6 +26,8 @@ const RATE_LIMIT_TTL_SECONDS = 8 * 24 * 60 * 60; // 8 діб
 const MAX_EMAIL_ATTEMPTS = 5;
 const MAX_IP_ATTEMPTS = 15;
 const MAX_REGISTER_IP_ATTEMPTS = 10;
+
+const DUMMY_SCRYPT_SALT = '00112233445566778899aabbccddeeff';
 
 const WEAK_PASSWORDS = new Set([
   '12345678',
@@ -64,18 +76,29 @@ interface RateLimitRecord {
 }
 
 function getSecretKey(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.KV_REST_API_TOKEN ||
-    'local-dev-secret-key-change-in-prod'
-  );
+  const authSecret = process.env.AUTH_SECRET?.trim();
+  if (authSecret) {
+    return authSecret;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Критична помилка конфігурації: змінна оточення AUTH_SECRET не задана.');
+  }
+
+  return process.env.KV_REST_API_TOKEN || 'local-dev-secret-key-change-in-prod';
+}
+
+function scryptAsync(password: string, salt: string, keylen = 64): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(derivedKey);
+    });
+  });
 }
 
 /**
- * Перевірка мінімальної складності пароля:
- * - від 8 до 128 символів
- * - хоча б 1 літера та 1 цифра
- * - не збігається з email або простими словниковими паролями
+ * Перевірка мінімальної складності пароля
  */
 export function validatePasswordStrength(
   password: string,
@@ -131,7 +154,7 @@ export function validatePasswordStrength(
 }
 
 /**
- * Розподілене блокування Redis для захисту від одночасного перезапису даних (Race Condition)
+ * Атомарне розподілене блокування Redis для захисту від одночасного перезапису даних
  */
 export async function withDataLock<T>(fn: () => Promise<T>): Promise<T> {
   const lockToken = crypto.randomBytes(16).toString('hex');
@@ -155,10 +178,7 @@ export async function withDataLock<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } finally {
     try {
-      const currentHolder = await kv.get<string>(LOCK_KEY);
-      if (currentHolder === lockToken) {
-        await kv.del(LOCK_KEY);
-      }
+      await kv.eval(RELEASE_LOCK_LUA, [LOCK_KEY], [lockToken]);
     } catch (releaseErr) {
       console.error('Lock release error:', releaseErr);
     }
@@ -194,18 +214,24 @@ export function verifySameOrigin(request: Request): boolean {
  * Повертає актуальний список дозволених email для реєстрації
  */
 export function getEffectiveAllowedEmails(data: PortalData): string[] {
-  if (Array.isArray(data.allowedEmails)) {
-    return Array.from(new Set(data.allowedEmails.map((e) => e.trim().toLowerCase()).filter(Boolean)));
+  const result = new Set<string>([PROTECTED_LEAD_EMAIL]);
+
+  for (const lead of data.leadEmails || []) {
+    if (lead) result.add(lead.trim().toLowerCase());
   }
 
-  const seeded = new Set<string>();
+  if (Array.isArray(data.allowedEmails)) {
+    for (const allowed of data.allowedEmails) {
+      if (allowed) result.add(allowed.trim().toLowerCase());
+    }
+    return Array.from(result);
+  }
+
   for (const u of data.registeredUsers || []) {
-    if (u.email) seeded.add(u.email.trim().toLowerCase());
+    if (u.email) result.add(u.email.trim().toLowerCase());
   }
-  for (const lead of data.leadEmails || []) {
-    if (lead) seeded.add(lead.trim().toLowerCase());
-  }
-  return Array.from(seeded);
+
+  return Array.from(result);
 }
 
 /**
@@ -427,23 +453,30 @@ export async function clearLoginRateLimit(email: string, ip?: string): Promise<v
 }
 
 /**
- * Створює криптографічний хеш пароля з унікальною сіллю (scrypt)
+ * Асинхронно створює криптографічний хеш пароля з унікальною сіллю (scrypt)
  */
-export function hashPassword(password: string): { hash: string; salt: string } {
+export async function hashPassword(password: string): Promise<{ hash: string; salt: string }> {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return { hash, salt };
+  const derived = await scryptAsync(password, salt, 64);
+  return { hash: derived.toString('hex'), salt };
 }
 
 /**
- * Перевіряє пароль (підтримує як нові хеші, так і старі записи для міграції)
+ * Виконує фіктивну перевірку scrypt для неіснуючого email (захист від timing-атак)
  */
-export function verifyPassword(
+export async function performDummyPasswordCheck(password: string): Promise<void> {
+  await scryptAsync(password, DUMMY_SCRYPT_SALT, 64);
+}
+
+/**
+ * Асинхронно перевіряє пароль (підтримує як нові хеші, так і старі записи для міграції)
+ */
+export async function verifyPassword(
   password: string,
   user: StoredUser
-): { valid: boolean; needsMigration: boolean } {
+): Promise<{ valid: boolean; needsMigration: boolean }> {
   if (user.passwordHash && user.passwordSalt) {
-    const derived = crypto.scryptSync(password, user.passwordSalt, 64);
+    const derived = await scryptAsync(password, user.passwordSalt, 64);
     const stored = Buffer.from(user.passwordHash, 'hex');
     if (derived.length !== stored.length) {
       return { valid: false, needsMigration: false };
