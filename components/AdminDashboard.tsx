@@ -47,7 +47,6 @@ export default function AdminDashboard({
   const [rejectComment, setRejectComment] = useState<{ [key: string]: string }>({});
   const [activeTab, setActiveTab] = useState<'pending' | 'approved'>('pending');
 
-  // Стан для inline-форми скидання пароля
   const [resetTargetEmail, setResetTargetEmail] = useState<string | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState('');
   const [isResettingPassword, setIsResettingPassword] = useState(false);
@@ -67,15 +66,15 @@ export default function AdminDashboard({
   };
 
   const handlePasswordResetSubmit = async (email: string) => {
-    if (resetPasswordValue.length < 6) {
-      alert('Новий пароль має містити щонайменше 6 символів.');
+    if (resetPasswordValue.length < 8) {
+      alert('Новий пароль має містити щонайменше 8 символів (літери та цифри).');
       return;
     }
     setIsResettingPassword(true);
     const ok = await onResetUserPassword(email, resetPasswordValue);
     setIsResettingPassword(false);
     if (ok) {
-      alert(`Пароль для ${email} успішно оновлено!`);
+      alert(`Пароль для ${email} успішно оновлено! Старі сесії користувача завершено.`);
       setResetTargetEmail(null);
       setResetPasswordValue('');
     }
@@ -251,10 +250,10 @@ export default function AdminDashboard({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <input
                             type="text"
-                            placeholder="Новий пароль (мін. 6)"
+                            placeholder="Мін. 8 симв. (літери + цифри)"
                             value={resetPasswordValue}
                             onChange={(e) => setResetPasswordValue(e.target.value)}
-                            className="px-2.5 py-1 bg-[#0B0F19] border border-cyan-500/60 rounded-lg text-xs text-slate-200 w-44 outline-none"
+                            className="px-2.5 py-1 bg-[#0B0F19] border border-cyan-500/60 rounded-lg text-xs text-slate-200 w-52 outline-none"
                             autoFocus
                           />
                           <button

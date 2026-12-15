@@ -17,6 +17,23 @@ const MAX_EMAIL_ATTEMPTS = 5;
 const MAX_IP_ATTEMPTS = 15;
 const MAX_REGISTER_IP_ATTEMPTS = 10;
 
+const WEAK_PASSWORDS = new Set([
+  '12345678',
+  '123456789',
+  '1234567890',
+  'qwerty123',
+  'qwertyui',
+  'password',
+  'password1',
+  'password123',
+  'admin123',
+  '11111111',
+  '00000000',
+  'iloveyou',
+  'ukraine1',
+  'checkbox1',
+]);
+
 export interface StoredUser {
   email: string;
   fullName: string;
@@ -52,6 +69,65 @@ function getSecretKey(): string {
     process.env.KV_REST_API_TOKEN ||
     'local-dev-secret-key-change-in-prod'
   );
+}
+
+/**
+ * Перевірка мінімальної складності пароля:
+ * - від 8 до 128 символів
+ * - хоча б 1 літера та 1 цифра
+ * - не збігається з email або простими словниковими паролями
+ */
+export function validatePasswordStrength(
+  password: string,
+  email?: string
+): { valid: boolean; error?: string } {
+  if (typeof password !== 'string' || password.length < 8) {
+    return {
+      valid: false,
+      error: 'Пароль має містити щонайменше 8 символів.',
+    };
+  }
+
+  if (password.length > 128) {
+    return {
+      valid: false,
+      error: 'Пароль занадто довгий (максимум 128 символів).',
+    };
+  }
+
+  const hasLetter = /[a-zA-Zа-яА-ЯіїєґІЇЄҐ]/.test(password);
+  const hasDigit = /\d/.test(password);
+
+  if (!hasLetter || !hasDigit) {
+    return {
+      valid: false,
+      error: 'Пароль має містити хоча б одну літеру та одну цифру.',
+    };
+  }
+
+  const lowerPass = password.trim().toLowerCase();
+  if (WEAK_PASSWORDS.has(lowerPass)) {
+    return {
+      valid: false,
+      error: 'Цей пароль занадто простий. Оберіть надійнішу комбінацію.',
+    };
+  }
+
+  if (email) {
+    const cleanEmail = email.trim().toLowerCase();
+    const localPart = cleanEmail.split('@')[0] || '';
+    if (
+      lowerPass === cleanEmail ||
+      (localPart.length >= 3 && lowerPass.includes(localPart))
+    ) {
+      return {
+        valid: false,
+        error: 'Пароль не повинен містити вашу електронну адресу.',
+      };
+    }
+  }
+
+  return { valid: true };
 }
 
 /**
@@ -339,7 +415,7 @@ export async function recordFailedRegister(ip: string): Promise<void> {
 }
 
 /**
- * Скидає лічильник невдалих спроб після успішного входу або скидання пароля Тімлідом
+ * Скидає лічильник невдалих спроб після успішного входу або скидання пароля
  */
 export async function clearLoginRateLimit(email: string, ip?: string): Promise<void> {
   const emailKey = `shifton_rl:email:${email.trim().toLowerCase()}`;

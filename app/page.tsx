@@ -19,6 +19,7 @@ export default function Home() {
 
   const [requests, setRequests] = useState<VacationRequest[]>([]);
   const [user, setUser] = useState<RegisteredUser | null>(null);
+  const [isLead, setIsLead] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
   const [emailInput, setEmailInput] = useState('');
@@ -30,17 +31,41 @@ export default function Home() {
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
+  // Стан панелі зміни пароля та керування сесіями
+  const [showSecurityPanel, setShowSecurityPanel] = useState(false);
+  const [currentPassInput, setCurrentPassInput] = useState('');
+  const [newPassInput, setNewPassInput] = useState('');
+  const [confirmPassInput, setConfirmPassInput] = useState('');
+  const [securityError, setSecurityError] = useState<string | null>(null);
+  const [securitySuccess, setSecuritySuccess] = useState<string | null>(null);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
+
+  const resetClientSession = () => {
+    setUser(null);
+    setIsLead(false);
+    setRequests([]);
+    setRegisteredUsers([]);
+    setLeadEmails([]);
+    setAllowedEmails([]);
+    setActiveTab('booking');
+    setShowSecurityPanel(false);
+  };
 
   const syncWithServer = async () => {
     try {
       const res = await fetch('/api/vacations', { cache: 'no-store' });
       if (res.status === 401) {
-        setUser(null);
+        resetClientSession();
         return;
       }
       if (res.ok) {
         const data = await res.json();
+        if (typeof data.isLead === 'boolean') {
+          setIsLead(data.isLead);
+          if (!data.isLead) setActiveTab('booking');
+        }
         if (Array.isArray(data.requests)) setRequests(data.requests);
         if (Array.isArray(data.registeredUsers)) {
           setRegisteredUsers(data.registeredUsers);
@@ -69,12 +94,18 @@ export default function Home() {
       });
       const data = await res.json();
 
+      if (res.status === 401) {
+        resetClientSession();
+        return false;
+      }
+
       if (!res.ok || !data.success) {
         alert(data.error || 'Помилка виконання операції.');
         await syncWithServer();
         return false;
       }
 
+      if (typeof data.isLead === 'boolean') setIsLead(data.isLead);
       if (Array.isArray(data.requests)) setRequests(data.requests);
       if (Array.isArray(data.registeredUsers)) setRegisteredUsers(data.registeredUsers);
       if (Array.isArray(data.leadEmails)) setLeadEmails(data.leadEmails);
@@ -97,6 +128,7 @@ export default function Home() {
           const data = await res.json();
           if (data.authenticated && data.user) {
             setUser(data.user);
+            setIsLead(Boolean(data.isLead));
             await syncWithServer();
           }
         }
@@ -177,12 +209,72 @@ export default function Home() {
     } catch (e) {
       console.error(e);
     } finally {
-      setUser(null);
-      setRequests([]);
-      setRegisteredUsers([]);
-      setLeadEmails([]);
-      setAllowedEmails([]);
-      setActiveTab('booking');
+      resetClientSession();
+    }
+  };
+
+  const handleLogoutAllDevices = async () => {
+    if (!confirm('Завершити активні сесії на всіх інших пристроях і вийти з поточного?')) {
+      return;
+    }
+    try {
+      await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout_all' }),
+      });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      resetClientSession();
+    }
+  };
+
+  const handleChangeOwnPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSecurityError(null);
+    setSecuritySuccess(null);
+
+    if (newPassInput.length < 8) {
+      setSecurityError('Новий пароль має містити щонайменше 8 символів (літери та цифри).');
+      return;
+    }
+
+    if (newPassInput !== confirmPassInput) {
+      setSecurityError('Новий пароль та підтвердження не збігаються.');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'change_password',
+          currentPassword: currentPassInput,
+          newPassword: newPassInput,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setSecurityError(data.error || 'Не вдалося змінити пароль.');
+        if (res.status === 401 && data.error?.includes('застаріла')) {
+          resetClientSession();
+        }
+        return;
+      }
+
+      setSecuritySuccess('Пароль успішно змінено! Сесії на інших пристроях завершено.');
+      setCurrentPassInput('');
+      setNewPassInput('');
+      setConfirmPassInput('');
+    } catch (err) {
+      console.error(err);
+      setSecurityError('Помилка зʼєднання із сервером.');
+    } finally {
+      setIsUpdatingPassword(false);
     }
   };
 
@@ -212,6 +304,7 @@ export default function Home() {
       }
 
       setUser(data.user);
+      setIsLead(Boolean(data.isLead));
       setPasswordInput('');
       await syncWithServer();
     } catch (err) {
@@ -221,8 +314,6 @@ export default function Home() {
       setIsSubmittingAuth(false);
     }
   };
-
-  const isLead = user && leadEmails.map((e) => e.toLowerCase()).includes(user.email.toLowerCase());
 
   if (!isLoaded) return null;
 
@@ -302,7 +393,11 @@ export default function Home() {
               <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
               <input
                 type="password"
-                placeholder={authMode === 'register' ? 'Мінімум 6 символів' : 'Вкажіть ваш пароль'}
+                placeholder={
+                  authMode === 'register'
+                    ? 'Мін. 8 символів (літери та цифри)'
+                    : 'Вкажіть ваш пароль'
+                }
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
@@ -341,20 +436,125 @@ export default function Home() {
     <main className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col justify-between">
       <div>
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
-          <div className="max-w-[1500px] mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
             <div className="flex items-center">
               <div className="text-base font-black text-white">Графіки та відпустки</div>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-bold">{user.fullName} ({user.email})</span>
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <span className="text-xs font-bold text-slate-200">
+                {user.fullName} ({user.email})
+              </span>
               <button
+                type="button"
+                onClick={() => {
+                  setShowSecurityPanel((prev) => !prev);
+                  setSecurityError(null);
+                  setSecuritySuccess(null);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-bold border transition ${
+                  showSecurityPanel
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                    : 'bg-[#0B0F19] hover:bg-slate-800 text-cyan-300 border-[#1E2A45]'
+                }`}
+              >
+                🔑 Безпека
+              </button>
+              <button
+                type="button"
                 onClick={handleLogout}
-                className="px-3 py-1 bg-rose-950 text-rose-300 rounded-full text-xs font-bold border border-rose-800"
+                className="px-3 py-1 bg-rose-950 hover:bg-rose-900 text-rose-300 rounded-full text-xs font-bold border border-rose-800 transition"
               >
                 Вийти
               </button>
             </div>
           </div>
+
+          {showSecurityPanel && (
+            <div className="border-t border-[#1E2A45] bg-[#0B0F19]/95">
+              <div className="max-w-[1500px] mx-auto px-4 py-4 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+                <form onSubmit={handleChangeOwnPassword} className="flex flex-wrap items-end gap-3 flex-1">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      Поточний пароль
+                    </label>
+                    <input
+                      type="password"
+                      value={currentPassInput}
+                      onChange={(e) => setCurrentPassInput(e.target.value)}
+                      placeholder="••••••"
+                      className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      Новий пароль (мін. 8, літери + цифри)
+                    </label>
+                    <input
+                      type="password"
+                      value={newPassInput}
+                      onChange={(e) => setNewPassInput(e.target.value)}
+                      placeholder="Новий пароль"
+                      className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-52"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      Підтвердіть новий пароль
+                    </label>
+                    <input
+                      type="password"
+                      value={confirmPassInput}
+                      onChange={(e) => setConfirmPassInput(e.target.value)}
+                      placeholder="Повторіть пароль"
+                      className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isUpdatingPassword}
+                    className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold text-xs rounded-xl transition"
+                  >
+                    {isUpdatingPassword ? 'Збереження...' : 'Змінити пароль'}
+                  </button>
+                </form>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleLogoutAllDevices}
+                    className="px-3.5 py-1.5 bg-amber-950/60 hover:bg-amber-900/70 text-amber-300 border border-amber-800/70 rounded-xl text-xs font-bold transition"
+                  >
+                    🚪 Вийти з усіх пристроїв
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSecurityPanel(false)}
+                    className="px-3 py-1.5 bg-[#101726] hover:bg-slate-800 text-slate-400 border border-[#1E2A45] rounded-xl text-xs font-semibold transition"
+                  >
+                    Закрити
+                  </button>
+                </div>
+              </div>
+
+              {(securityError || securitySuccess) && (
+                <div className="max-w-[1500px] mx-auto px-4 pb-3">
+                  {securityError && (
+                    <div className="p-2.5 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">
+                      {securityError}
+                    </div>
+                  )}
+                  {securitySuccess && (
+                    <div className="p-2.5 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl">
+                      {securitySuccess}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </header>
 
         <div className="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-6">

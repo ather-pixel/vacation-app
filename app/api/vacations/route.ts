@@ -5,6 +5,7 @@ import {
   SESSION_COOKIE_NAME,
   PortalData,
   StoredUser,
+  validatePasswordStrength,
   withDataLock,
   verifySameOrigin,
   getEffectiveAllowedEmails,
@@ -52,6 +53,60 @@ function resolveSessionUser(
   return { user };
 }
 
+/**
+ * Мінімізація даних перед відправкою на клієнт:
+ * - Тімліди отримують повну інформацію для управління командою.
+ * - Звичайні співробітники отримують лише свої заявки повністю, а в чужих
+ *   бачать тільки дати й статус зайнятості слотів (без пошт, імен і коментарів).
+ */
+function buildScopedPayload(
+  data: PortalData,
+  sessionUser: StoredUser,
+  isLead: boolean
+) {
+  const sessionEmail = sessionUser.email.trim().toLowerCase();
+  const allRequests = data.requests || [];
+
+  if (isLead) {
+    return {
+      isLead: true,
+      requests: allRequests,
+      registeredUsers: (data.registeredUsers || []).map(sanitizeUser),
+      leadEmails: data.leadEmails || [],
+      allowedEmails: getEffectiveAllowedEmails(data),
+    };
+  }
+
+  const scopedRequests: VacationRequest[] = [];
+  for (const req of allRequests) {
+    const isMine = req.user_id.trim().toLowerCase() === sessionEmail;
+    if (isMine) {
+      scopedRequests.push(req);
+    } else if (req.status !== 'rejected') {
+      scopedRequests.push({
+        id: req.id,
+        user_id: 'colleague',
+        user_email: '',
+        user_name: '',
+        start_date: req.start_date,
+        end_date: req.end_date,
+        days_count: req.days_count,
+        status: req.status,
+        is_first_week: req.is_first_week,
+        is_second_person: req.is_second_person,
+      });
+    }
+  }
+
+  return {
+    isLead: false,
+    requests: scopedRequests,
+    registeredUsers: [sanitizeUser(sessionUser)],
+    leadEmails: [],
+    allowedEmails: [],
+  };
+}
+
 export async function GET(request: Request) {
   try {
     let data = await kv.get<PortalData>(KV_KEY);
@@ -65,6 +120,7 @@ export async function GET(request: Request) {
       const res = NextResponse.json(
         {
           error: 'Необхідна авторизація',
+          isLead: false,
           requests: [],
           registeredUsers: [],
           leadEmails: [],
@@ -76,20 +132,20 @@ export async function GET(request: Request) {
       return res;
     }
 
-    const allowedEmails = getEffectiveAllowedEmails(data);
+    const sessionEmail = auth.user.email.trim().toLowerCase();
+    const isLead = (data.leadEmails || [])
+      .map((e) => e.trim().toLowerCase())
+      .includes(sessionEmail);
 
-    return NextResponse.json(
-      {
-        requests: data.requests || [],
-        registeredUsers: (data.registeredUsers || []).map(sanitizeUser),
-        leadEmails: data.leadEmails || [],
-        allowedEmails,
-      },
-      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
-    );
+    return NextResponse.json(buildScopedPayload(data, auth.user, isLead), {
+      headers: { 'Cache-Control': 'no-store, max-age=0' },
+    });
   } catch (error) {
     console.error('KV GET Error:', error);
-    return NextResponse.json(DEFAULT_DATA, { status: 500 });
+    return NextResponse.json(
+      { isLead: false, requests: [], registeredUsers: [], leadEmails: [], allowedEmails: [] },
+      { status: 500 }
+    );
   }
 }
 
@@ -375,11 +431,12 @@ export async function POST(request: Request) {
         const targetEmail = String(body?.email || '').trim().toLowerCase();
         const newPassword = String(body?.newPassword || '');
 
-        if (newPassword.length < 6 || newPassword.length > 128) {
+        const strength = validatePasswordStrength(newPassword, targetEmail);
+        if (!strength.valid) {
           return {
             ok: false as const,
             status: 400,
-            error: 'Новий пароль має містити від 6 до 128 символів.',
+            error: strength.error || 'Ненадійний пароль.',
           };
         }
 
@@ -411,10 +468,7 @@ export async function POST(request: Request) {
 
       return {
         ok: true as const,
-        requests: currentData.requests,
-        registeredUsers: currentData.registeredUsers.map(sanitizeUser),
-        leadEmails: currentData.leadEmails,
-        allowedEmails: currentData.allowedEmails,
+        payload: buildScopedPayload(currentData, sessionUser, isLead),
       };
     });
 
@@ -431,10 +485,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      requests: result.requests,
-      registeredUsers: result.registeredUsers,
-      leadEmails: result.leadEmails,
-      allowedEmails: result.allowedEmails,
+      ...result.payload,
     });
   } catch (error) {
     console.error('KV POST Error:', error);

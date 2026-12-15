@@ -5,6 +5,7 @@ import {
   SESSION_COOKIE_NAME,
   PortalData,
   StoredUser,
+  validatePasswordStrength,
   withDataLock,
   verifySameOrigin,
   getEffectiveAllowedEmails,
@@ -41,31 +42,35 @@ export async function GET(request: Request) {
 
     if (!session) {
       return NextResponse.json(
-        { authenticated: false, user: null },
+        { authenticated: false, user: null, isLead: false },
         { headers: { 'Cache-Control': 'no-store, max-age=0' } }
       );
     }
 
     const data = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
-    const foundUser = data.registeredUsers.find(
+    const foundUser = (data.registeredUsers || []).find(
       (u) => u.email.trim().toLowerCase() === session.email
     );
 
     const currentVersion = foundUser?.sessionVersion ?? 1;
 
     if (!foundUser || session.version !== currentVersion) {
-      const res = NextResponse.json({ authenticated: false, user: null });
+      const res = NextResponse.json({ authenticated: false, user: null, isLead: false });
       res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
       return res;
     }
 
+    const isLead = (data.leadEmails || [])
+      .map((e) => e.trim().toLowerCase())
+      .includes(session.email);
+
     return NextResponse.json(
-      { authenticated: true, user: sanitizeUser(foundUser) },
+      { authenticated: true, user: sanitizeUser(foundUser), isLead },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );
   } catch (error) {
     console.error('Auth GET Error:', error);
-    return NextResponse.json({ authenticated: false, user: null }, { status: 500 });
+    return NextResponse.json({ authenticated: false, user: null, isLead: false }, { status: 500 });
   }
 }
 
@@ -80,16 +85,156 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const action = body?.action;
+    const clientIp = getClientIp(request);
 
+    // 1. Вихід із поточного пристрою
     if (action === 'logout') {
       const res = NextResponse.json({ success: true });
       res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
       return res;
     }
 
+    // 2. Вихід з усіх пристроїв (інвалідація всіх активних токенів користувача)
+    if (action === 'logout_all') {
+      const token = getCookieFromRequest(request, SESSION_COOKIE_NAME);
+      const session = verifySessionToken(token);
+
+      if (session) {
+        await withDataLock(async () => {
+          const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
+          if (!Array.isArray(currentData.registeredUsers)) return;
+
+          currentData.registeredUsers = currentData.registeredUsers.map((u) => {
+            if (u.email.trim().toLowerCase() !== session.email) return u;
+            return {
+              ...u,
+              sessionVersion: (u.sessionVersion ?? 1) + 1,
+            };
+          });
+
+          await kv.set(KV_KEY, currentData);
+        });
+      }
+
+      const res = NextResponse.json({ success: true });
+      res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
+      return res;
+    }
+
+    // 3. Самостійна зміна пароля авторизованим співробітником
+    if (action === 'change_password') {
+      const token = getCookieFromRequest(request, SESSION_COOKIE_NAME);
+      const session = verifySessionToken(token);
+
+      if (!session) {
+        return NextResponse.json(
+          { success: false, error: 'Необхідна авторизація.' },
+          { status: 401 }
+        );
+      }
+
+      const rateCheck = await checkLoginRateLimit(session.email, clientIp);
+      if (rateCheck.blocked) {
+        return NextResponse.json(
+          { success: false, error: rateCheck.error },
+          { status: 429 }
+        );
+      }
+
+      const currentPassword = String(body?.currentPassword || '');
+      const newPassword = String(body?.newPassword || '');
+
+      if (!currentPassword || !newPassword) {
+        return NextResponse.json(
+          { success: false, error: 'Заповніть поточний і новий паролі.' },
+          { status: 400 }
+        );
+      }
+
+      if (currentPassword === newPassword) {
+        return NextResponse.json(
+          { success: false, error: 'Новий пароль має відрізнятися від поточного.' },
+          { status: 400 }
+        );
+      }
+
+      const strength = validatePasswordStrength(newPassword, session.email);
+      if (!strength.valid) {
+        return NextResponse.json(
+          { success: false, error: strength.error },
+          { status: 400 }
+        );
+      }
+
+      const lockResult = await withDataLock(async () => {
+        const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
+        if (!Array.isArray(currentData.registeredUsers)) {
+          return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
+        }
+
+        const idx = currentData.registeredUsers.findIndex(
+          (u) => u.email.trim().toLowerCase() === session.email
+        );
+        if (idx === -1) {
+          return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
+        }
+
+        const userRecord = currentData.registeredUsers[idx];
+        const currentVersion = userRecord.sessionVersion ?? 1;
+
+        if (session.version !== currentVersion) {
+          return {
+            ok: false as const,
+            status: 401,
+            error: 'Сесія застаріла. Увійдіть у систему знову.',
+          };
+        }
+
+        const passCheck = verifyPassword(currentPassword, userRecord);
+        if (!passCheck.valid) {
+          return { ok: false as const, status: 401, wrongCurrentPassword: true };
+        }
+
+        const { hash, salt } = hashPassword(newPassword);
+        const nextVersion = currentVersion + 1;
+
+        currentData.registeredUsers[idx] = {
+          email: userRecord.email,
+          fullName: userRecord.fullName,
+          hireDate: userRecord.hireDate,
+          sessionVersion: nextVersion,
+          passwordHash: hash,
+          passwordSalt: salt,
+        };
+
+        await kv.set(KV_KEY, currentData);
+        return { ok: true as const, nextVersion };
+      });
+
+      if (!lockResult.ok) {
+        if ('wrongCurrentPassword' in lockResult && lockResult.wrongCurrentPassword) {
+          const failMsg = await recordFailedLogin(session.email, clientIp);
+          return NextResponse.json(
+            { success: false, error: `Невірний поточний пароль. ${failMsg}` },
+            { status: 401 }
+          );
+        }
+        return NextResponse.json(
+          { success: false, error: lockResult.error },
+          { status: lockResult.status }
+        );
+      }
+
+      await clearLoginRateLimit(session.email, clientIp);
+
+      const newToken = createSessionToken(session.email, lockResult.nextVersion);
+      const res = NextResponse.json({ success: true });
+      res.cookies.set(SESSION_COOKIE_NAME, newToken, getSessionCookieOptions());
+      return res;
+    }
+
     const cleanEmail = String(body?.email || '').trim().toLowerCase();
     const password = String(body?.password || '');
-    const clientIp = getClientIp(request);
 
     if (!cleanEmail || !password) {
       return NextResponse.json(
@@ -112,6 +257,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // 4. Реєстрація нового співробітника
     if (action === 'register') {
       const regRateCheck = await checkRegisterRateLimit(clientIp);
       if (regRateCheck.blocked) {
@@ -121,10 +267,11 @@ export async function POST(request: Request) {
         );
       }
 
-      if (password.length < 6) {
+      const strength = validatePasswordStrength(password, cleanEmail);
+      if (!strength.valid) {
         await recordFailedRegister(clientIp);
         return NextResponse.json(
-          { success: false, error: 'Пароль має містити щонайменше 6 символів.' },
+          { success: false, error: strength.error },
           { status: 400 }
         );
       }
@@ -188,7 +335,11 @@ export async function POST(request: Request) {
         currentData.registeredUsers.push(newUser);
         await kv.set(KV_KEY, currentData);
 
-        return { ok: true as const, user: newUser };
+        const isLead = currentData.leadEmails
+          .map((e) => e.trim().toLowerCase())
+          .includes(cleanEmail);
+
+        return { ok: true as const, user: newUser, isLead };
       });
 
       if (!lockResult.ok) {
@@ -202,11 +353,16 @@ export async function POST(request: Request) {
       await clearLoginRateLimit(cleanEmail, clientIp);
 
       const token = createSessionToken(cleanEmail, 1);
-      const res = NextResponse.json({ success: true, user: sanitizeUser(lockResult.user) });
+      const res = NextResponse.json({
+        success: true,
+        user: sanitizeUser(lockResult.user),
+        isLead: lockResult.isLead,
+      });
       res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
       return res;
     }
 
+    // 5. Вхід у систему
     if (action === 'login') {
       const rateCheck = await checkLoginRateLimit(cleanEmail, clientIp);
       if (rateCheck.blocked) {
@@ -263,8 +419,16 @@ export async function POST(request: Request) {
         });
       }
 
+      const isLead = (currentData.leadEmails || [])
+        .map((e) => e.trim().toLowerCase())
+        .includes(cleanEmail);
+
       const token = createSessionToken(cleanEmail, sessionVersion);
-      const res = NextResponse.json({ success: true, user: sanitizeUser(userRecord) });
+      const res = NextResponse.json({
+        success: true,
+        user: sanitizeUser(userRecord),
+        isLead,
+      });
       res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
       return res;
     }
