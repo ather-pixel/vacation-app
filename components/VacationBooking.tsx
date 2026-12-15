@@ -208,13 +208,13 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
 
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
-                1–7 дні: лише 1 людина
+                1-7 дні: макс. 1 (за погодженням)
               </span>
               <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
-                8–31 дні: 1 людина (2-га під апрув)
+                8-31 дні: макс. 2 (2-га за погодженням)
               </span>
               <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
-                Зайнято (1–7: макс. 1, 8–31: макс. 2)
+                Зайнято
               </span>
             </div>
           </div>
