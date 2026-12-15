@@ -62,8 +62,8 @@ export default function AdminDashboard({
   ];
 
   const groupedApproved = approvedRequests.reduce((acc, req) => {
-    const date = new Date(req.start_date);
-    const monthKey = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+    const [y, m] = req.start_date.split('-').map(Number);
+    const monthKey = `${monthNames[m - 1]} ${y}`;
     if (!acc[monthKey]) acc[monthKey] = [];
     acc[monthKey].push(req);
     return acc;
@@ -75,7 +75,7 @@ export default function AdminDashboard({
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Управління Тімлідами</h3>
         <p className="text-xs text-slate-400 mb-4">Вкажіть email співробітника для надання прав погодження</p>
-        
+
         <form onSubmit={handleGrant} className="flex gap-2 max-w-md mb-4">
           <input
             type="email"
@@ -113,7 +113,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 2. Зареєстровані співробітники з можливістю зміни дати найму для не-тімлідів */}
+      {/* 2. Зареєстровані співробітники */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
         <p className="text-xs text-slate-400 mb-4">Натисніть на дату найму для її зміни (окрім Тімлідів)</p>
@@ -176,7 +176,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* 3. Вхідні та погоджені відпустки */}
+      {/* 3. Управління відпустками */}
       <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#1E2A45] pb-3">
           <h3 className="text-base font-bold text-white">Управління відпустками</h3>
@@ -229,16 +229,18 @@ export default function AdminDashboard({
                         </td>
                         <td className="p-3 font-bold text-cyan-400">{req.days_count} дн.</td>
                         <td className="p-3">
-                          {req.is_first_week && (
-                            <span className="px-2.5 py-1 bg-purple-900/50 text-purple-200 border border-purple-700/60 rounded-full text-xs font-semibold">
-                              ⚡ 1-й тиждень місяця
-                            </span>
-                          )}
-                          {req.uses_advance && (
-                            <span className="ml-1 px-2.5 py-1 bg-amber-950 text-amber-300 border border-amber-800 rounded-full text-xs font-semibold">
-                              + Аванс
-                            </span>
-                          )}
+                          <div className="flex flex-wrap gap-1">
+                            {req.is_first_week && (
+                              <span className="px-2.5 py-1 bg-purple-900/50 text-purple-200 border border-purple-700/60 rounded-full text-xs font-semibold">
+                                ⚡ 1–7 дні місяця
+                              </span>
+                            )}
+                            {req.is_second_person && (
+                              <span className="px-2.5 py-1 bg-amber-950 text-amber-300 border border-amber-800 rounded-full text-xs font-semibold">
+                                👥 2-га людина (8–31 дні)
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="p-3">
                           <div className="flex items-center gap-2">

@@ -12,22 +12,21 @@ interface RegisteredUser {
   hireDate: string;
 }
 
-const DEFAULT_USERS: RegisteredUser[] = [];
-
 export default function Home() {
   const [isLoaded, setIsLoaded] = useState(false);
-  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(DEFAULT_USERS);
+  const [isSynced, setIsSynced] = useState(false);
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [leadEmails, setLeadEmails] = useState<string[]>(['oleksii.shalda@checkbox.ua']);
 
   const [requests, setRequests] = useState<VacationRequest[]>([]);
   const [user, setUser] = useState<{ email: string; fullName: string; hireDate: string } | null>(null);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
-  
+
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [fullNameInput, setFullNameInput] = useState('');
   const [hireDateInput, setHireDateInput] = useState('2024-05-08');
-  
+
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
@@ -44,6 +43,8 @@ export default function Home() {
       }
     } catch (err) {
       console.error('Помилка синхронізації:', err);
+    } finally {
+      setIsSynced(true);
     }
   };
 
@@ -52,6 +53,8 @@ export default function Home() {
     newUsers = registeredUsers,
     newLeads = leadEmails
   ) => {
+    if (!isSynced) return;
+
     try {
       await fetch('/api/vacations', {
         method: 'POST',
@@ -78,7 +81,7 @@ export default function Home() {
     }
 
     syncWithServer();
-    const interval = setInterval(syncWithServer, 2000);
+    const interval = setInterval(syncWithServer, 3000);
     return () => clearInterval(interval);
   }, []);
 
@@ -93,7 +96,7 @@ export default function Home() {
   }, [user, isLoaded]);
 
   const handleAddRequest = async (reqData: Omit<VacationRequest, 'id' | 'status'>) => {
-    const autoApprove = !reqData.uses_advance && !reqData.is_first_week;
+    const autoApprove = !reqData.is_first_week && !reqData.is_second_person;
     const newReq: VacationRequest = {
       ...reqData,
       id: String(Date.now()),
@@ -221,7 +224,7 @@ export default function Home() {
 
           <div>
             <h2 className="text-xl font-black text-white">
-              {authMode === 'login' ? 'Авторизація в порталі ShiftON' : 'Реєстрація співробітника'}
+              {authMode === 'login' ? 'Графіки та відпустки' : 'Реєстрація співробітника'}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
               Введіть дані для входу або створення акаунту
@@ -289,7 +292,7 @@ export default function Home() {
         </div>
 
         <footer className="py-2 text-center text-[11px] font-mono text-slate-500">
-          ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
+          build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
         </footer>
       </main>
     );
@@ -300,14 +303,8 @@ export default function Home() {
       <div>
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
           <div className="max-w-[1500px] mx-auto px-4 py-3 flex justify-between items-center">
-            <div className="flex items-center gap-3">
-              <div className="text-2xl font-black italic bg-gradient-to-r from-amber-300 via-cyan-400 to-blue-500 bg-clip-text text-transparent">
-                УП
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-slate-300">Графіки та відпустки</div>
-                <div className="text-base font-black text-white">ShiftON</div>
-              </div>
+            <div className="flex items-center">
+              <div className="text-base font-black text-white">Графіки та відпустки</div>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs font-bold">{user.fullName} ({user.email})</span>
@@ -350,7 +347,7 @@ export default function Home() {
       </div>
 
       <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono text-slate-500">
-        ShiftON build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
+        build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
       </footer>
     </main>
   );

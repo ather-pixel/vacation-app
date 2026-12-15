@@ -10,11 +10,17 @@ export interface VacationRequest {
   days_count: number;
   status: 'pending' | 'approved' | 'rejected';
   is_first_week: boolean;
-  uses_advance: boolean;
+  is_second_person?: boolean;
+  uses_advance?: boolean;
   lead_comment?: string;
 }
 
 const MAX_CAP = 24;
+
+const MONTH_NAMES = [
+  'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
+  'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
+];
 
 export function parsePureDate(dateStr: string): number {
   const parts = dateStr.split('-');
@@ -30,7 +36,7 @@ export function isMonthLocked(targetYear: number, targetMonth: number, now: Date
 }
 
 /**
- * Обчислює дату, з якої можна РОЗПОЧАТИ відпустку (після 6 повністю відпрацьованих місяців)
+ * Дата, з якої можна розпочати відпустку (після 6 повністю відпрацьованих місяців).
  */
 export function getVacationEligibilityDate(hireDateStr: string): Date {
   const [y, m, d] = hireDateStr.split('-').map(Number);
@@ -43,72 +49,98 @@ export function getVacationEligibilityDate(hireDateStr: string): Date {
 }
 
 /**
- * Розрахунок балансів відпустки:
- * Тільки +2 дні за КОЖЕН ФАКТИЧНО ВІДПРАЦЬОВАНИЙ МІСЯЦЬ + 2 дні авансу.
+ * Накопичений ліміт днів відпустки до кінця вказаного місяця (targetMonth: 1..12) у selectedYear.
+ * 1 міс. = 2 дн., 2 міс. = 4 дн., ..., 12 міс. = 24 дн. (з урахуванням дати найму).
+ */
+export function getCumulativeCapForMonth(
+  hireDateStr: string,
+  selectedYear: number,
+  targetMonth: number
+): number {
+  const [hYear, hMonth, hDay] = hireDateStr.split('-').map(Number);
+
+  if (selectedYear < hYear) return 0;
+
+  let eligibleMonths = 0;
+  if (selectedYear > hYear) {
+    eligibleMonths = targetMonth;
+  } else {
+    // Рік найму: 1-ше число включає місяць найму, 2..31 — починає з наступного
+    const firstAccrualMonth = hDay === 1 ? hMonth : hMonth + 1;
+    eligibleMonths = Math.max(0, targetMonth - firstAccrualMonth + 1);
+  }
+
+  return Math.min(MAX_CAP, eligibleMonths * 2);
+}
+
+/**
+ * Підраховує кількість заброньованих днів у кожному місяці (1..12) для selectedYear.
+ */
+function getMonthlyBookedCounts(requests: VacationRequest[], selectedYear: number): number[] {
+  const counts = Array(13).fill(0); // індекси 1..12
+
+  for (const req of requests) {
+    if (req.status === 'rejected') continue;
+    const cur = new Date(parsePureDate(req.start_date));
+    const endTime = parsePureDate(req.end_date);
+
+    while (cur.getTime() <= endTime) {
+      if (cur.getFullYear() === selectedYear) {
+        counts[cur.getMonth() + 1] += 1;
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+  }
+
+  return counts;
+}
+
+/**
+ * Розрахунок річного балансу та доступних днів для конкретного місяця.
  */
 export function calculateVacationBalances(
   hireDateStr: string,
   selectedYear: number,
   userRequests: VacationRequest[] = []
 ) {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth(); // 0..11
+  const annualCap = getCumulativeCapForMonth(hireDateStr, selectedYear, 12);
+  const monthlyUsed = getMonthlyBookedCounts(userRequests, selectedYear);
 
-  const [hYear, hMonth, hDay] = hireDateStr.split('-').map(Number);
-
-  let workedMonthsInSelectedYear = 0;
-
-  if (selectedYear < hYear) {
-    workedMonthsInSelectedYear = 0;
-  } else if (selectedYear < currentYear) {
-    // Для минулих років
-    if (selectedYear === hYear) {
-      workedMonthsInSelectedYear = hDay === 1 ? (12 - hMonth + 1) : Math.max(0, 12 - hMonth);
-    } else {
-      workedMonthsInSelectedYear = 12;
-    }
-  } else if (selectedYear === currentYear) {
-    // Для поточного року рахуємо ТІЛЬКИ повністю відпрацьовані місяці до нинішнього моменту
-    if (currentYear === hYear) {
-      const startMonthIndex = hDay === 1 ? (hMonth - 1) : hMonth;
-      workedMonthsInSelectedYear = Math.max(0, currentMonth - startMonthIndex);
-    } else {
-      workedMonthsInSelectedYear = currentMonth;
-    }
-  } else {
-    // selectedYear > currentYear (майбутні роки): ще 0 відпрацьованих місяців
-    workedMonthsInSelectedYear = 0;
+  let usedDays = 0;
+  for (let m = 1; m <= 12; m++) {
+    usedDays += monthlyUsed[m];
   }
 
-  const baseActualDays = workedMonthsInSelectedYear * 2;
-
-  const usedDays = userRequests
-    .filter((r) => r.status !== 'rejected' && new Date(parsePureDate(r.start_date)).getFullYear() === selectedYear)
-    .reduce((sum, r) => sum + r.days_count, 0);
-
-  const remainingActual = Math.max(0, baseActualDays - usedDays);
-  const overflow = Math.max(0, usedDays - baseActualDays);
-
-  const baseAdvanceDays = 2;
-  const remainingAdvance = Math.max(0, baseAdvanceDays - overflow);
-
-  const totalAvailable = Math.min(MAX_CAP, remainingActual + remainingAdvance);
-
+  const remainingAnnual = Math.max(0, annualCap - usedDays);
   const eligibilityDate = getVacationEligibilityDate(hireDateStr);
 
+  // Доступний ліміт для бронювання в конкретному місяці targetMonth (1..12)
+  const getAvailableForMonth = (targetMonth: number) => {
+    const monthCap = getCumulativeCapForMonth(hireDateStr, selectedYear, targetMonth);
+    let usedUpToMonth = 0;
+    for (let m = 1; m <= targetMonth; m++) {
+      usedUpToMonth += monthlyUsed[m];
+    }
+    const availableByMonth = Math.max(0, monthCap - usedUpToMonth);
+    return {
+      monthCap,
+      usedUpToMonth,
+      available: Math.min(remainingAnnual, availableByMonth),
+    };
+  };
+
   return {
-    actualDays: remainingActual,
-    advanceDays: remainingAdvance,
-    totalAvailable,
+    remainingAnnual,
+    annualCap,
     usedDays,
     maxCap: MAX_CAP,
     eligibilityDate,
+    getAvailableForMonth,
   };
 }
 
 /**
- * Валідація зайнятості та перекриття дат
+ * Перевірка лімітів днів та зайнятості слотів.
  */
 export function validateOccupancy(
   startDate: Date,
@@ -117,11 +149,20 @@ export function validateOccupancy(
   currentUserId: string,
   hireDateStr?: string
 ) {
+  if (startDate.getFullYear() !== endDate.getFullYear()) {
+    return {
+      isValid: false,
+      error: 'Період відпустки має бути в межах одного календарного року. Оформіть різні роки окремими заявками.',
+    };
+  }
+
+  const selectedYear = startDate.getFullYear();
+
   // 1. Перевірка 6 повністю відпрацьованих місяців
   if (hireDateStr) {
     const eligibilityDate = getVacationEligibilityDate(hireDateStr);
     const startCompare = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-    
+
     if (startCompare < eligibilityDate) {
       return {
         isValid: false,
@@ -133,7 +174,7 @@ export function validateOccupancy(
   const reqStartTime = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
   const reqEndTime = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
 
-  // 2. Перевірка чи той самий користувач вже має заявку/відпустку на ці дати
+  // 2. Перевірка персонального перекриття дат
   const myOverlap = existingRequests.some((r) => {
     if (r.status === 'rejected') return false;
     if (r.user_id.toLowerCase() !== currentUserId.toLowerCase()) return false;
@@ -149,19 +190,49 @@ export function validateOccupancy(
     };
   }
 
-  // 3. Усі невідхилені заявки (pending + approved) від усіх користувачів враховуються у лімітах
-  const activeBookings = existingRequests.filter((r) => r.status !== 'rejected');
+  // 3. Перевірка накопичувального ліміту днів по місяцях (2 дн./міс., макс. 24 дн./рік)
+  if (hireDateStr) {
+    const myYearRequests = existingRequests.filter(
+      (r) => r.status !== 'rejected' && r.user_id.toLowerCase() === currentUserId.toLowerCase()
+    );
+    const existingMonthly = getMonthlyBookedCounts(myYearRequests, selectedYear);
 
-  const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    const newMonthly = Array(13).fill(0);
+    const tempCur = new Date(reqStartTime);
+    while (tempCur.getTime() <= reqEndTime) {
+      newMonthly[tempCur.getMonth() + 1] += 1;
+      tempCur.setDate(tempCur.getDate() + 1);
+    }
+
+    let cumExisting = 0;
+    let cumTotal = 0;
+    for (let m = 1; m <= 12; m++) {
+      cumExisting += existingMonthly[m];
+      cumTotal += existingMonthly[m] + newMonthly[m];
+      const capForMonth = getCumulativeCapForMonth(hireDateStr, selectedYear, m);
+
+      if (cumTotal > capForMonth) {
+        const availableForMonth = Math.max(0, capForMonth - cumExisting);
+        return {
+          isValid: false,
+          error: `Перевищено ліміт для місяця "${MONTH_NAMES[m - 1]}"! Максимально доступно до цього місяця: ${capForMonth} дн., вже використано: ${cumExisting} дн., доступний залишок: ${availableForMonth} дн.`,
+        };
+      }
+    }
+  }
+
+  // 4. Перевірка зайнятості слотів:
+  // 1–7 число: максимум 1 людина
+  // 8–31 число: 1 людина вільно, 2-га людина під апрув Тімліда, 3+ заблоковано
+  const activeBookings = existingRequests.filter((r) => r.status !== 'rejected');
+  const cur = new Date(reqStartTime);
+
   let touchesFirstWeek = false;
+  let isSecondPerson = false;
 
   while (cur.getTime() <= reqEndTime) {
     const day = cur.getDate();
     const curTime = cur.getTime();
-
-    if (day >= 1 && day <= 7) {
-      touchesFirstWeek = true;
-    }
 
     const peopleOnDay = activeBookings.filter((req) => {
       const rStart = parsePureDate(req.start_date);
@@ -169,46 +240,34 @@ export function validateOccupancy(
       return curTime >= rStart && curTime <= rEnd;
     });
 
-    // Дні 1–7: максимум 1 людина
-    if (day >= 1 && day <= 7 && peopleOnDay.length >= 1) {
-      return {
-        isValid: false,
-        error: `На дату ${cur.toLocaleDateString('uk-UA')} (перші числа місяця 1–7) вже є бронювання. Ліміт — 1 людина!`,
-      };
-    }
-
-    // Дні 8–31: максимум 4 людини
-    if (day >= 8 && peopleOnDay.length >= 4) {
-      return {
-        isValid: false,
-        error: `На дату ${cur.toLocaleDateString('uk-UA')} вже є 4 людини у відпустці. Ліміт вичерпано!`,
-      };
+    if (day >= 1 && day <= 7) {
+      touchesFirstWeek = true;
+      if (peopleOnDay.length >= 1) {
+        return {
+          isValid: false,
+          error: `На дату ${cur.toLocaleDateString('uk-UA')} (1–7 число місяця) вже є бронювання. Ліміт — 1 людина!`,
+        };
+      }
+    } else {
+      if (peopleOnDay.length >= 2) {
+        return {
+          isValid: false,
+          error: `На дату ${cur.toLocaleDateString('uk-UA')} (8–31 число місяця) вже є 2 людини у відпустці. Ліміт вичерпано!`,
+        };
+      }
+      if (peopleOnDay.length === 1) {
+        isSecondPerson = true;
+      }
     }
 
     cur.setDate(cur.getDate() + 1);
   }
 
-  // 4. Перевірка 1-го тижня: якщо у дні 1–7 цього місяця вже є бронювання
-  if (touchesFirstWeek) {
-    const hasFirstWeekBooking = activeBookings.some((req) => {
-      const rStart = new Date(parsePureDate(req.start_date));
-      const rEnd = new Date(parsePureDate(req.end_date));
-      return (
-        rStart.getFullYear() === startDate.getFullYear() &&
-        rStart.getMonth() === startDate.getMonth() &&
-        ((rStart.getDate() >= 1 && rStart.getDate() <= 7) || (rEnd.getDate() >= 1 && rEnd.getDate() <= 7))
-      );
-    });
-
-    if (hasFirstWeekBooking) {
-      return {
-        isValid: false,
-        error: 'На перший тиждень місяця (1–7 число) вже є бронювання. Ліміт — 1 людина на місяць!',
-      };
-    }
-  }
-
-  return { isValid: true, isFirstWeek: touchesFirstWeek };
+  return {
+    isValid: true,
+    isFirstWeek: touchesFirstWeek,
+    isSecondPerson,
+  };
 }
 
 export function getDayStatusColor(
@@ -240,22 +299,22 @@ export function getDayStatusColor(
 
   const isFirstWeek = day >= 1 && day <= 7;
 
+  // 1–7 дні: 1 людина = червоний (ліміт вичерпано)
   if (isFirstWeek && count >= 1) {
     return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  if (!isFirstWeek && count >= 4) {
+  // 8–31 дні: 2 людини = червоний (ліміт вичерпано)
+  if (!isFirstWeek && count >= 2) {
     return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  if (!isFirstWeek && count === 3) {
-    return 'bg-amber-500 text-slate-950 border-amber-400 font-bold rounded-lg shadow-sm';
-  }
-
-  if (!isFirstWeek && count > 0 && count < 3) {
+  // 8–31 дні: 1 людина = зелений (вільно ще 1 місце під апрув Тімліда)
+  if (!isFirstWeek && count === 1) {
     return 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold rounded-lg shadow-sm';
   }
 
+  // 1–7 дні: 0 людей = фіолетовий (вільно для 1 людини)
   if (isFirstWeek && count === 0) {
     return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-800/60 rounded-lg';
   }

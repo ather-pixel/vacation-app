@@ -55,15 +55,26 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
   };
 
   let daysRequested = 0;
-  let usesAdvance = false;
+  let selectedMonthInfo: { monthName: string; monthCap: number; usedUpToMonth: number; available: number } | null = null;
 
   if (startDate) {
-    const start = new Date(startDate);
-    const end = endDate ? new Date(endDate) : start;
+    const [sY, sM, sD] = startDate.split('-').map(Number);
+    const start = new Date(sY, sM - 1, sD);
+    const actualEndStr = endDate || startDate;
+    const [eY, eM, eD] = actualEndStr.split('-').map(Number);
+    const end = new Date(eY, eM - 1, eD);
+
     if (end >= start) {
       const diffTime = Math.abs(end.getTime() - start.getTime());
       daysRequested = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-      usesAdvance = daysRequested > balances.actualDays;
+    }
+
+    if (sY === selectedYear) {
+      const info = balances.getAvailableForMonth(sM);
+      selectedMonthInfo = {
+        monthName: months[sM - 1],
+        ...info,
+      };
     }
   }
 
@@ -79,8 +90,10 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
       return;
     }
 
-    const start = new Date(startDate);
-    const end = new Date(actualEnd);
+    const [sY, sM, sD] = startDate.split('-').map(Number);
+    const [eY, eM, eD] = actualEnd.split('-').map(Number);
+    const start = new Date(sY, sM - 1, sD);
+    const end = new Date(eY, eM - 1, eD);
 
     if (end < start) {
       setErrorMessage('Дата завершення не може бути раніше дати початку.');
@@ -92,8 +105,8 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
       return;
     }
 
-    if (daysRequested > balances.totalAvailable) {
-      setErrorMessage(`Перевищено доступний баланс! Запитано: ${daysRequested} дн., залишок доступно: ${balances.totalAvailable} дн.`);
+    if (daysRequested > balances.remainingAnnual) {
+      setErrorMessage(`Перевищено річний баланс! Запитано: ${daysRequested} дн., залишок на рік: ${balances.remainingAnnual} дн.`);
       return;
     }
 
@@ -103,7 +116,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
       return;
     }
 
-    const requiresApproval = usesAdvance || occupancyCheck.isFirstWeek;
+    const requiresApproval = Boolean(occupancyCheck.isFirstWeek || occupancyCheck.isSecondPerson);
 
     onAddRequest({
       user_id: user.email,
@@ -113,7 +126,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
       end_date: actualEnd,
       days_count: daysRequested,
       is_first_week: occupancyCheck.isFirstWeek || false,
-      uses_advance: usesAdvance,
+      is_second_person: occupancyCheck.isSecondPerson || false,
     });
 
     setSuccessMessage(
@@ -132,19 +145,37 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-          <div className="text-2xl font-black text-cyan-400 mb-0.5">+{balances.advanceDays} дн.</div>
-          <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Аванс</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Доступно авансових днів</div>
+          <div className="text-2xl font-black text-indigo-400 mb-0.5">
+            {balances.remainingAnnual} <span className="text-sm font-normal text-slate-400">/ {balances.annualCap} дн.</span>
+          </div>
+          <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Річний баланс відпустки</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            Використано за {selectedYear} рік: <span className="text-slate-200 font-semibold">{balances.usedDays} дн.</span>
+          </div>
         </div>
 
         <div className="p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-          <div className="text-2xl font-black text-indigo-400 mb-0.5">
-            {balances.actualDays} <span className="text-sm font-normal text-slate-400">/ {balances.totalAvailable} всього доступно</span>
-          </div>
-          <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Фактичні (100%) дні відпустки</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            Відпустка можлива з: <span className="text-cyan-300 font-semibold">{balances.eligibilityDate.toLocaleDateString('uk-UA')}</span>
-          </div>
+          {selectedMonthInfo ? (
+            <>
+              <div className="text-2xl font-black text-cyan-400 mb-0.5">
+                {selectedMonthInfo.available} дн. <span className="text-sm font-normal text-slate-400">/ {selectedMonthInfo.monthCap} дн.</span>
+              </div>
+              <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">
+                Доступно для бронювання ({selectedMonthInfo.monthName})
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                Накопичено до кінця місяця: {selectedMonthInfo.monthCap} дн. (вже використано: {selectedMonthInfo.usedUpToMonth} дн.)
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-2xl font-black text-cyan-400 mb-0.5">+2 дн. / міс.</div>
+              <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Накопичення (Січень 2 дн. — Грудень 24 дн.)</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                Відпустка можлива з: <span className="text-cyan-300 font-semibold">{balances.eligibilityDate.toLocaleDateString('uk-UA')}</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -165,14 +196,14 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
-                1–2 людини
+              <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
+                1–7 дні: лише 1 людина
               </span>
-              <span className="px-3 py-1 bg-amber-400 text-slate-950 font-bold rounded-full">
-                3 людини
+              <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
+                8–31 дні: 1 людина (2-га під апрув)
               </span>
               <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
-                4 людини (1-7 день/макс. 1, інші дні/макс. 4 люд.)
+                Зайнято (1–7: макс. 1, 8–31: макс. 2)
               </span>
             </div>
           </div>
@@ -194,7 +225,11 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
                 >
                   <div className="flex justify-between items-center mb-1.5 px-0.5">
                     <span className="text-xs font-bold text-slate-200">{mName}</span>
-                    {isLocked && <span className="text-[9px] font-bold text-rose-400">Закрито</span>}
+                    {isLocked ? (
+                      <span className="text-[9px] font-bold text-rose-400">Закрито</span>
+                    ) : (
+                      <span className="text-[9px] font-mono text-slate-500">до {(mIdx + 1) * 2} дн.</span>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-7 gap-0.5 text-[9px] text-slate-500 text-center font-bold mb-1">
@@ -269,6 +304,13 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
                 />
               </div>
 
+              {daysRequested > 0 && (
+                <div className="px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-[11px] text-slate-300 flex justify-between items-center">
+                  <span>Обрано днів:</span>
+                  <span className="font-bold text-cyan-400">{daysRequested} дн.</span>
+                </div>
+              )}
+
               {errorMessage && (
                 <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-[11px] rounded-xl font-medium">
                   {errorMessage}
@@ -283,20 +325,14 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
 
               <button
                 type="submit"
-                disabled={balances.totalAvailable === 0}
+                disabled={balances.remainingAnnual === 0}
                 className={`w-full py-2.5 font-bold text-xs rounded-xl border transition duration-150 ${
-                  balances.totalAvailable === 0
+                  balances.remainingAnnual === 0
                     ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
-                    : usesAdvance
-                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300'
                     : 'bg-[#1E2A45] hover:bg-slate-700 text-white border-slate-600/50'
                 }`}
               >
-                {balances.totalAvailable === 0
-                  ? 'Ліміт днів вичерпано'
-                  : usesAdvance
-                  ? 'Надіслати на погодження'
-                  : 'Подати'}
+                {balances.remainingAnnual === 0 ? 'Річний ліміт днів вичерпано' : 'Подати'}
               </button>
             </form>
           </div>
@@ -312,8 +348,8 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
                         {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
                       </span>
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
-                        req.status === 'approved' 
-                          ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' 
+                        req.status === 'approved'
+                          ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                           : 'bg-amber-950 text-amber-400 border border-amber-800'
                       }`}>
                         {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
