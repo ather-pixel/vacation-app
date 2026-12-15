@@ -30,9 +30,36 @@ export function parsePureDate(dateStr: string): number {
   return new Date(dateStr).getTime();
 }
 
+/**
+ * Перевіряє, чи заблокований місяць (targetMonth: 1..12) для бронювання або скасування:
+ * 1. Січень (1) заблокований завжди.
+ * 2. Будь-який інший місяць блокується після 20-го числа ПОПЕРЕДНЬОГО місяця (з 21-го числа).
+ *    Наприклад, для лютого (targetMonth = 2) дедлайн — 20.01 о 23:59:59; 21.01 вже заблоковано.
+ */
 export function isMonthLocked(targetYear: number, targetMonth: number, now: Date = new Date()): boolean {
-  const deadline = new Date(targetYear, targetMonth - 1, 20, 23, 59, 59);
+  if (targetMonth === 1) {
+    return true;
+  }
+  const deadline = new Date(targetYear, targetMonth - 2, 20, 23, 59, 59);
   return now > deadline;
+}
+
+/**
+ * Перевіряє, чи заблокована конкретна заявка для скасування/зміни
+ * (якщо хоча б один день відпустки припадає на заблокований місяць).
+ */
+export function isRequestLocked(startDateStr: string, endDateStr?: string, now: Date = new Date()): boolean {
+  const cur = new Date(parsePureDate(startDateStr));
+  const endTime = parsePureDate(endDateStr || startDateStr);
+
+  while (cur.getTime() <= endTime) {
+    if (isMonthLocked(cur.getFullYear(), cur.getMonth() + 1, now)) {
+      return true;
+    }
+    cur.setDate(cur.getDate() + 1);
+  }
+
+  return false;
 }
 
 /**
@@ -65,7 +92,6 @@ export function getCumulativeCapForMonth(
   if (selectedYear > hYear) {
     eligibleMonths = targetMonth;
   } else {
-    // Рік найму: 1-ше число включає місяць найму, 2..31 — починає з наступного
     const firstAccrualMonth = hDay === 1 ? hMonth : hMonth + 1;
     eligibleMonths = Math.max(0, targetMonth - firstAccrualMonth + 1);
   }
@@ -77,7 +103,7 @@ export function getCumulativeCapForMonth(
  * Підраховує кількість заброньованих днів у кожному місяці (1..12) для selectedYear.
  */
 function getMonthlyBookedCounts(requests: VacationRequest[], selectedYear: number): number[] {
-  const counts = Array(13).fill(0); // індекси 1..12
+  const counts = Array(13).fill(0);
 
   for (const req of requests) {
     if (req.status === 'rejected') continue;
@@ -114,7 +140,6 @@ export function calculateVacationBalances(
   const remainingAnnual = Math.max(0, annualCap - usedDays);
   const eligibilityDate = getVacationEligibilityDate(hireDateStr);
 
-  // Доступний ліміт для бронювання в конкретному місяці targetMonth (1..12)
   const getAvailableForMonth = (targetMonth: number) => {
     const monthCap = getCumulativeCapForMonth(hireDateStr, selectedYear, targetMonth);
     let usedUpToMonth = 0;
@@ -140,7 +165,7 @@ export function calculateVacationBalances(
 }
 
 /**
- * Перевірка лімітів днів та зайнятості слотів.
+ * Перевірка лімітів днів, дедлайнів та зайнятості слотів.
  */
 export function validateOccupancy(
   startDate: Date,
@@ -157,6 +182,27 @@ export function validateOccupancy(
   }
 
   const selectedYear = startDate.getFullYear();
+  const reqStartTime = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
+  const reqEndTime = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
+
+  // 0. Перевірка блокування січня та дедлайну 20-го числа попереднього місяця
+  const lockCheckCur = new Date(reqStartTime);
+  while (lockCheckCur.getTime() <= reqEndTime) {
+    const m = lockCheckCur.getMonth() + 1;
+    if (m === 1) {
+      return {
+        isValid: false,
+        error: 'Бронювання відпустки на січень заблоковано!',
+      };
+    }
+    if (isMonthLocked(lockCheckCur.getFullYear(), m)) {
+      return {
+        isValid: false,
+        error: `Бронювання на місяць "${MONTH_NAMES[m - 1]}" закрито (дедлайн — 20 число попереднього місяця)!`,
+      };
+    }
+    lockCheckCur.setDate(lockCheckCur.getDate() + 1);
+  }
 
   // 1. Перевірка 6 повністю відпрацьованих місяців
   if (hireDateStr) {
@@ -170,9 +216,6 @@ export function validateOccupancy(
       };
     }
   }
-
-  const reqStartTime = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
-  const reqEndTime = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
 
   // 2. Перевірка персонального перекриття дат
   const myOverlap = existingRequests.some((r) => {
@@ -299,22 +342,18 @@ export function getDayStatusColor(
 
   const isFirstWeek = day >= 1 && day <= 7;
 
-  // 1–7 дні: 1 людина = червоний (ліміт вичерпано)
   if (isFirstWeek && count >= 1) {
     return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  // 8–31 дні: 2 людини = червоний (ліміт вичерпано)
   if (!isFirstWeek && count >= 2) {
     return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
   }
 
-  // 8–31 дні: 1 людина = зелений (вільно ще 1 місце під апрув Тімліда)
   if (!isFirstWeek && count === 1) {
     return 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold rounded-lg shadow-sm';
   }
 
-  // 1–7 дні: 0 людей = фіолетовий (вільно для 1 людини)
   if (isFirstWeek && count === 0) {
     return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-800/60 rounded-lg';
   }

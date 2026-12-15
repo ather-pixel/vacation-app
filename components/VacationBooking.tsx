@@ -6,6 +6,7 @@ import {
   validateOccupancy,
   getDayStatusColor,
   isMonthLocked,
+  isRequestLocked,
   VacationRequest,
 } from '../lib/vacationRules';
 
@@ -32,8 +33,16 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
   ];
 
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
+    const [, m] = dateStr.split('-').map(Number);
+
+    if (m === 1) {
+      setErrorMessage('Бронювання відпустки на січень заблоковано!');
+      setSuccessMessage(null);
+      return;
+    }
+
     if (isLocked) {
-      setErrorMessage('Заявки на цей місяць заблоковано!');
+      setErrorMessage('Заявки на цей місяць заблоковано (дедлайн — 20 число попереднього місяця)!');
       setSuccessMessage(null);
       return;
     }
@@ -100,8 +109,13 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
       return;
     }
 
-    if (isMonthLocked(start.getFullYear(), start.getMonth() + 1)) {
-      setErrorMessage('Заявки на цей місяць заблоковано!');
+    if (sM === 1 || eM === 1) {
+      setErrorMessage('Бронювання відпустки на січень заблоковано!');
+      return;
+    }
+
+    if (isRequestLocked(startDate, actualEnd)) {
+      setErrorMessage('Заявки на цей місяць заблоковано (дедлайн — 20 число попереднього місяця)!');
       return;
     }
 
@@ -170,10 +184,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
           ) : (
             <>
               <div className="text-2xl font-black text-cyan-400 mb-0.5">+2 дн. / міс.</div>
-              <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Накопичення (Січень 2 дн. — Грудень 24 дн.)</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
-                Відпустка можлива з: <span className="text-cyan-300 font-semibold">{balances.eligibilityDate.toLocaleDateString('uk-UA')}</span>
-              </div>
+              <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Накопичення днів відпустки</div>
             </>
           )}
         </div>
@@ -341,35 +352,49 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
             <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
               <div className="space-y-2">
-                {activeMyRequests.map((req) => (
-                  <div key={req.id} className="p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2">
-                    <div className="flex justify-between items-center gap-2">
-                      <span className="font-bold text-slate-200 whitespace-nowrap text-[11px]">
-                        {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
-                        req.status === 'approved'
-                          ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                          : 'bg-amber-950 text-amber-400 border border-amber-800'
-                      }`}>
-                        {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
-                      </span>
+                {activeMyRequests.map((req) => {
+                  const isCancelLocked = isRequestLocked(req.start_date, req.end_date);
+
+                  return (
+                    <div key={req.id} className="p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="font-bold text-slate-200 whitespace-nowrap text-[11px]">
+                          {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
+                          req.status === 'approved'
+                            ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                            : 'bg-amber-950 text-amber-400 border border-amber-800'
+                        }`}>
+                          {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center pt-1.5 border-t border-[#1E2A45]/60">
+                        <span className="text-slate-400 text-[11px] font-medium">{req.days_count} дн.</span>
+                        {isCancelLocked ? (
+                          <span className="text-[10px] text-slate-500 font-semibold">
+                            🔒 Скасування закрито
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              if (isRequestLocked(req.start_date, req.end_date)) {
+                                setErrorMessage('Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).');
+                                return;
+                              }
+                              if (confirm('Ви впевнені, що хочете скасувати та видалити цю відпустку?')) {
+                                onCancelRequest(req.id);
+                              }
+                            }}
+                            className="px-2.5 py-1 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 rounded-lg font-semibold text-[10px] transition"
+                          >
+                            Скасувати відпустку
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex justify-between items-center pt-1.5 border-t border-[#1E2A45]/60">
-                      <span className="text-slate-400 text-[11px] font-medium">{req.days_count} дн.</span>
-                      <button
-                        onClick={() => {
-                          if (confirm('Ви впевнені, що хочете скасувати та видалити цю відпустку?')) {
-                            onCancelRequest(req.id);
-                          }
-                        }}
-                        className="px-2.5 py-1 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 rounded-lg font-semibold text-[10px] transition"
-                      >
-                        Скасувати відпустку
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
