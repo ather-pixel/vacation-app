@@ -6,17 +6,22 @@ import { VacationRequest } from './vacationRules';
 export const SESSION_COOKIE_NAME = 'vacation_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 днів
 
+const LOCK_KEY = 'shifton_data_lock';
+const LOCK_TTL_MS = 5000;
+
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const RATE_LIMIT_TTL_SECONDS = 8 * 24 * 60 * 60; // 8 діб зберігання лічильника в Redis
+const RATE_LIMIT_TTL_SECONDS = 8 * 24 * 60 * 60; // 8 діб
 
 const MAX_EMAIL_ATTEMPTS = 5;
 const MAX_IP_ATTEMPTS = 15;
+const MAX_REGISTER_IP_ATTEMPTS = 10;
 
 export interface StoredUser {
   email: string;
   fullName: string;
   hireDate: string;
+  sessionVersion?: number;
   password?: string;
   passwordHash?: string;
   passwordSalt?: string;
@@ -50,8 +55,67 @@ function getSecretKey(): string {
 }
 
 /**
- * Повертає актуальний список дозволених email для реєстрації.
- * Якщо список ще не створювався, ініціалізує його з поточних користувачів та Тімлідів.
+ * Розподілене блокування Redis для захисту від одночасного перезапису даних (Race Condition)
+ */
+export async function withDataLock<T>(fn: () => Promise<T>): Promise<T> {
+  const lockToken = crypto.randomBytes(16).toString('hex');
+  let acquired = false;
+
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const res = await kv.set(LOCK_KEY, lockToken, { nx: true, px: LOCK_TTL_MS });
+    if (res === 'OK') {
+      acquired = true;
+      break;
+    }
+    const delayMs = 70 + Math.floor(Math.random() * 60);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+
+  if (!acquired) {
+    throw new Error('Сервер тимчасово зайнятий обробкою іншого запиту. Спробуйте ще раз.');
+  }
+
+  try {
+    return await fn();
+  } finally {
+    try {
+      const currentHolder = await kv.get<string>(LOCK_KEY);
+      if (currentHolder === lockToken) {
+        await kv.del(LOCK_KEY);
+      }
+    } catch (releaseErr) {
+      console.error('Lock release error:', releaseErr);
+    }
+  }
+}
+
+/**
+ * Перевіряє, що POST-запит надіслано саме з цього домену (захист від CSRF)
+ */
+export function verifySameOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+
+  if (!origin) {
+    const fetchSite = request.headers.get('sec-fetch-site');
+    if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+      return false;
+    }
+    return true;
+  }
+
+  if (!host) return false;
+
+  try {
+    const originHost = new URL(origin).host;
+    return originHost.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Повертає актуальний список дозволених email для реєстрації
  */
 export function getEffectiveAllowedEmails(data: PortalData): string[] {
   if (Array.isArray(data.allowedEmails)) {
@@ -124,7 +188,7 @@ function getLockDurationLabel(lockoutCount: number): string {
 }
 
 /**
- * Перевіряє, чи не заблокований зараз вхід для вказаного email або IP
+ * Перевіряє блокування входу для email або IP
  */
 export async function checkLoginRateLimit(
   email: string,
@@ -159,8 +223,7 @@ export async function checkLoginRateLimit(
 }
 
 /**
- * Реєструє невдалу спробу входу:
- * 1-ше блокування — 1 доба (24 год), кожне наступне — 7 діб.
+ * Реєструє невдалу спробу входу (1-ше блокування — 1 доба, наступні — 7 діб)
  */
 export async function recordFailedLogin(email: string, ip: string): Promise<string> {
   const now = Date.now();
@@ -172,7 +235,6 @@ export async function recordFailedLogin(email: string, ip: string): Promise<stri
     lockedUntil: 0,
   };
 
-  // Якщо попереднє блокування вже минуло, починаємо новий цикл спроб, але зберігаємо lockoutCount
   if (currentEmailRec.lockedUntil > 0 && currentEmailRec.lockedUntil <= now) {
     currentEmailRec.lockedUntil = 0;
   }
@@ -222,6 +284,58 @@ export async function recordFailedLogin(email: string, ip: string): Promise<stri
   }
 
   return responseError;
+}
+
+/**
+ * Перевіряє ліміт спроб реєстрації з одного IP
+ */
+export async function checkRegisterRateLimit(
+  ip: string
+): Promise<{ blocked: boolean; error?: string }> {
+  if (ip === 'unknown') return { blocked: false };
+
+  const now = Date.now();
+  const regIpKey = `shifton_rl:reg_ip:${ip}`;
+  const rec = await kv.get<RateLimitRecord>(regIpKey);
+
+  if (rec && rec.lockedUntil > now) {
+    const label = getLockDurationLabel(rec.lockoutCount);
+    return {
+      blocked: true,
+      error: `Забагато спроб реєстрації з вашої мережі. Доступ заблоковано на ${label} (до ${formatKyivDateTime(rec.lockedUntil)}).`,
+    };
+  }
+
+  return { blocked: false };
+}
+
+/**
+ * Фіксує невдалу спробу реєстрації з IP
+ */
+export async function recordFailedRegister(ip: string): Promise<void> {
+  if (ip === 'unknown') return;
+
+  const now = Date.now();
+  const regIpKey = `shifton_rl:reg_ip:${ip}`;
+  const rec = (await kv.get<RateLimitRecord>(regIpKey)) || {
+    attempts: 0,
+    lockoutCount: 0,
+    lockedUntil: 0,
+  };
+
+  if (rec.lockedUntil > 0 && rec.lockedUntil <= now) {
+    rec.lockedUntil = 0;
+  }
+
+  rec.attempts += 1;
+  if (rec.attempts >= MAX_REGISTER_IP_ATTEMPTS) {
+    rec.lockoutCount += 1;
+    rec.attempts = 0;
+    const duration = rec.lockoutCount === 1 ? ONE_DAY_MS : SEVEN_DAYS_MS;
+    rec.lockedUntil = now + duration;
+  }
+
+  await kv.set(regIpKey, rec, { ex: RATE_LIMIT_TTL_SECONDS });
 }
 
 /**
@@ -292,11 +406,12 @@ export function sanitizeUser(user: StoredUser): PublicUser {
 }
 
 /**
- * Генерує підписаний токен сесії для HttpOnly-куки
+ * Генерує підписаний токен сесії з версією сесії користувача
  */
-export function createSessionToken(email: string): string {
+export function createSessionToken(email: string, sessionVersion = 1): string {
   const payload = {
     email: email.trim().toLowerCase(),
+    v: sessionVersion,
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -309,9 +424,11 @@ export function createSessionToken(email: string): string {
 }
 
 /**
- * Перевіряє підпис та термін дії токена сесії
+ * Перевіряє підпис, термін дії та версію токена сесії
  */
-export function verifySessionToken(token?: string | null): string | null {
+export function verifySessionToken(
+  token?: string | null
+): { email: string; version: number } | null {
   if (!token) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
@@ -332,7 +449,10 @@ export function verifySessionToken(token?: string | null): string | null {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
     if (!parsed.email || typeof parsed.exp !== 'number') return null;
     if (Math.floor(Date.now() / 1000) > parsed.exp) return null;
-    return String(parsed.email).trim().toLowerCase();
+    return {
+      email: String(parsed.email).trim().toLowerCase(),
+      version: typeof parsed.v === 'number' ? parsed.v : 1,
+    };
   } catch {
     return null;
   }

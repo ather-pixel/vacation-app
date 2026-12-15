@@ -5,12 +5,16 @@ import {
   SESSION_COOKIE_NAME,
   PortalData,
   StoredUser,
+  withDataLock,
+  verifySameOrigin,
   getEffectiveAllowedEmails,
   isValidEmail,
   isValidDateString,
   getClientIp,
   checkLoginRateLimit,
   recordFailedLogin,
+  checkRegisterRateLimit,
+  recordFailedRegister,
   clearLoginRateLimit,
   hashPassword,
   verifyPassword,
@@ -33,9 +37,9 @@ const DEFAULT_DATA: PortalData = {
 export async function GET(request: Request) {
   try {
     const token = getCookieFromRequest(request, SESSION_COOKIE_NAME);
-    const sessionEmail = verifySessionToken(token);
+    const session = verifySessionToken(token);
 
-    if (!sessionEmail) {
+    if (!session) {
       return NextResponse.json(
         { authenticated: false, user: null },
         { headers: { 'Cache-Control': 'no-store, max-age=0' } }
@@ -44,10 +48,12 @@ export async function GET(request: Request) {
 
     const data = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
     const foundUser = data.registeredUsers.find(
-      (u) => u.email.trim().toLowerCase() === sessionEmail
+      (u) => u.email.trim().toLowerCase() === session.email
     );
 
-    if (!foundUser) {
+    const currentVersion = foundUser?.sessionVersion ?? 1;
+
+    if (!foundUser || session.version !== currentVersion) {
       const res = NextResponse.json({ authenticated: false, user: null });
       res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
       return res;
@@ -65,6 +71,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    if (!verifySameOrigin(request)) {
+      return NextResponse.json(
+        { success: false, error: 'Неприпустиме джерело запиту.' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const action = body?.action;
 
@@ -99,42 +112,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
-    if (!Array.isArray(currentData.registeredUsers)) currentData.registeredUsers = [];
-    if (!Array.isArray(currentData.requests)) currentData.requests = [];
-    if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = DEFAULT_DATA.leadEmails;
-
     if (action === 'register') {
-      const allowedList = getEffectiveAllowedEmails(currentData);
-      if (!allowedList.includes(cleanEmail)) {
+      const regRateCheck = await checkRegisterRateLimit(clientIp);
+      if (regRateCheck.blocked) {
         return NextResponse.json(
-          {
-            success: false,
-            error: 'Реєстрацію для цієї пошти не дозволено. Зверніться до Тімліда для додавання вашого email до списку.',
-          },
-          { status: 403 }
+          { success: false, error: regRateCheck.error },
+          { status: 429 }
         );
       }
 
       if (password.length < 6) {
+        await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: 'Пароль має містити щонайменше 6 символів.' },
           { status: 400 }
         );
       }
 
-      const existing = currentData.registeredUsers.find(
-        (u) => u.email.trim().toLowerCase() === cleanEmail
-      );
-      if (existing) {
-        return NextResponse.json(
-          { success: false, error: 'Користувач із цією поштою вже зареєстрований!' },
-          { status: 400 }
-        );
-      }
-
       const fullName = String(body?.fullName || '').trim().slice(0, 100);
       if (!fullName) {
+        await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: 'Вкажіть ваше ПІБ.' },
           { status: 400 }
@@ -143,30 +140,69 @@ export async function POST(request: Request) {
 
       const hireDate = String(body?.hireDate || '').trim();
       if (!isValidDateString(hireDate)) {
+        await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: 'Некоректна дата початку роботи.' },
           { status: 400 }
         );
       }
 
-      const { hash, salt } = hashPassword(password);
+      const lockResult = await withDataLock(async () => {
+        const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
+        if (!Array.isArray(currentData.registeredUsers)) currentData.registeredUsers = [];
+        if (!Array.isArray(currentData.requests)) currentData.requests = [];
+        if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = DEFAULT_DATA.leadEmails;
 
-      const newUser: StoredUser = {
-        email: cleanEmail,
-        fullName,
-        hireDate,
-        passwordHash: hash,
-        passwordSalt: salt,
-      };
+        const allowedList = getEffectiveAllowedEmails(currentData);
+        if (!allowedList.includes(cleanEmail)) {
+          return {
+            ok: false as const,
+            status: 403,
+            error:
+              'Реєстрацію для цієї пошти не дозволено. Зверніться до Тімліда для додавання вашого email до списку.',
+          };
+        }
 
-      currentData.allowedEmails = allowedList;
-      currentData.registeredUsers.push(newUser);
-      await kv.set(KV_KEY, currentData);
+        const existing = currentData.registeredUsers.find(
+          (u) => u.email.trim().toLowerCase() === cleanEmail
+        );
+        if (existing) {
+          return {
+            ok: false as const,
+            status: 400,
+            error: 'Користувач із цією поштою вже зареєстрований!',
+          };
+        }
+
+        const { hash, salt } = hashPassword(password);
+        const newUser: StoredUser = {
+          email: cleanEmail,
+          fullName,
+          hireDate,
+          sessionVersion: 1,
+          passwordHash: hash,
+          passwordSalt: salt,
+        };
+
+        currentData.allowedEmails = allowedList;
+        currentData.registeredUsers.push(newUser);
+        await kv.set(KV_KEY, currentData);
+
+        return { ok: true as const, user: newUser };
+      });
+
+      if (!lockResult.ok) {
+        await recordFailedRegister(clientIp);
+        return NextResponse.json(
+          { success: false, error: lockResult.error },
+          { status: lockResult.status }
+        );
+      }
 
       await clearLoginRateLimit(cleanEmail, clientIp);
 
-      const token = createSessionToken(cleanEmail);
-      const res = NextResponse.json({ success: true, user: sanitizeUser(newUser) });
+      const token = createSessionToken(cleanEmail, 1);
+      const res = NextResponse.json({ success: true, user: sanitizeUser(lockResult.user) });
       res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
       return res;
     }
@@ -180,45 +216,54 @@ export async function POST(request: Request) {
         );
       }
 
-      const userIndex = currentData.registeredUsers.findIndex(
+      const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
+      const registeredUsers = Array.isArray(currentData.registeredUsers)
+        ? currentData.registeredUsers
+        : [];
+
+      const userRecord = registeredUsers.find(
         (u) => u.email.trim().toLowerCase() === cleanEmail
       );
 
-      if (userIndex === -1) {
+      if (!userRecord) {
         const failMsg = await recordFailedLogin(cleanEmail, clientIp);
-        return NextResponse.json(
-          { success: false, error: failMsg },
-          { status: 401 }
-        );
+        return NextResponse.json({ success: false, error: failMsg }, { status: 401 });
       }
 
-      const userRecord = currentData.registeredUsers[userIndex];
       const check = verifyPassword(password, userRecord);
-
       if (!check.valid) {
         const failMsg = await recordFailedLogin(cleanEmail, clientIp);
-        return NextResponse.json(
-          { success: false, error: failMsg },
-          { status: 401 }
-        );
+        return NextResponse.json({ success: false, error: failMsg }, { status: 401 });
       }
 
       await clearLoginRateLimit(cleanEmail, clientIp);
 
+      const sessionVersion = userRecord.sessionVersion ?? 1;
+
       if (check.needsMigration) {
         const { hash, salt } = hashPassword(password);
-        const migratedUser: StoredUser = {
-          email: userRecord.email,
-          fullName: userRecord.fullName,
-          hireDate: userRecord.hireDate,
-          passwordHash: hash,
-          passwordSalt: salt,
-        };
-        currentData.registeredUsers[userIndex] = migratedUser;
-        await kv.set(KV_KEY, currentData);
+        await withDataLock(async () => {
+          const freshData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
+          if (!Array.isArray(freshData.registeredUsers)) return;
+          const idx = freshData.registeredUsers.findIndex(
+            (u) => u.email.trim().toLowerCase() === cleanEmail
+          );
+          if (idx !== -1) {
+            const target = freshData.registeredUsers[idx];
+            freshData.registeredUsers[idx] = {
+              email: target.email,
+              fullName: target.fullName,
+              hireDate: target.hireDate,
+              sessionVersion: target.sessionVersion ?? 1,
+              passwordHash: hash,
+              passwordSalt: salt,
+            };
+            await kv.set(KV_KEY, freshData);
+          }
+        });
       }
 
-      const token = createSessionToken(cleanEmail);
+      const token = createSessionToken(cleanEmail, sessionVersion);
       const res = NextResponse.json({ success: true, user: sanitizeUser(userRecord) });
       res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
       return res;
@@ -227,9 +272,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Невідома дія.' }, { status: 400 });
   } catch (error) {
     console.error('Auth POST Error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Помилка сервера при авторизації.' },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error && error.message.includes('тимчасово зайнятий')
+        ? error.message
+        : 'Помилка сервера при авторизації.';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
