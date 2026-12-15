@@ -40,7 +40,9 @@ export default function Home() {
   const [securitySuccess, setSecuritySuccess] = useState<string | null>(null);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
-  const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev';
+  const commitMessage = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0]?.trim();
+  const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
+  const buildName = commitMessage || commitHash || 'Beta 0.6.7';
 
   const resetClientSession = () => {
     setUser(null);
@@ -426,7 +428,7 @@ export default function Home() {
         </div>
 
         <footer className="py-2 text-center text-[11px] font-mono text-slate-500">
-          build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
+          build: <span className="text-cyan-400 font-semibold">{buildName}</span>
         </footer>
       </main>
     );
@@ -608,7 +610,7 @@ export default function Home() {
       </div>
 
       <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono text-slate-500">
-        build: <span className="text-cyan-400 font-semibold">{commitHash}</span>
+        build: <span className="text-cyan-400 font-semibold">{buildName}</span>
       </footer>
     </main>
   );
