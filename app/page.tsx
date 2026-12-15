@@ -427,8 +427,8 @@ export default function Home() {
           </form>
         </div>
 
-        <footer className="py-2 text-center text-[11px] font-mono text-slate-500">
-          build: <span className="text-cyan-400 font-semibold">{buildName}</span>
+        <footer className="py-2 text-center text-[11px] font-mono">
+          <span className="text-cyan-400 font-semibold">{buildName}</span>
         </footer>
       </main>
     );
@@ -609,8 +609,8 @@ export default function Home() {
         </div>
       </div>
 
-      <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono text-slate-500">
-        build: <span className="text-cyan-400 font-semibold">{buildName}</span>
+      <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono">
+        <span className="text-cyan-400 font-semibold">{buildName}</span>
       </footer>
     </main>
   );
