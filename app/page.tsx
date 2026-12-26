@@ -2,7 +2,6 @@
 
 import { WinterBackground, WinterSnowBank } from '../components/WinterTheme';
 import { useWinterSeason } from '../lib/winterSeason';
-import { WinterBackground } from '../components/WinterTheme';
 import React, { useState, useEffect } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
