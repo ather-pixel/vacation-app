@@ -28,6 +28,8 @@ interface CanvasFlake {
   layer: 0 | 1 | 2;
   speedY: number;
   driftX: number;
+  turbFreq: number;
+  turbAmp: number;
   phase: number;
   opacity: number;
   tint: string;
@@ -41,24 +43,33 @@ interface CrystalFlake {
   blurred: boolean;
   speedX: number;
   speedY: number;
+  swayFreq: number;
+  swayAmp: number;
   phase: number;
   opacity: number;
   rot: number;
   rotSpeed: number;
 }
 
-interface SilkMistRibbon {
-  x: number;
-  yRatio: number;
+interface WindGust {
+  active: boolean;
+  cooldown: number;
+  age: number;
+  duration: number;
+  startX: number;
+  startY: number;
+  vx: number;
+  vy: number;
+  angle: number;
   length: number;
-  slope: number;
-  arch: number;
-  width: number;
-  speed: number;
+  baseWidth: number;
+  curveAmp: number;
+  curlFreq: number;
+  turbSpeed: number;
+  turbPhase: number;
   opacity: number;
-  phase: number;
-  wisps: { offsetY: number; wScale: number; aScale: number; tStart: number; tEnd: number }[];
-  dust: { t: number; offsetY: number; r: number; alpha: number; driftPhase: number }[];
+  wispOffset: number;
+  dust: { t: number; offset: number; r: number; alpha: number; phase: number }[];
 }
 
 interface SnowSparkleDot {
@@ -107,26 +118,27 @@ interface OrganicTreeData {
 }
 
 const BANK_SPARKLES: SnowSparkleDot[] = [
-  { left: '4%', bottom: '32px', size: 2.2, delay: '0.3s' },
-  { left: '11%', bottom: '42px', size: 2.5, delay: '1.7s' },
-  { left: '19%', bottom: '28px', size: 2.0, delay: '0.9s' },
-  { left: '28%', bottom: '36px', size: 2.6, delay: '2.4s' },
-  { left: '38%', bottom: '24px', size: 2.2, delay: '1.2s' },
-  { left: '49%', bottom: '38px', size: 2.8, delay: '0.5s' },
-  { left: '58%', bottom: '28px', size: 2.0, delay: '2.0s' },
-  { left: '67%', bottom: '36px', size: 2.4, delay: '1.3s' },
-  { left: '75%', bottom: '25px', size: 2.8, delay: '0.7s' },
-  { left: '83%', bottom: '44px', size: 2.5, delay: '2.6s' },
-  { left: '90%', bottom: '50px', size: 3.0, delay: '1.0s' },
-  { left: '96%', bottom: '34px', size: 2.2, delay: '0.2s' },
+  { left: '3%', bottom: '30px', size: 2.0, delay: '0.4s' },
+  { left: '10%', bottom: '50px', size: 2.4, delay: '1.8s' },
+  { left: '18%', bottom: '42px', size: 2.0, delay: '0.9s' },
+  { left: '27%', bottom: '28px', size: 2.2, delay: '2.3s' },
+  { left: '39%', bottom: '34px', size: 2.0, delay: '1.1s' },
+  { left: '53%', bottom: '26px', size: 2.3, delay: '0.6s' },
+  { left: '66%', bottom: '36px', size: 2.2, delay: '2.1s' },
+  { left: '76%', bottom: '32px', size: 2.6, delay: '1.4s' },
+  { left: '81%', bottom: '46px', size: 2.8, delay: '0.2s' },
+  { left: '85%', bottom: '58px', size: 2.6, delay: '2.6s' },
+  { left: '88%', bottom: '62px', size: 3.1, delay: '0.8s' },
+  { left: '91%', bottom: '56px', size: 2.8, delay: '1.6s' },
+  { left: '94%', bottom: '48px', size: 2.4, delay: '0.5s' },
+  { left: '97%', bottom: '38px', size: 2.2, delay: '2.2s' },
 ];
 
 /* ============================================================================
- *  ОРГАНІЧНА НЕОНОВА СПІРАЛЬ ЯЛИНКИ (максимально близька до референсу)
+ *  ОРГАНІЧНА НЕОНОВА СПІРАЛЬ ЯЛИНКИ
  * ========================================================================== */
 
 function pickRibbonColors(t: number, sinTheta: number, isSecondary: boolean) {
-  // На правих і лівих зовнішніх вигинах додаємо виразний фіолетово-бузковий відтінок
   if (isSecondary) {
     if (t > 0.72 && sinTheta > 0.15) return { color: '#e879f9', glow: '#c084fc' };
     if (sinTheta < -0.25) return { color: '#c4b5fd', glow: '#8b5cf6' };
@@ -241,15 +253,12 @@ function buildOrganicTreeData(): OrganicTreeData {
     return { frontSegments, backPaths };
   };
 
-  // Основна стрічка (5.45 обертів, чіткий діагональний нахил) + вторинна повітряна петля
   const main = buildChain(5.45, -1.1, 1.0, 0.145, false);
   const accent = buildChain(4.65, 1.85, 0.94, 0.115, true);
 
-  // Густий зоряний пил уздовж усієї спіралі (особливо густо біля верхівки)
   const dustPalette = ['#ffffff', '#e0f2fe', '#67e8f9', '#a5f3fc', '#d8b4fe', '#f0abfc'];
   const fairyDust: TreeParticle[] = [];
   for (let i = 0; i < 145; i++) {
-    // Частина пилу тягнеться уздовж спіралі, частина утворює легкий об'єм всередині ялинки
     const alongRibbon = i < 92;
     let x = cx;
     let y = yTop;
@@ -275,7 +284,6 @@ function buildOrganicTreeData(): OrganicTreeData {
     });
   }
 
-  // М'які об'ємні боке-кульки всередині ялинки
   const bokehOrbs: TreeBokeh[] = [];
   const fills: ('cyan' | 'white' | 'violet')[] = ['cyan', 'white', 'cyan', 'violet', 'white'];
   for (let i = 0; i < 32; i++) {
@@ -293,9 +301,8 @@ function buildOrganicTreeData(): OrganicTreeData {
     });
   }
 
-  // Виразні 4-променеві спалахи-зірочки на вигинах і ззовні (як на референсі)
   const starFlares: TreeParticle[] = [
-    { x: 102, y: 128, r: 5.4, color: '#e0f2fe', opacity: 0.95, delay: 0.4 }, // окрема зірочка зліва вгорі
+    { x: 102, y: 128, r: 5.4, color: '#e0f2fe', opacity: 0.95, delay: 0.4 },
     { x: 156, y: 104, r: 3.4, color: '#a5f3fc', opacity: 0.9, delay: 1.3 },
     { x: 132, y: 132, r: 3.2, color: '#ffffff', opacity: 0.92, delay: 2.0 },
     { x: 188, y: 164, r: 3.6, color: '#e0f2fe', opacity: 0.9, delay: 0.8 },
@@ -309,7 +316,7 @@ function buildOrganicTreeData(): OrganicTreeData {
     { x: 102, y: 316, r: 4.4, color: '#e0f2fe', opacity: 0.95, delay: 1.9 },
     { x: 174, y: 330, r: 3.8, color: '#ffffff', opacity: 0.92, delay: 2.2 },
     { x: 238, y: 344, r: 4.2, color: '#f0abfc', opacity: 0.94, delay: 0.5 },
-    { x: 46, y: 382, r: 4.9, color: '#e0f2fe', opacity: 0.96, delay: 1.1 }, // спалах на лівому кінці петлі
+    { x: 46, y: 382, r: 4.9, color: '#e0f2fe', opacity: 0.96, delay: 1.1 },
     { x: 122, y: 374, r: 4.1, color: '#ffffff', opacity: 0.94, delay: 2.6 },
     { x: 204, y: 382, r: 3.6, color: '#a5f3fc', opacity: 0.9, delay: 1.4 },
     { x: 274, y: 368, r: 3.8, color: '#d8b4fe', opacity: 0.9, delay: 0.9 },
@@ -329,7 +336,7 @@ function buildOrganicTreeData(): OrganicTreeData {
 const TREE_DATA = buildOrganicTreeData();
 
 /* ============================================================================
- *  12 УНІКАЛЬНИХ ПІДВІСНИХ ПРИКРАС (із useId() та світлою точкою кріплення)
+ *  ПІДВІСНІ ПРИКРАСИ (з точкою кріплення рівно на грані картки)
  * ========================================================================== */
 
 function StringMountPin() {
@@ -339,6 +346,33 @@ function StringMountPin() {
       className="w-1.5 h-1.5 rounded-full bg-cyan-100/95 -mt-[3px] shrink-0"
       style={{ boxShadow: '0 0 6px rgba(186, 230, 253, 0.95)' }}
     />
+  );
+}
+
+function SilverGlassBauble({ size = 16 }: { size?: number }) {
+  const uid = useId().replace(/:/g, '');
+  const gradId = `silverBauble-${uid}`;
+  return (
+    <svg width={size} height={size * 1.18} viewBox="0 0 22 26" fill="none" aria-hidden="true" style={{ filter: 'drop-shadow(0 0 8px rgba(186,230,253,0.45))' }}>
+      <defs>
+        <radialGradient id={gradId} cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="32%" stopColor="#e2e8f0" />
+          <stop offset="68%" stopColor="#94a3b8" />
+          <stop offset="100%" stopColor="#334155" />
+        </radialGradient>
+      </defs>
+      <rect x="8.8" y="1" width="4.4" height="3.2" rx="0.9" fill="#cbd5e1" />
+      <circle cx="11" cy="14" r="9.2" fill={`url(#${gradId})`} stroke="#e0f2fe" strokeWidth="0.45" strokeOpacity="0.55" />
+      <ellipse cx="8" cy="10.2" rx="2.8" ry="1.8" transform="rotate(-25 8 10.2)" fill="#ffffff" opacity="0.65" />
+      <g fill="#f8fafc" opacity="0.55">
+        <circle cx="13.5" cy="12" r="0.6" />
+        <circle cx="14.8" cy="15.5" r="0.7" />
+        <circle cx="9.2" cy="17.2" r="0.6" />
+        <circle cx="12.2" cy="18.6" r="0.5" />
+        <circle cx="6.8" cy="14.8" r="0.55" />
+      </g>
+    </svg>
   );
 }
 
@@ -593,7 +627,7 @@ function NorthStarOrnament({ size = 16 }: { size?: number }) {
 
 /* ============================================================================
  *  ФОНОВА ЗАВІРЮХА НА <canvas>:
- *  широкі шовковисті потоки хуртовини + ажурні сніжинки + м'яке боке
+ *  нечисленні хаотичні пориви з власним напрямком, вигином та циклом життя
  * ========================================================================== */
 
 function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasElement {
@@ -620,14 +654,12 @@ function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasEleme
       g.save();
       g.rotate((i * Math.PI) / 3);
 
-      // Основний промінь
       g.beginPath();
       g.moveTo(0, 0);
       g.lineTo(0, -R);
       g.stroke();
 
       if (variant === 0) {
-        // Класична ялинково-гілляста сніжинка
         const branches: [number, number, number][] = [
           [-R * 0.36, 9.5, 7],
           [-R * 0.62, 11.5, 9],
@@ -641,7 +673,6 @@ function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasEleme
           g.stroke();
         }
       } else if (variant === 1) {
-        // Ажурний кристал із подвійними крильцями
         g.beginPath();
         g.moveTo(-8, -R * 0.56);
         g.lineTo(0, -R * 0.38);
@@ -654,7 +685,6 @@ function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasEleme
         g.lineTo(4.5, -R * 0.96);
         g.stroke();
       } else {
-        // Геометричне мереживо з шестикутним центром
         g.beginPath();
         g.moveTo(-9, -R * 0.78);
         g.lineTo(0, -R * 0.56);
@@ -667,7 +697,6 @@ function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasEleme
       g.restore();
     }
 
-    // Витончений шестикутник у центрі для варіантів 1 і 2
     if (variant !== 0) {
       g.beginPath();
       const hr = variant === 1 ? 8 : 11;
@@ -683,7 +712,6 @@ function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasEleme
   };
 
   if (soft) {
-    // М'яка розфокусована версія (сумісна з усіма браузерами без ctx.filter)
     drawShape('rgba(186, 230, 253, 0.12)', 11);
     drawShape('rgba(224, 242, 254, 0.2)', 6.5);
     drawShape('rgba(255, 255, 255, 0.38)', 3.2);
@@ -724,7 +752,6 @@ export function WinterBackground() {
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Пререндер ажурних сніжинок (3 види: чіткі й розмиті) + м'якого боке
     const crispSprites = [
       createCrystalSprite(0, false),
       createCrystalSprite(1, false),
@@ -753,38 +780,40 @@ export function WinterBackground() {
     };
     resize();
 
-    // Дрібні снігові крупинки + м'які розфокусовані боке-кола
-    const flakeCount = Math.min(135, Math.max(76, Math.floor(width / 12)));
+    // Дрібні сніжинки + м'яке боке із власною хаотичною траєкторією кожної частинки
+    const flakeCount = Math.min(115, Math.max(66, Math.floor(width / 15)));
     const palette = ['#ffffff', '#e0f2fe', '#bae6fd', '#d6f0ff'];
     const flakes: CanvasFlake[] = Array.from({ length: flakeCount }, (_, idx) => {
       const roll = (idx * 37) % 100;
-      const layer: 0 | 1 | 2 = roll < 52 ? 0 : roll < 82 ? 1 : 2;
+      const layer: 0 | 1 | 2 = roll < 56 ? 0 : roll < 86 ? 1 : 2;
       const r =
         layer === 0
-          ? 0.9 + Math.random() * 1.15
+          ? 0.85 + Math.random() * 1.1
           : layer === 1
-          ? 1.9 + Math.random() * 1.5
-          : 7 + Math.random() * 14;
+          ? 1.7 + Math.random() * 1.4
+          : 7 + Math.random() * 13;
       return {
         x: Math.random() * width,
         y: Math.random() * height,
         r,
         layer,
-        speedY: layer === 0 ? 15 + Math.random() * 14 : layer === 1 ? 26 + Math.random() * 20 : 40 + Math.random() * 24,
-        driftX: layer === 0 ? 18 + Math.random() * 14 : layer === 1 ? 28 + Math.random() * 18 : 38 + Math.random() * 22,
+        speedY: layer === 0 ? 12 + Math.random() * 16 : layer === 1 ? 22 + Math.random() * 24 : 30 + Math.random() * 22,
+        driftX: (Math.random() - 0.35) * (layer === 0 ? 28 : layer === 1 ? 42 : 48),
+        turbFreq: 0.45 + Math.random() * 1.25,
+        turbAmp: 8 + Math.random() * (layer === 2 ? 24 : 18),
         phase: Math.random() * Math.PI * 2,
         opacity:
           layer === 0
-            ? 0.28 + Math.random() * 0.28
+            ? 0.25 + Math.random() * 0.28
             : layer === 1
-            ? 0.36 + Math.random() * 0.34
-            : 0.08 + Math.random() * 0.11,
+            ? 0.34 + Math.random() * 0.34
+            : 0.06 + Math.random() * 0.09,
         tint: palette[idx % palette.length],
       };
     });
 
-    // Помітні ажурні 6-променеві сніжинки (різної величини та різкості, як на референсі)
-    const crystalCount = Math.min(20, Math.max(12, Math.floor(width / 96)));
+    // Помітні ажурні сніжинки (10–14 шт — без перенасичення, різний розмір і обертання)
+    const crystalCount = Math.min(14, Math.max(9, Math.floor(width / 135)));
     const crystals: CrystalFlake[] = Array.from({ length: crystalCount }, (_, i) => {
       const blurred = i % 3 === 1;
       const size = blurred ? 18 + Math.random() * 18 : 13 + Math.random() * 18;
@@ -794,150 +823,168 @@ export function WinterBackground() {
         size,
         variant: (i % 3) as 0 | 1 | 2,
         blurred,
-        speedX: 22 + Math.random() * 20,
-        speedY: 16 + Math.random() * 20,
+        speedX: (Math.random() - 0.3) * 34,
+        speedY: 13 + Math.random() * 21,
+        swayFreq: 0.38 + Math.random() * 0.68,
+        swayAmp: 12 + Math.random() * 22,
         phase: Math.random() * Math.PI * 2,
-        opacity: blurred ? 0.26 + Math.random() * 0.2 : 0.36 + Math.random() * 0.32,
+        opacity: blurred ? 0.22 + Math.random() * 0.18 : 0.34 + Math.random() * 0.28,
         rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.42,
+        rotSpeed: (Math.random() - 0.5) * 0.55,
       };
     });
 
-    // 6 широких шовковистих потоків завірюхи (БЕЗ гострої лінії-струни в центрі!)
-    const yRatios = [0.18, 0.34, 0.5, 0.66, 0.8, 0.94];
-    const ribbons: SilkMistRibbon[] = yRatios.map((yRatio, i) => {
-      const length = 640 + (i % 3) * 210;
+    // Лише 3 автономні пориви хуртовини з різними кутами, напрямками й паузами!
+    const createGust = (initialDelay: number, prewarm = false): WindGust => {
+      const goingRight = Math.random() > 0.28; // переважно вітер зліва, але часто зустрічні пориви
+      const angleBase = goingRight
+        ? -0.58 + Math.random() * 0.96 // від -33° (вгору) до +22° (вниз)
+        : Math.PI - 0.45 + Math.random() * 0.9; // зустрічний діагональний порив
+      const speed = 26 + Math.random() * 38;
+      const duration = 6.5 + Math.random() * 6.5;
+      const length = 340 + Math.random() * 360;
+      const curveSign = Math.random() > 0.5 ? 1 : -1;
       return {
-        x: (i / yRatios.length) * (width + 500) - 360,
-        yRatio,
+        active: prewarm,
+        cooldown: initialDelay,
+        age: prewarm ? duration * (0.2 + Math.random() * 0.5) : 0,
+        duration,
+        startX: width * (0.05 + Math.random() * 0.9),
+        startY: height * (0.1 + Math.random() * 0.8),
+        vx: Math.cos(angleBase) * speed,
+        vy: Math.sin(angleBase) * speed + (Math.random() - 0.5) * 14,
+        angle: angleBase,
         length,
-        slope: -(0.28 + (i % 3) * 0.065), // плавно вгору праворуч, як на референсі
-        arch: (i % 2 === 0 ? -1 : 1) * (42 + (i % 3) * 20),
-        width: 82 + (i % 3) * 32,
-        speed: 28 + (i % 4) * 9,
-        opacity: 0.042 + (i % 3) * 0.014,
-        phase: i * 1.15,
-        wisps: [
-          { offsetY: -22, wScale: 0.28, aScale: 0.72, tStart: 0.06, tEnd: 0.86 },
-          { offsetY: -8, wScale: 0.42, aScale: 0.92, tStart: 0.0, tEnd: 1.0 },
-          { offsetY: 5, wScale: 0.16, aScale: 1.15, tStart: 0.1, tEnd: 0.92 },
-          { offsetY: 16, wScale: 0.34, aScale: 0.68, tStart: 0.08, tEnd: 0.96 },
-          { offsetY: 28, wScale: 0.22, aScale: 0.54, tStart: 0.18, tEnd: 0.88 },
-        ],
-        dust: Array.from({ length: 18 }, (_, k) => ({
-          t: 0.08 + (k / 18) * 0.84,
-          offsetY: ((k * 23) % 52) - 26,
-          r: 0.85 + (k % 3) * 0.55,
-          alpha: 0.24 + (k % 4) * 0.12,
-          driftPhase: k * 0.9,
+        baseWidth: 46 + Math.random() * 58,
+        curveAmp: curveSign * (28 + Math.random() * 68),
+        curlFreq: 0.75 + Math.random() * 1.15,
+        turbSpeed: 0.45 + Math.random() * 0.8,
+        turbPhase: Math.random() * Math.PI * 2,
+        opacity: 0.042 + Math.random() * 0.036,
+        wispOffset: (Math.random() - 0.5) * 26,
+        dust: Array.from({ length: 14 }, () => ({
+          t: 0.08 + Math.random() * 0.84,
+          offset: (Math.random() - 0.5) * 58,
+          r: 0.75 + Math.random() * 1.25,
+          alpha: 0.16 + Math.random() * 0.22,
+          phase: Math.random() * Math.PI * 2,
         })),
       };
-    });
-
-    const evalCubic = (p0: number, p1: number, p2: number, p3: number, t: number) => {
-      const m = 1 - t;
-      return m * m * m * p0 + 3 * m * m * t * p1 + 3 * m * t * t * p2 + t * t * t * p3;
     };
 
-    const drawRibbonCurve = (
-      sx: number,
-      sy: number,
-      c1x: number,
-      c1y: number,
-      c2x: number,
-      c2y: number,
-      ex: number,
-      ey: number,
-      lineWidth: number,
-      alpha: number
-    ) => {
-      const g = ctx.createLinearGradient(sx, sy, ex, ey);
-      g.addColorStop(0, 'rgba(186,230,253,0)');
-      g.addColorStop(0.22, `rgba(210,235,255,${(alpha * 0.55).toFixed(4)})`);
-      g.addColorStop(0.5, `rgba(224,242,254,${alpha.toFixed(4)})`);
-      g.addColorStop(0.78, `rgba(205,232,255,${(alpha * 0.58).toFixed(4)})`);
-      g.addColorStop(1, 'rgba(186,230,253,0)');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = lineWidth;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
-      ctx.stroke();
+    const gusts: WindGust[] = [
+      createGust(0, true),
+      createGust(1.8 + Math.random() * 2.2, false),
+      createGust(4.2 + Math.random() * 3.5, false),
+    ];
+
+    // Плавне малювання завихреного пориву із природним звуженням на обох кінцях
+    const drawChaoticGust = (g: WindGust, timeSec: number) => {
+      const progress = g.age / g.duration;
+      const env = Math.pow(Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI), 1.4);
+      if (env <= 0.01) return;
+
+      const cosA = Math.cos(g.angle);
+      const sinA = Math.sin(g.angle);
+      const nx = -sinA; // нормаль до напрямку вітру
+      const ny = cosA;
+
+      const segs = 18;
+      const samplePoint = (t: number, lateralShift: number, phaseShift: number) => {
+        const s = (t - 0.5) * g.length;
+        // S-подібна природна хвиля + жива турбулентність у часі
+        const curl =
+          Math.sin(t * Math.PI * 2 * g.curlFreq + g.turbPhase + phaseShift) * g.curveAmp +
+          Math.cos(t * Math.PI * 3.1 - timeSec * g.turbSpeed + g.turbPhase) * (g.curveAmp * 0.28);
+        const totalN = curl + lateralShift;
+        return {
+          x: g.startX + cosA * s + nx * totalN,
+          y: g.startY + sinA * s + ny * totalN,
+        };
+      };
+
+      const drawTaperedPass = (lateralShift: number, phaseShift: number, widthMult: number, alphaMult: number) => {
+        const pts = [];
+        for (let i = 0; i <= segs; i++) {
+          pts.push(samplePoint(i / segs, lateralShift, phaseShift));
+        }
+        ctx.lineCap = 'round';
+        for (let i = 0; i < segs; i++) {
+          const tm = (i + 0.5) / segs;
+          const taper = Math.pow(Math.sin(tm * Math.PI), 1.15);
+          const a = g.opacity * env * alphaMult * taper;
+          if (a < 0.002) continue;
+          ctx.strokeStyle = `rgba(218,239,255,${a.toFixed(4)})`;
+          ctx.lineWidth = Math.max(1.5, g.baseWidth * widthMult * (0.28 + taper * 0.85));
+          ctx.beginPath();
+          ctx.moveTo(pts[i].x, pts[i].y);
+          ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+          ctx.stroke();
+        }
+      };
+
+      // Широка м'яка вуаль + зміщене розщеплене пасмо (без гострих струн!)
+      drawTaperedPass(0, 0, 1.0, 0.72);
+      drawTaperedPass(g.wispOffset, 0.7, 0.52, 0.56);
+
+      // Розсіяна сніжна курява всередині самого вихору
+      for (const sp of g.dust) {
+        const p = samplePoint(sp.t, sp.offset + Math.sin(timeSec * 1.1 + sp.phase) * 8, 0);
+        const tw = 0.55 + 0.45 * Math.sin(timeSec * 2.1 + sp.phase);
+        const a = sp.alpha * env * tw;
+        if (a < 0.01) continue;
+        ctx.fillStyle = `rgba(224,242,254,${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     };
 
     const drawFrame = (timeSec: number, dt: number) => {
       ctx.clearRect(0, 0, width, height);
 
-      const windGust = 0.78 + 0.28 * Math.sin(timeSec * 0.2) + 0.14 * Math.sin(timeSec * 0.09 + 1.2);
+      // Змінний у часі атмосферний вітер (плавно крутить і послаблюється)
+      const globalWindX = 14 * Math.sin(timeSec * 0.14) + 9 * Math.cos(timeSec * 0.07 + 1.1);
+      const globalWindY = 4 * Math.sin(timeSec * 0.19 + 0.5);
 
-      // 1. Широкі повітряні шлейфи хуртовини (без жорстких ліній)
+      // 1. Автономні хаотичні пориви хуртовини
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      ctx.lineCap = 'round';
-      for (const tr of ribbons) {
-        tr.x += tr.speed * windGust * dt;
-        if (tr.x - tr.length * 0.2 > width + 220) {
-          tr.x = -tr.length - 120;
+      for (let i = 0; i < gusts.length; i++) {
+        const g = gusts[i];
+        if (!g.active) {
+          g.cooldown -= dt;
+          if (g.cooldown <= 0) {
+            gusts[i] = createGust(0, true);
+            gusts[i].age = 0;
+          }
+          continue;
         }
+        g.age += dt;
+        g.startX += (g.vx + Math.sin(timeSec * 0.4 + g.turbPhase) * 14) * dt;
+        g.startY += (g.vy + Math.cos(timeSec * 0.35 + g.turbPhase) * 10) * dt;
 
-        const waveY = Math.sin(timeSec * 0.28 + tr.phase) * 18;
-        const sx = tr.x;
-        const sy = height * tr.yRatio + waveY;
-        const ex = sx + tr.length;
-        const ey = sy + tr.length * tr.slope;
-        const c1x = sx + tr.length * 0.34;
-        const c1y = sy + tr.length * tr.slope * 0.22 + tr.arch;
-        const c2x = sx + tr.length * 0.68;
-        const c2y = sy + tr.length * tr.slope * 0.76 - tr.arch * 0.72;
+        drawChaoticGust(g, timeSec);
 
-        // Загальна м'яка вуаль
-        drawRibbonCurve(sx, sy, c1x, c1y, c2x, c2y, ex, ey, tr.width * 1.4, tr.opacity * 0.56);
-        drawRibbonCurve(sx, sy, c1x, c1y, c2x, c2y, ex, ey, tr.width * 0.85, tr.opacity * 0.58);
-
-        // Кілька м'яких розкиданих пасм усередині потоку (створюють текстуру завірюхи)
-        for (const w of tr.wisps) {
-          const wsx = sx + tr.length * w.tStart * 0.15;
-          const wex = ex - tr.length * (1 - w.tEnd) * 0.15;
-          drawRibbonCurve(
-            wsx,
-            sy + w.offsetY,
-            c1x,
-            c1y + w.offsetY * 0.9,
-            c2x,
-            c2y + w.offsetY * 1.1,
-            wex,
-            ey + w.offsetY,
-            tr.width * w.wScale,
-            tr.opacity * w.aScale
-          );
-        }
-
-        // Тонка сніжна пилюка всередині самого повітряного потоку
-        for (const sp of tr.dust) {
-          const px = evalCubic(sx, c1x, c2x, ex, sp.t);
-          const py = evalCubic(sy, c1y, c2y, ey, sp.t) + sp.offsetY + Math.sin(timeSec * 0.9 + sp.driftPhase) * 4;
-          const twinkle = 0.6 + 0.4 * Math.sin(timeSec * 1.8 + sp.driftPhase);
-          ctx.fillStyle = `rgba(224,242,254,${(sp.alpha * twinkle).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(px, py, sp.r, 0, Math.PI * 2);
-          ctx.fill();
+        if (g.age >= g.duration) {
+          gusts[i] = createGust(1.6 + Math.random() * 3.8, false);
         }
       }
       ctx.restore();
 
-      // 2. Дрібні крупинки та розмиті боке-кола переднього плану
+      // 2. Снігові крупинки та боке з індивідуальною турбулентністю
       for (const f of flakes) {
-        const sway = Math.sin(timeSec * 0.95 + f.phase) * (f.layer === 2 ? 12 : 8);
-        f.x += (f.driftX * windGust + sway) * dt;
-        f.y += f.speedY * (0.9 + windGust * 0.1) * dt;
+        const swayX = Math.sin(timeSec * f.turbFreq + f.phase) * f.turbAmp;
+        const eddyY = Math.cos(timeSec * (f.turbFreq * 0.7) + f.phase) * 5;
+        f.x += (f.driftX + globalWindX * (f.layer === 0 ? 0.5 : 1) + swayX) * dt;
+        f.y += Math.max(8, f.speedY + globalWindY + eddyY) * dt;
 
         if (f.y > height + f.r * 2 + 10) {
-          f.y = -f.r * 2 - Math.random() * 24;
-          f.x = Math.random() * (width + 120) - 60;
+          f.y = -f.r * 2 - Math.random() * 26;
+          f.x = Math.random() * width;
         }
-        if (f.x > width + f.r * 2 + 40) {
-          f.x = -f.r * 2 - 20;
-        }
+        if (f.x > width + f.r * 2 + 30) f.x = -f.r * 2 - 15;
+        else if (f.x < -f.r * 2 - 30) f.x = width + f.r * 2 + 15;
 
         if (f.layer === 2) {
           ctx.globalAlpha = f.opacity;
@@ -951,20 +998,19 @@ export function WinterBackground() {
         }
       }
 
-      // 3. Помітні ажурні 6-променеві сніжинки (чіткі та розфокусовані)
+      // 3. Ажурні сніжинки (вільно кружляють у потоках повітря)
       for (const cr of crystals) {
-        const sway = Math.sin(timeSec * 0.72 + cr.phase) * 14;
-        cr.x += (cr.speedX * windGust + sway) * dt;
+        const swayX = Math.sin(timeSec * cr.swayFreq + cr.phase) * cr.swayAmp;
+        cr.x += (cr.speedX + globalWindX * 0.85 + swayX) * dt;
         cr.y += cr.speedY * dt;
         cr.rot += cr.rotSpeed * dt;
 
         if (cr.y > height + cr.size) {
           cr.y = -cr.size - Math.random() * 40;
-          cr.x = Math.random() * (width + 120) - 60;
+          cr.x = Math.random() * width;
         }
-        if (cr.x > width + cr.size) {
-          cr.x = -cr.size;
-        }
+        if (cr.x > width + cr.size + 20) cr.x = -cr.size;
+        else if (cr.x < -cr.size - 20) cr.x = width + cr.size;
 
         const sprite = cr.blurred ? softSprites[cr.variant] : crispSprites[cr.variant];
         ctx.save();
@@ -1032,8 +1078,8 @@ export function WinterBackground() {
           50% { opacity: 1; transform: scale(1.06); }
         }
         @keyframes winter-ground-mist {
-          0% { transform: translate3d(-16%, 0, 0); }
-          100% { transform: translate3d(16%, 0, 0); }
+          0% { transform: translate3d(-12%, 0, 0); }
+          100% { transform: translate3d(12%, 0, 0); }
         }
         .winter-ornament-sway {
           transform-origin: top center;
@@ -1057,7 +1103,7 @@ export function WinterBackground() {
           animation: winter-star-pulse 3.6s ease-in-out infinite;
         }
         .winter-ground-mist-layer {
-          animation: winter-ground-mist 18s ease-in-out infinite alternate;
+          animation: winter-ground-mist 22s ease-in-out infinite alternate;
         }
         /* Календар: до 1619px стоїть під правою карткою */
         .winter-tree-slot-calendar {
@@ -1084,20 +1130,52 @@ export function WinterBackground() {
           pointer-events: none;
           user-select: none;
         }
-        /* Єдиний збільшений розмір і точна позиція на широких екранах */
-        @media (min-width: 1620px) {
-          .winter-tree-slot-calendar,
-          .winter-tree-slot-admin {
+        /* Сторінка входу/реєстрації: видно вже з 1024px праворуч від форми */
+        .winter-tree-slot-auth {
+          display: none;
+          pointer-events: none;
+          user-select: none;
+        }
+        @media (min-width: 1024px) {
+          .winter-tree-slot-auth {
             display: flex;
             position: fixed;
-            right: 8px;
-            bottom: 44px;
+            right: 16px;
+            bottom: 82px;
+            z-index: 32;
+          }
+          .winter-tree-slot-auth > svg {
+            width: 215px;
+            max-height: 56vh;
+            height: auto;
+          }
+        }
+        @media (min-width: 1280px) {
+          .winter-tree-slot-auth {
+            right: 26px;
+            bottom: 78px;
+          }
+          .winter-tree-slot-auth > svg {
+            width: 255px;
+            max-height: 60vh;
+          }
+        }
+        /* Єдиний збільшений розмір і точна посадка на пагорбі для широких екранів */
+        @media (min-width: 1620px) {
+          .winter-tree-slot-calendar,
+          .winter-tree-slot-admin,
+          .winter-tree-slot-auth {
+            display: flex;
+            position: fixed;
+            right: 10px;
+            bottom: 79px;
             margin-top: 0;
             padding-top: 0;
             z-index: 32;
           }
           .winter-tree-slot-calendar > svg,
-          .winter-tree-slot-admin > svg {
+          .winter-tree-slot-admin > svg,
+          .winter-tree-slot-auth > svg {
             width: 245px;
             max-height: 58vh;
             height: auto;
@@ -1105,24 +1183,28 @@ export function WinterBackground() {
         }
         @media (min-width: 1780px) {
           .winter-tree-slot-calendar,
-          .winter-tree-slot-admin {
-            right: 14px;
-            bottom: 46px;
+          .winter-tree-slot-admin,
+          .winter-tree-slot-auth {
+            right: 16px;
+            bottom: 75px;
           }
           .winter-tree-slot-calendar > svg,
-          .winter-tree-slot-admin > svg {
+          .winter-tree-slot-admin > svg,
+          .winter-tree-slot-auth > svg {
             width: 286px;
             max-height: 62vh;
           }
         }
         @media (min-width: 1920px) {
           .winter-tree-slot-calendar,
-          .winter-tree-slot-admin {
+          .winter-tree-slot-admin,
+          .winter-tree-slot-auth {
             right: 22px;
-            bottom: 46px;
+            bottom: 72px;
           }
           .winter-tree-slot-calendar > svg,
-          .winter-tree-slot-admin > svg {
+          .winter-tree-slot-admin > svg,
+          .winter-tree-slot-auth > svg {
             width: 324px;
             max-height: 66vh;
           }
@@ -1155,103 +1237,196 @@ export function WinterBackground() {
 }
 
 /* ============================================================================
- *  СВІТЛИЙ ОКСАМИТОВИЙ 3D-СНІГОВИЙ НАМЕТ НАД ФУТЕРОМ (без сніговика і бурульок)
+ *  ОБ'ЄМНИЙ 3D-СНІГОВИЙ НАМЕТ НАД ФУТЕРОМ (із глибоким рельєфом і тінями)
  * ========================================================================== */
 
 export function WinterSnowBank() {
   const uid = useId().replace(/:/g, '');
   const backGradId = `bankBack-${uid}`;
-  const midGradId = `bankMid-${uid}`;
-  const frontGradId = `bankFront-${uid}`;
-  const rimGlowId = `bankRim-${uid}`;
-  const softShadowId = `bankGlow-${uid}`;
+  const midLeftGradId = `bankMidLeft-${uid}`;
+  const heroHillId = `bankHero-${uid}`;
+  const frontSweepId = `bankFront-${uid}`;
+  const shadowFoldId = `bankFold-${uid}`;
+  const valleyShadeId = `bankValley-${uid}`;
+  const treeGlowId = `bankTreeGlow-${uid}`;
+  const crestHighlightId = `bankCrest-${uid}`;
+  const softBlurId = `bankBlur-${uid}`;
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none select-none absolute bottom-full inset-x-0 h-[92px] overflow-visible z-20 -mb-px"
+      className="pointer-events-none select-none absolute bottom-full inset-x-0 h-[132px] overflow-visible z-20 -mb-px"
     >
-      <div className="absolute inset-x-0 bottom-0 h-[112px] overflow-hidden">
+      {/* Легка димка над снігом */}
+      <div className="absolute inset-x-0 bottom-0 h-[150px] overflow-hidden">
         <div
-          className="winter-ground-mist-layer absolute bottom-[12px] -left-[18%] w-[136%] h-[74px] blur-[18px]"
+          className="winter-ground-mist-layer absolute bottom-[18px] -left-[16%] w-[132%] h-[96px] blur-[22px]"
           style={{
             background:
-              'radial-gradient(ellipse 28% 80% at 16% 90%, rgba(224,242,254,0.28) 0%, transparent 74%), radial-gradient(ellipse 34% 85% at 54% 92%, rgba(186,230,253,0.22) 0%, transparent 72%), radial-gradient(ellipse 24% 80% at 88% 88%, rgba(165,243,252,0.34) 0%, transparent 70%)',
+              'radial-gradient(ellipse 28% 80% at 15% 88%, rgba(224,242,254,0.28) 0%, transparent 74%), radial-gradient(ellipse 32% 78% at 54% 92%, rgba(165,243,252,0.16) 0%, transparent 72%), radial-gradient(ellipse 28% 90% at 88% 82%, rgba(186,230,253,0.42) 0%, transparent 72%)',
           }}
         />
       </div>
 
-      {/* М'який світловий рефлекс під ялинкою праворуч */}
+      {/* М'яке світіння під ялинкою на правому пагорбі */}
       <div
-        className="hidden xl:block absolute bottom-[8px] right-[-10px] w-[380px] h-[105px] rounded-full blur-[28px]"
+        className="hidden lg:block absolute bottom-[26px] right-[-18px] w-[460px] h-[126px] rounded-full blur-[30px]"
         style={{
           background:
-            'radial-gradient(ellipse 56% 50% at 52% 68%, rgba(224, 242, 254, 0.52) 0%, rgba(103, 232, 249, 0.24) 46%, transparent 76%)',
+            'radial-gradient(ellipse 56% 52% at 56% 62%, rgba(240, 249, 255, 0.62) 0%, rgba(103, 232, 249, 0.28) 44%, transparent 78%)',
         }}
       />
 
       <svg
-        viewBox="0 0 1440 92"
+        viewBox="0 0 1440 132"
         preserveAspectRatio="none"
-        className="absolute bottom-0 inset-x-0 w-full h-[92px]"
+        className="absolute bottom-0 inset-x-0 w-full h-[132px]"
       >
         <defs>
-          <linearGradient id={backGradId} x1="0" y1="8" x2="0" y2="92" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#eff8ff" stopOpacity="0.62" />
-            <stop offset="42%" stopColor="#9ec4e3" stopOpacity="0.48" />
-            <stop offset="100%" stopColor="#587ca1" stopOpacity="0.52" />
+          {/* Далекий прохолодний горизонт */}
+          <linearGradient id={backGradId} x1="0" y1="36" x2="0" y2="132" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#d8e9f8" stopOpacity="0.48" />
+            <stop offset="48%" stopColor="#7da0c4" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#3f5d7d" stopOpacity="0.58" />
           </linearGradient>
-          <linearGradient id={midGradId} x1="0" y1="20" x2="0" y2="92" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#f8fcff" stopOpacity="0.96" />
-            <stop offset="34%" stopColor="#d2e6f7" stopOpacity="0.92" />
-            <stop offset="76%" stopColor="#95b8d9" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#6c92b8" stopOpacity="0.94" />
+
+          {/* Лівий об'ємний замет */}
+          <linearGradient id={midLeftGradId} x1="120" y1="42" x2="360" y2="132" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+            <stop offset="28%" stopColor="#dcebf9" stopOpacity="0.94" />
+            <stop offset="68%" stopColor="#8baecc" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="#587b9e" stopOpacity="0.96" />
           </linearGradient>
-          <linearGradient id={frontGradId} x1="0" y1="26" x2="0" y2="92" gradientUnits="userSpaceOnUse">
+
+          {/* Високий яскравий 3D-пагорб праворуч під ялинкою */}
+          <radialGradient id={heroHillId} cx="68%" cy="18%" r="72%">
             <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="28%" stopColor="#edf6fe" />
-            <stop offset="68%" stopColor="#bad7f0" />
-            <stop offset="100%" stopColor="#7fa5c9" />
+            <stop offset="26%" stopColor="#eef7ff" />
+            <stop offset="58%" stopColor="#a7c7e2" />
+            <stop offset="86%" stopColor="#6c8fb3" />
+            <stop offset="100%" stopColor="#4c6b8c" />
+          </radialGradient>
+
+          {/* Передня гладка хвиля снігу по всій ширині */}
+          <linearGradient id={frontSweepId} x1="0" y1="68" x2="0" y2="132" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="24%" stopColor="#edf6fe" />
+            <stop offset="60%" stopColor="#a8c6e0" />
+            <stop offset="100%" stopColor="#6386ab" />
           </linearGradient>
-          <linearGradient id={rimGlowId} x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
-            <stop offset="30%" stopColor="#e0f2fe" stopOpacity="0.95" />
-            <stop offset="62%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="88%" stopColor="#ecfeff" stopOpacity="1" />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.96" />
+
+          {/* Холодні діагональні тіні, що ліплять 3D-рельєф */}
+          <linearGradient id={shadowFoldId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#476687" stopOpacity="0.58" />
+            <stop offset="55%" stopColor="#6588ad" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#dcebfb" stopOpacity="0" />
           </linearGradient>
-          <filter id={softShadowId} x="-2%" y="-25%" width="104%" height="145%">
-            <feDropShadow dx="0" dy="-4" stdDeviation="5" floodColor="#bae6fd" floodOpacity="0.34" />
+
+          <linearGradient id={valleyShadeId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#3c5a7a" stopOpacity="0.52" />
+            <stop offset="65%" stopColor="#5b7ea1" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#b9d4ec" stopOpacity="0" />
+          </linearGradient>
+
+          {/* Яскравий рефлекс від ялинки на самому вершку схилу */}
+          <radialGradient id={treeGlowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
+            <stop offset="40%" stopColor="#e0f7ff" stopOpacity="0.68" />
+            <stop offset="78%" stopColor="#a5f3fc" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#7dd3fc" stopOpacity="0" />
+          </radialGradient>
+
+          {/* Світіння крайки гребенів */}
+          <linearGradient id={crestHighlightId} x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.92" />
+            <stop offset="22%" stopColor="#dceefb" stopOpacity="0.78" />
+            <stop offset="50%" stopColor="#ffffff" stopOpacity="0.9" />
+            <stop offset="86%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="100%" stopColor="#ecfeff" stopOpacity="0.95" />
+          </linearGradient>
+
+          <filter id={softBlurId} x="-5%" y="-20%" width="110%" height="140%">
+            <feGaussianBlur stdDeviation="5.5" />
           </filter>
         </defs>
 
+        {/* 1. Дальній туманний рельєф */}
         <path
-          d="M0 92 L0 42 C110 24, 215 30, 345 50 C475 70, 585 32, 715 34 C845 36, 945 56, 1085 40 C1205 26, 1295 16, 1375 24 C1412 28, 1430 34, 1440 38 L1440 92 Z"
+          d="M0 132 L0 64 C95 48, 225 56, 365 82 C485 104, 625 90, 775 76 C915 62, 1020 82, 1145 72 C1260 62, 1345 48, 1440 60 L1440 132 Z"
           fill={`url(#${backGradId})`}
         />
+
+        {/* 2. Лівий об'ємний пагорб */}
         <path
-          d="M0 92 L0 48 C88 32, 178 28, 285 48 C395 68, 505 58, 615 40 C725 22, 825 56, 935 46 C1045 36, 1140 28, 1238 38 C1312 46, 1358 24, 1440 34 L1440 92 Z"
-          fill={`url(#${midGradId})`}
+          d="M0 132 L0 60 C85 52, 175 56, 275 74 C365 90, 445 102, 545 106 L545 132 Z"
+          fill={`url(#${midLeftGradId})`}
+        />
+        {/* Тінь під лівим схилом */}
+        <path
+          d="M0 98 C90 78, 185 78, 295 96 C360 107, 410 116, 480 124 L0 132 Z"
+          fill={`url(#${shadowFoldId})`}
+          filter={`url(#${softBlurId})`}
+          opacity="0.72"
+        />
+
+        {/* 3. Геройський 3D-пагорб праворуч під ялинкою */}
+        <path
+          d="M840 132 C945 112, 1030 92, 1120 74 C1195 59, 1255 54, 1315 58 C1372 62, 1412 68, 1440 72 L1440 132 Z"
+          fill={`url(#${heroHillId})`}
+        />
+        {/* Глибока бічна тінь на лівому схилі правого пагорба */}
+        <path
+          d="M880 126 C975 108, 1065 88, 1158 84 C1198 82, 1218 98, 1145 114 C1050 128, 960 132, 880 132 Z"
+          fill={`url(#${valleyShadeId})`}
+          filter={`url(#${softBlurId})`}
+        />
+
+        {/* 4. Скульптурна передня хвиля по всій ширині */}
+        <path
+          d="M0 132 L0 74 C98 78, 210 70, 325 88 C435 106, 545 108, 665 92 C785 76, 895 88, 1015 86 C1115 84, 1195 62, 1285 62 C1352 62, 1404 70, 1440 76 L1440 132 Z"
+          fill={`url(#${frontSweepId})`}
+        />
+
+        {/* 5. М'які перехресні тіньові западини для справжнього 3D-об'єму */}
+        <path
+          d="M160 132 C245 108, 355 96, 485 110 C560 118, 645 118, 745 106 C650 124, 530 132, 405 132 Z"
+          fill={`url(#${shadowFoldId})`}
+          filter={`url(#${softBlurId})`}
+          opacity="0.82"
         />
         <path
-          d="M0 48 C88 32, 178 28, 285 48 C395 68, 505 58, 615 40 C725 22, 825 56, 935 46 C1045 36, 1140 28, 1238 38 C1312 46, 1358 24, 1440 34"
+          d="M685 132 C785 108, 895 94, 1045 102 C1125 106, 1195 118, 1270 132 Z"
+          fill={`url(#${valleyShadeId})`}
+          filter={`url(#${softBlurId})`}
+          opacity="0.65"
+        />
+        {/* Яскрава світлова пляма від сяйва ялинки прямо на гребені */}
+        <ellipse cx="1290" cy="68" rx="142" ry="30" fill={`url(#${treeGlowId})`} />
+
+        {/* 6. Тонкий кристалічно-білий блік уздовж верхнього ребра */}
+        <path
+          d="M0 74 C98 78, 210 70, 325 88 C435 106, 545 108, 665 92 C785 76, 895 88, 1015 86 C1115 84, 1195 62, 1285 62 C1352 62, 1404 70, 1440 76"
+          stroke={`url(#${crestHighlightId})`}
+          strokeWidth="2.4"
+          fill="none"
+        />
+        <path
+          d="M0 60 C85 52, 175 56, 275 74"
           stroke="#ffffff"
-          strokeOpacity="0.58"
+          strokeOpacity="0.62"
           strokeWidth="1.6"
           fill="none"
         />
-        <g filter={`url(#${softShadowId})`}>
-          <path
-            d="M0 92 L0 56 C92 40, 185 38, 295 56 C410 74, 515 62, 625 46 C735 30, 845 64, 965 56 C1075 48, 1165 36, 1265 40 C1338 43, 1388 32, 1440 42 L1440 92 Z"
-            fill={`url(#${frontGradId})`}
-          />
-          <path
-            d="M0 56 C92 40, 185 38, 295 56 C410 74, 515 62, 625 46 C735 30, 845 64, 965 56 C1075 48, 1165 36, 1265 40 C1338 43, 1388 32, 1440 42"
-            stroke={`url(#${rimGlowId})`}
-            strokeWidth="2.2"
-            fill="none"
-          />
-        </g>
+        <path
+          d="M1135 72 C1210 56, 1265 54, 1325 58 C1375 62, 1412 68, 1440 72"
+          stroke="#ffffff"
+          strokeOpacity="0.88"
+          strokeWidth="1.8"
+          fill="none"
+        />
+
+        {/* 7. М'яка глибока синя тінь біля самої підніжки футера (дає відчуття маси й краю) */}
+        <rect x="0" y="121" width="1440" height="11" fill="#4f7093" opacity="0.24" />
       </svg>
 
       {BANK_SPARKLES.map((s, idx) => (
@@ -1264,7 +1439,7 @@ export function WinterSnowBank() {
             width: s.size,
             height: s.size,
             animationDelay: s.delay,
-            boxShadow: '0 0 6px rgba(224, 242, 254, 0.95)',
+            boxShadow: '0 0 7px rgba(224, 242, 254, 0.98)',
           }}
         />
       ))}
@@ -1273,11 +1448,14 @@ export function WinterSnowBank() {
 }
 
 /* ============================================================================
- *  СВІТЛОВА ЯЛИНКА (без жорсткого конуса, зі зоряним пилом, боке і фіолетовим
- *  сяйвом, гранованою 8-променевою зіркою та вигнутим стовбуром)
+ *  СВІТЛОВА ЯЛИНКА (календар, тімлідська та сторінка входу/реєстрації)
  * ========================================================================== */
 
-export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'calendar' | 'admin' }) {
+export function GlowingWinterTree({
+  placement = 'calendar',
+}: {
+  placement?: 'calendar' | 'admin' | 'auth';
+}) {
   const uid = useId().replace(/:/g, '');
   const auraCoreId = `treeAuraCore-${uid}`;
   const auraLowId = `treeAuraLow-${uid}`;
@@ -1291,18 +1469,17 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
   const blurSoftId = `treeBlurSoft-${uid}`;
   const blurWideId = `treeBlurWide-${uid}`;
 
+  const slotClass =
+    placement === 'admin'
+      ? 'winter-tree-slot-admin'
+      : placement === 'auth'
+      ? 'winter-tree-slot-auth'
+      : 'winter-tree-slot-calendar';
+
   return (
-    <div
-      aria-hidden="true"
-      className={placement === 'admin' ? 'winter-tree-slot-admin' : 'winter-tree-slot-calendar'}
-    >
-      <svg
-        viewBox="0 0 320 460"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
+    <div aria-hidden="true" className={slotClass}>
+      <svg viewBox="0 0 320 460" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          {/* М'які туманні сяйва замість жорсткого геометричного трикутника */}
           <radialGradient id={auraNeckId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#67e8f9" stopOpacity="0.46" />
             <stop offset="48%" stopColor="#22d3ee" stopOpacity="0.2" />
@@ -1319,7 +1496,6 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
             <stop offset="48%" stopColor="#818cf8" stopOpacity="0.18" />
             <stop offset="100%" stopColor="#4c1d95" stopOpacity="0" />
           </radialGradient>
-          {/* Радіальні боке-кульки */}
           <radialGradient id={bokehCyanId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
             <stop offset="32%" stopColor="#67e8f9" stopOpacity="0.72" />
@@ -1335,7 +1511,6 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
             <stop offset="35%" stopColor="#c084fc" stopOpacity="0.68" />
             <stop offset="100%" stopColor="#7e22ce" stopOpacity="0" />
           </radialGradient>
-          {/* Вигнутий темний стовбур із холодним відблиском */}
           <linearGradient id={trunkId} x1="138" y1="388" x2="182" y2="430" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#475569" />
             <stop offset="45%" stopColor="#334155" />
@@ -1348,9 +1523,9 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
             <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
           </radialGradient>
           <radialGradient id={basePoolId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.86" />
-            <stop offset="32%" stopColor="#a5f3fc" stopOpacity="0.54" />
-            <stop offset="66%" stopColor="#818cf8" stopOpacity="0.2" />
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
+            <stop offset="34%" stopColor="#a5f3fc" stopOpacity="0.52" />
+            <stop offset="66%" stopColor="#818cf8" stopOpacity="0.18" />
             <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
           </radialGradient>
           <filter id={blurSoftId} x="-35%" y="-35%" width="170%" height="170%">
@@ -1361,36 +1536,23 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
           </filter>
         </defs>
 
-        {/* М'яке розсіяне сяйво всередині ялинки (замінює жорсткий конус) */}
         <ellipse cx="160" cy="146" rx="44" ry="52" fill={`url(#${auraNeckId})`} />
         <ellipse cx="160" cy="248" rx="92" ry="96" fill={`url(#${auraCoreId})`} />
         <ellipse cx="160" cy="340" rx="132" ry="66" fill={`url(#${auraLowId})`} />
 
-        {/* Світловий ореол прямо під стовбуром на снігу */}
-        <ellipse cx="160" cy="430" rx="116" ry="22" fill={`url(#${basePoolId})`} />
-        <ellipse cx="160" cy="431" rx="34" ry="6.5" fill="#64748b" opacity="0.28" />
+        {/* Світловий рефлекс і контактна тінь прямо під стовбуром на снігу */}
+        <ellipse cx="160" cy="431" rx="118" ry="23" fill={`url(#${basePoolId})`} />
+        <ellipse cx="160" cy="431" rx="36" ry="7" fill="#475569" opacity="0.34" />
 
-        {/* Природний вигнутий темний стовбур (як на референсі) */}
+        {/* Природний вигнутий темний стовбур */}
         <path
           d="M 150 388 C 149 405, 144 418, 134 429 Q 160 434 186 429 C 176 418, 171 405, 170 388 Z"
           fill={`url(#${trunkId})`}
         />
-        <path
-          d="M 150 390 C 149 405, 144 418, 134 429"
-          stroke="#bae6fd"
-          strokeWidth="0.9"
-          strokeOpacity="0.48"
-          fill="none"
-        />
-        <path
-          d="M 170 390 C 171 405, 176 418, 186 429"
-          stroke="#c4b5fd"
-          strokeWidth="0.9"
-          strokeOpacity="0.48"
-          fill="none"
-        />
+        <path d="M 150 390 C 149 405, 144 418, 134 429" stroke="#bae6fd" strokeWidth="0.9" strokeOpacity="0.48" fill="none" />
+        <path d="M 170 390 C 171 405, 176 418, 186 429" stroke="#c4b5fd" strokeWidth="0.9" strokeOpacity="0.48" fill="none" />
 
-        {/* Задні напівпрозорі витки спіралі */}
+        {/* Задні витки спіралі */}
         <g strokeLinecap="round" fill="none">
           {TREE_DATA.mainBack.map((d, idx) => (
             <path key={`mb-${idx}`} d={d} stroke="#818cf8" strokeWidth="3.2" opacity="0.34" />
@@ -1400,7 +1562,7 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
           ))}
         </g>
 
-        {/* Боке-вогники всередині силуету */}
+        {/* Боке всередині силуету */}
         <g>
           {TREE_DATA.bokehOrbs.map((b, idx) => {
             const fid =
@@ -1413,16 +1575,13 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
                 cy={b.y}
                 r={b.r}
                 fill={`url(#${fid})`}
-                style={{
-                  opacity: b.opacity,
-                  animationDelay: `${b.delay}s`,
-                }}
+                style={{ opacity: b.opacity, animationDelay: `${b.delay}s` }}
               />
             );
           })}
         </g>
 
-        {/* Широка кольорова неонова аура передньої спіралі */}
+        {/* Широке неонове сяйво */}
         <g filter={`url(#${blurWideId})`} strokeLinecap="round" fill="none" opacity="0.62">
           {TREE_DATA.mainFront.map((seg, idx) => (
             <path key={`fw-${idx}`} d={seg.d} stroke={seg.glowColor} strokeWidth={seg.glowWidth} />
@@ -1432,7 +1591,7 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
           ))}
         </g>
 
-        {/* Насичене середнє неонове світіння + чітка біла серцевина */}
+        {/* Середній неон + біла серцевина */}
         <g
           className="winter-ribbon-anim"
           strokeLinecap="round"
@@ -1441,46 +1600,21 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
         >
           <g filter={`url(#${blurSoftId})`}>
             {TREE_DATA.mainFront.map((seg, idx) => (
-              <path
-                key={`fm-${idx}`}
-                d={seg.d}
-                stroke={seg.color}
-                strokeWidth={seg.midWidth}
-                opacity={seg.opacity}
-              />
+              <path key={`fm-${idx}`} d={seg.d} stroke={seg.color} strokeWidth={seg.midWidth} opacity={seg.opacity} />
             ))}
             {TREE_DATA.accentFront.map((seg, idx) => (
-              <path
-                key={`am-${idx}`}
-                d={seg.d}
-                stroke={seg.color}
-                strokeWidth={seg.midWidth}
-                opacity={seg.opacity}
-              />
+              <path key={`am-${idx}`} d={seg.d} stroke={seg.color} strokeWidth={seg.midWidth} opacity={seg.opacity} />
             ))}
           </g>
-
           {TREE_DATA.mainFront.map((seg, idx) => (
-            <path
-              key={`fc-${idx}`}
-              d={seg.d}
-              stroke="#ffffff"
-              strokeWidth={seg.coreWidth}
-              opacity="0.92"
-            />
+            <path key={`fc-${idx}`} d={seg.d} stroke="#ffffff" strokeWidth={seg.coreWidth} opacity="0.92" />
           ))}
           {TREE_DATA.accentFront.map((seg, idx) => (
-            <path
-              key={`ac-${idx}`}
-              d={seg.d}
-              stroke="#f8fafc"
-              strokeWidth={seg.coreWidth}
-              opacity="0.82"
-            />
+            <path key={`ac-${idx}`} d={seg.d} stroke="#f8fafc" strokeWidth={seg.coreWidth} opacity="0.82" />
           ))}
         </g>
 
-        {/* Густий зоряний пил уздовж гірлянд і біля верхівки */}
+        {/* Зоряний пил */}
         {TREE_DATA.fairyDust.map((p, idx) => (
           <circle
             key={`fd-${idx}`}
@@ -1489,14 +1623,11 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
             cy={p.y}
             r={p.r}
             fill={p.color}
-            style={{
-              opacity: p.opacity,
-              animationDelay: `${p.delay}s`,
-            }}
+            style={{ opacity: p.opacity, animationDelay: `${p.delay}s` }}
           />
         ))}
 
-        {/* Гострі 4-променеві іскри-спалахи */}
+        {/* Гострі 4-променеві іскри */}
         {TREE_DATA.starFlares.map((s, idx) => (
           <g key={`sf-${idx}`} className="winter-svg-twinkle" style={{ animationDelay: `${s.delay}s` }}>
             <circle cx={s.x} cy={s.y} r={s.r * 1.45} fill={s.color} opacity="0.22" />
@@ -1509,10 +1640,9 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
           </g>
         ))}
 
-        {/* Гранована 8-променева кристалічна зірка (як на референсі) */}
+        {/* Гранована 8-променева зірка */}
         <circle cx="160" cy="54" r="46" fill={`url(#${starHaloId})`} />
         <g className="winter-tree-star">
-          {/* Діагональні 4 промені з гранями */}
           <path d="M160 54 L138 30 L160 44 Z" fill="#e0f2fe" opacity="0.92" />
           <path d="M160 54 L138 30 L149 54 Z" fill="#7dd3fc" opacity="0.78" />
           <path d="M160 54 L182 30 L171 54 Z" fill="#e0f2fe" opacity="0.92" />
@@ -1522,7 +1652,6 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
           <path d="M160 54 L138 78 L149 54 Z" fill="#bae6fd" opacity="0.88" />
           <path d="M160 54 L138 78 L160 64 Z" fill="#38bdf8" opacity="0.72" />
 
-          {/* Головні вертикальні й горизонтальні гострі промені (3D-гранування) */}
           <path d="M160 10 L160 54 L152.5 46.5 Z" fill="#ffffff" />
           <path d="M160 10 L167.5 46.5 L160 54 Z" fill="#7dd3fc" opacity="0.9" />
           <path d="M160 102 L160 54 L167.5 61.5 Z" fill="#bae6fd" />
@@ -1532,7 +1661,6 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
           <path d="M204 54 L160 54 L167.5 61.5 Z" fill="#7dd3fc" opacity="0.9" />
           <path d="M204 54 L167.5 46.5 L160 54 Z" fill="#ffffff" />
 
-          {/* Яскраве серце зірки */}
           <circle cx="160" cy="54" r="6" fill="#ffffff" style={{ filter: 'drop-shadow(0 0 8px rgba(255,255,255,0.98))' }} />
         </g>
       </svg>
@@ -1541,7 +1669,7 @@ export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'cal
 }
 
 /* ============================================================================
- *  ІНІЙ ПО КУТАХ + УНІКАЛЬНІ ІГРАШКИ (ДЛЯ КАЛЕНДАРЯ ТА ТІМЛІДСЬКОЇ)
+ *  ІНІЙ ПО КУТАХ + ПРИКРАСИ (margin: 0 гарантує посадку рівно на грань картки)
  * ========================================================================== */
 
 function FrostCornerPattern({ flip = false }: { flip?: boolean }) {
@@ -1585,7 +1713,8 @@ export type FrostedVariant =
   | 'leads'
   | 'whitelist'
   | 'employees'
-  | 'requests';
+  | 'requests'
+  | 'auth';
 
 export function FrostedCardOverlay({
   variant,
@@ -1595,13 +1724,15 @@ export function FrostedCardOverlay({
   hangBottom?: boolean;
 }) {
   const isWide = variant === 'calendar' || variant === 'employees' || variant === 'requests';
+  const radiusClass = variant === 'auth' ? 'rounded-3xl' : 'rounded-2xl';
 
   return (
     <>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden z-0"
+        className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
         style={{
+          margin: 0,
           boxShadow:
             'inset 0 1.5px 0 0 rgba(224, 242, 254, 0.65), inset 0 22px 34px -18px rgba(125, 211, 252, 0.34), inset 14px 0 28px -22px rgba(186, 230, 253, 0.25), inset -14px 0 28px -22px rgba(186, 230, 253, 0.25)',
           background: isWide
@@ -1615,7 +1746,11 @@ export function FrostedCardOverlay({
 
       {/* balanceLeft / leads */}
       {(variant === 'balanceLeft' || variant === 'leads') && (
-        <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3 z-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3 z-10"
+          style={{ margin: 0 }}
+        >
           <div className="winter-ornament-sway flex flex-col items-center">
             <StringMountPin />
             <div className="w-px h-6 bg-gradient-to-b from-cyan-100/85 to-white/45" />
@@ -1636,7 +1771,11 @@ export function FrostedCardOverlay({
 
       {/* balanceRight / whitelist */}
       {(variant === 'balanceRight' || variant === 'whitelist') && (
-        <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3.5 z-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3.5 z-10"
+          style={{ margin: 0 }}
+        >
           <div className="winter-ornament-sway-alt flex flex-col items-center" style={{ animationDelay: '-0.8s' }}>
             <StringMountPin />
             <div className="w-px h-5 bg-gradient-to-b from-cyan-100/80 to-white/40" />
@@ -1655,9 +1794,13 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* employees: акуратно закріплені на верхній правій грані */}
+      {/* employees */}
       {variant === 'employees' && (
-        <div aria-hidden="true" className="pointer-events-none select-none hidden sm:flex items-start gap-3.5 absolute top-0 right-6 z-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none hidden sm:flex items-start gap-3.5 absolute top-0 right-6 z-10"
+          style={{ margin: 0 }}
+        >
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.9s' }}>
             <StringMountPin />
             <div className="w-px h-4 bg-gradient-to-b from-cyan-100/80 to-white/40" />
@@ -1681,11 +1824,12 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* requests: перенесено на ВЕРХНЮ світну грань картки між заголовком і кнопками */}
+      {/* requests: примусовий margin: 0 ігнорує space-y-* на батьківському блоці */}
       {variant === 'requests' && (
         <div
           aria-hidden="true"
           className="pointer-events-none select-none hidden md:flex items-start gap-5 absolute top-0 left-[44%] -translate-x-1/2 z-10"
+          style={{ margin: 0 }}
         >
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.2s' }}>
             <StringMountPin />
@@ -1715,9 +1859,76 @@ export function FrostedCardOverlay({
         </div>
       )}
 
+      {/* auth: компактні прикраси зверху (не перекривають вкладки) + срібні/фіолетові кульки під карткою */}
+      {variant === 'auth' && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute top-0 left-7 flex items-start gap-2.5 z-10"
+            style={{ margin: 0 }}
+          >
+            <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.4s' }}>
+              <StringMountPin />
+              <div className="w-px h-2 bg-gradient-to-b from-cyan-100/90 to-white/45" />
+              <NorthStarOrnament size={14} />
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute top-0 right-7 flex items-start gap-2.5 z-10"
+            style={{ margin: 0 }}
+          >
+            <div className="winter-ornament-sway-alt flex flex-col items-center" style={{ animationDelay: '-1.6s' }}>
+              <StringMountPin />
+              <div className="w-px h-2.5 bg-gradient-to-b from-cyan-100/90 to-cyan-200/45" />
+              <SnowflakeCrystalA size={15} />
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none flex items-start justify-between w-full px-7 absolute top-full left-0 z-10"
+            style={{ margin: 0 }}
+          >
+            <div className="flex items-start gap-3">
+              <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.2s' }}>
+                <StringMountPin />
+                <div className="w-px h-5 bg-gradient-to-b from-cyan-200/85 to-white/45" />
+                <SilverGlassBauble size={14} />
+              </div>
+              <div className="winter-ornament-sway-alt flex flex-col items-center" style={{ animationDelay: '-2.3s' }}>
+                <StringMountPin />
+                <div className="w-px h-9 bg-gradient-to-b from-cyan-200/80 to-white/40" />
+                <SilverGlassBauble size={19} />
+              </div>
+              <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.7s' }}>
+                <StringMountPin />
+                <div className="w-px h-4 bg-gradient-to-b from-cyan-200/80 to-cyan-100/40" />
+                <StockingOrnament size={16} />
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <div className="winter-ornament-sway-alt flex flex-col items-center" style={{ animationDelay: '-1.8s' }}>
+                <StringMountPin />
+                <div className="w-px h-7 bg-gradient-to-b from-purple-200/80 to-white/40" />
+                <PatternedBaubleOrnament size={17} />
+              </div>
+              <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.3s' }}>
+                <StringMountPin />
+                <div className="w-px h-4 bg-gradient-to-b from-cyan-200/85 to-white/45" />
+                <SilverGlassBauble size={16} />
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
       {/* calendar bottom-left */}
       {variant === 'calendar' && (
-        <div aria-hidden="true" className="pointer-events-none select-none absolute -bottom-[44px] left-6 hidden sm:flex z-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -bottom-[44px] left-6 hidden sm:flex z-10"
+          style={{ margin: 0 }}
+        >
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.2s' }}>
             <StringMountPin />
             <div className="w-px h-4 bg-gradient-to-b from-cyan-200/85 to-white/45" />
@@ -1728,7 +1939,11 @@ export function FrostedCardOverlay({
 
       {/* form top-right */}
       {variant === 'form' && (
-        <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-4 z-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute top-0 right-4 z-10"
+          style={{ margin: 0 }}
+        >
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.6s' }}>
             <StringMountPin />
             <div className="w-px h-4 bg-gradient-to-b from-cyan-100/85 to-white/45" />
@@ -1738,7 +1953,11 @@ export function FrostedCardOverlay({
       )}
 
       {hangBottom && (
-        <div aria-hidden="true" className="pointer-events-none select-none hidden xl:flex items-start justify-between w-full px-6 absolute top-full left-0 z-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none hidden xl:flex items-start justify-between w-full px-6 absolute top-full left-0 z-10"
+          style={{ margin: 0 }}
+        >
           <div className="flex items-start gap-2.5">
             <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.7s' }}>
               <StringMountPin />

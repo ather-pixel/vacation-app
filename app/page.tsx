@@ -1,6 +1,11 @@
 'use client';
 
-import { WinterBackground, WinterSnowBank } from '../components/WinterTheme';
+import {
+  WinterBackground,
+  WinterSnowBank,
+  GlowingWinterTree,
+  FrostedCardOverlay,
+} from '../components/WinterTheme';
 import { useWinterSeason } from '../lib/winterSeason';
 import React, { useState, useEffect } from 'react';
 import VacationBooking from '../components/VacationBooking';
@@ -330,111 +335,116 @@ export default function Home() {
     return (
       <main className="relative min-h-screen bg-[#0B0F19] flex flex-col justify-between overflow-x-clip">
         {isWinter && <WinterBackground />}
+        {isWinter && <GlowingWinterTree placement="auth" />}
 
-        <div className="relative z-10 w-full flex-1 flex items-center justify-center p-4 pb-24">
-          <div className="w-full max-w-md p-8 bg-[#101726] border border-[#1E2A45] rounded-3xl shadow-2xl space-y-6">
-            <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
-              <button
-                type="button"
-                onClick={() => { setAuthMode('login'); setAuthError(null); }}
-                className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
-              >
-                Вхід
-              </button>
-              <button
-                type="button"
-                onClick={() => { setAuthMode('register'); setAuthError(null); }}
-                className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
-              >
-                Реєстрація
-              </button>
-            </div>
+        <div className="relative z-10 w-full flex-1 flex items-center justify-center p-4 pt-8 pb-36 sm:pb-40">
+          <div className="relative w-full max-w-md p-8 bg-[#101726]/95 border border-[#1E2A45] rounded-3xl shadow-2xl">
+            {isWinter && <FrostedCardOverlay variant="auth" />}
 
-            <div>
-              <h2 className="text-xl font-black text-white">
-                {authMode === 'login' ? 'Графіки та відпустки' : 'Реєстрація співробітника'}
-              </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                {authMode === 'login'
-                  ? 'Введіть дані для входу в акаунт'
-                  : 'Реєстрація доступна для пошт, доданих Тімлідом'}
-              </p>
-            </div>
-
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
-                <input
-                  type="email"
-                  placeholder="name@gmail.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                  required
-                />
+            <div className="relative z-10 space-y-6">
+              <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode('login'); setAuthError(null); }}
+                  className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
+                >
+                  Вхід
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode('register'); setAuthError(null); }}
+                  className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
+                >
+                  Реєстрація
+                </button>
               </div>
 
-              {authMode === 'register' && (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
-                    <input
-                      type="text"
-                      placeholder="Іван Іванов"
-                      value={fullNameInput}
-                      onChange={(e) => setFullNameInput(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">Дата початку роботи (найму)</label>
-                    <input
-                      type="date"
-                      value={hireDateInput}
-                      onChange={(e) => setHireDateInput(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                      required
-                    />
-                  </div>
-                </>
-              )}
-
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
-                <input
-                  type="password"
-                  placeholder={
-                    authMode === 'register'
-                      ? 'Мін. 8 символів (літери та цифри)'
-                      : 'Вкажіть ваш пароль'
-                  }
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                  required
-                />
+                <h2 className="text-xl font-black text-white">
+                  {authMode === 'login' ? 'Графіки та відпустки' : 'Реєстрація співробітника'}
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  {authMode === 'login'
+                    ? 'Введіть дані для входу в акаунт'
+                    : 'Реєстрація доступна для пошт, доданих Тімлідом'}
+                </p>
               </div>
 
-              {authError && (
-                <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">
-                  {authError}
+              <form onSubmit={handleAuthSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
+                  <input
+                    type="email"
+                    placeholder="name@gmail.com"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                    required
+                  />
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={isSubmittingAuth}
-                className="w-full py-3 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 font-bold text-sm rounded-xl transition"
-              >
-                {isSubmittingAuth
-                  ? 'Зачекайте...'
-                  : authMode === 'login'
-                  ? 'Увійти'
-                  : 'Зареєструватися'}
-              </button>
-            </form>
+                {authMode === 'register' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
+                      <input
+                        type="text"
+                        placeholder="Іван Іванов"
+                        value={fullNameInput}
+                        onChange={(e) => setFullNameInput(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-400 mb-1">Дата початку роботи (найму)</label>
+                      <input
+                        type="date"
+                        value={hireDateInput}
+                        onChange={(e) => setHireDateInput(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                        required
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
+                  <input
+                    type="password"
+                    placeholder={
+                      authMode === 'register'
+                        ? 'Мін. 8 символів (літери та цифри)'
+                        : 'Вкажіть ваш пароль'
+                    }
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                    required
+                  />
+                </div>
+
+                {authError && (
+                  <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">
+                    {authError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingAuth}
+                  className="w-full py-3 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 font-bold text-sm rounded-xl transition"
+                >
+                  {isSubmittingAuth
+                    ? 'Зачекайте...'
+                    : authMode === 'login'
+                    ? 'Увійти'
+                    : 'Зареєструватися'}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
 
@@ -573,7 +583,7 @@ export default function Home() {
           )}
         </header>
 
-        <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-20 sm:pb-24 space-y-6">
+        <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-28 sm:pb-32 space-y-6">
           {isLead && (
             <div className="flex gap-2 border-b border-[#1E2A45] pb-4">
               <button
