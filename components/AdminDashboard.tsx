@@ -1,10 +1,9 @@
 'use client';
 
-import { GlowingWinterTree, SnowCapOverlay } from './WinterTheme';
 import React, { useState } from 'react';
 import { VacationRequest } from '../lib/vacationRules';
 import { useWinterSeason } from '../lib/winterSeason';
-import { SnowCapOverlay } from './WinterTheme';
+import { GlowingWinterTree, SnowCapOverlay } from './WinterTheme';
 
 const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';
 
@@ -333,7 +332,6 @@ export default function AdminDashboard({
                               Видалити акаунт
                             </button>
                           )}
-                          {isWinter && <GlowingWinterTree placement="admin" />}
                         </div>
                       )}
                     </td>
@@ -537,6 +535,8 @@ export default function AdminDashboard({
           </div>
         )}
       </div>
+
+      {isWinter && <GlowingWinterTree placement="admin" />}
     </div>
   );
 }
