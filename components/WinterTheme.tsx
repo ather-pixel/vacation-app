@@ -3,37 +3,8 @@
 import React, { useEffect, useId, useRef } from 'react';
 
 /* ============================================================================
- *  УТИЛІТИ (детермінований PRNG для чистої SSR-гідрації без помилок)
+ *  ТИПИ
  * ========================================================================== */
-
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/* ============================================================================
- *  ТИПИ ДЛЯ CANVAS-ЗАВІРЮХИ ТА ЯЛИНКИ
- * ========================================================================== */
-
-interface CanvasFlake {
-  x: number;
-  y: number;
-  r: number;
-  layer: 0 | 1 | 2;
-  speedY: number;
-  driftX: number;
-  turbFreq: number;
-  turbAmp: number;
-  phase: number;
-  opacity: number;
-  tint: string;
-}
 
 interface CrystalFlake {
   x: number;
@@ -51,292 +22,718 @@ interface CrystalFlake {
   rotSpeed: number;
 }
 
-interface WindGust {
-  active: boolean;
-  cooldown: number;
-  age: number;
-  duration: number;
-  startX: number;
-  startY: number;
-  vx: number;
-  vy: number;
-  angle: number;
-  length: number;
-  baseWidth: number;
-  curveAmp: number;
-  curlFreq: number;
-  turbSpeed: number;
-  turbPhase: number;
-  opacity: number;
-  wispOffset: number;
-  dust: { t: number; offset: number; r: number; alpha: number; phase: number }[];
-}
-
-interface SnowSparkleDot {
+interface TreeSparkle {
   left: string;
-  bottom: string;
+  top: string;
   size: number;
   delay: string;
-}
-
-interface RibbonSegment {
-  d: string;
   color: string;
-  glowColor: string;
-  glowWidth: number;
-  midWidth: number;
-  coreWidth: number;
-  opacity: number;
 }
 
-interface TreeParticle {
-  x: number;
-  y: number;
-  r: number;
-  color: string;
-  opacity: number;
-  delay: number;
-}
+export type TreePlacement = 'calendar' | 'admin' | 'auth' | 'none';
 
-interface TreeBokeh {
-  x: number;
-  y: number;
-  r: number;
-  fillId: 'cyan' | 'white' | 'violet';
-  opacity: number;
-  delay: number;
-}
+const TREE_SPARKLES: TreeSparkle[] = [
+  { left: '50%', top: '13%', size: 4, delay: '0.2s', color: '#e0f2fe' },
+  { left: '42%', top: '28%', size: 3, delay: '1.1s', color: '#67e8f9' },
+  { left: '58%', top: '34%', size: 3.5, delay: '2.0s', color: '#ffffff' },
+  { left: '36%', top: '46%', size: 3, delay: '0.7s', color: '#d8b4fe' },
+  { left: '63%', top: '52%', size: 3.5, delay: '1.7s', color: '#a5f3fc' },
+  { left: '29%', top: '64%', size: 3, delay: '2.6s', color: '#f0abfc' },
+  { left: '70%', top: '68%', size: 3, delay: '0.4s', color: '#e0f2fe' },
+  { left: '45%', top: '74%', size: 3.5, delay: '1.4s', color: '#ffffff' },
+  { left: '60%', top: '80%', size: 3, delay: '2.2s', color: '#c084fc' },
+  { left: '20%', top: '83%', size: 2.8, delay: '0.9s', color: '#bae6fd' },
+];
 
-interface OrganicTreeData {
-  mainFront: RibbonSegment[];
-  mainBack: string[];
-  accentFront: RibbonSegment[];
-  accentBack: string[];
-  fairyDust: TreeParticle[];
-  bokehOrbs: TreeBokeh[];
-  starFlares: TreeParticle[];
-}
-
-const BANK_SPARKLES: SnowSparkleDot[] = [
-  { left: '3%', bottom: '30px', size: 2.0, delay: '0.4s' },
-  { left: '10%', bottom: '50px', size: 2.4, delay: '1.8s' },
-  { left: '18%', bottom: '42px', size: 2.0, delay: '0.9s' },
-  { left: '27%', bottom: '28px', size: 2.2, delay: '2.3s' },
-  { left: '39%', bottom: '34px', size: 2.0, delay: '1.1s' },
-  { left: '53%', bottom: '26px', size: 2.3, delay: '0.6s' },
-  { left: '66%', bottom: '36px', size: 2.2, delay: '2.1s' },
-  { left: '76%', bottom: '32px', size: 2.6, delay: '1.4s' },
-  { left: '81%', bottom: '46px', size: 2.8, delay: '0.2s' },
-  { left: '85%', bottom: '58px', size: 2.6, delay: '2.6s' },
-  { left: '88%', bottom: '62px', size: 3.1, delay: '0.8s' },
-  { left: '91%', bottom: '56px', size: 2.8, delay: '1.6s' },
-  { left: '94%', bottom: '48px', size: 2.4, delay: '0.5s' },
-  { left: '97%', bottom: '38px', size: 2.2, delay: '2.2s' },
+const SNOW_SPARKLES = [
+  { left: '6%', bottom: '20%', size: 2.2, delay: '0.4s' },
+  { left: '16%', bottom: '18%', size: 2.0, delay: '1.7s' },
+  { left: '34%', bottom: '15%', size: 2.4, delay: '0.9s' },
+  { left: '52%', bottom: '12%', size: 2.2, delay: '2.1s' },
+  { left: '70%', bottom: '18%', size: 2.5, delay: '0.6s' },
+  { left: '80%', bottom: '26%', size: 2.8, delay: '1.3s' },
+  { left: '88%', bottom: '23%', size: 2.4, delay: '2.5s' },
+  { left: '94%', bottom: '24%', size: 2.6, delay: '0.2s' },
 ];
 
 /* ============================================================================
- *  ОРГАНІЧНА НЕОНОВА СПІРАЛЬ ЯЛИНКИ
+ *  WEBGL / GLSL ШЕЙДЕР ШОВКОВИСТОЇ ЗАВІРЮХИ (domain-warped FBM + parallax snow)
  * ========================================================================== */
 
-function pickRibbonColors(t: number, sinTheta: number, isSecondary: boolean) {
-  if (isSecondary) {
-    if (t > 0.72 && sinTheta > 0.15) return { color: '#e879f9', glow: '#c084fc' };
-    if (sinTheta < -0.25) return { color: '#c4b5fd', glow: '#8b5cf6' };
-    return { color: '#a5f3fc', glow: '#38bdf8' };
-  }
-  if (t < 0.22) return { color: '#a5f3fc', glow: '#22d3ee' };
-  if (t > 0.76 && sinTheta > 0.08) return { color: '#e879f9', glow: '#a855f7' };
-  if (t > 0.56 && sinTheta > 0.42) return { color: '#c084fc', glow: '#9333ea' };
-  if (t > 0.24 && t < 0.65 && sinTheta < -0.35) return { color: '#c4b5fd', glow: '#7c3aed' };
-  if (sinTheta > 0.22 && t < 0.75) return { color: '#bae6fd', glow: '#38bdf8' };
-  return { color: '#67e8f9', glow: '#06b6d4' };
+const BLIZZARD_VERT = `
+attribute vec2 a_pos;
+void main() {
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}
+`;
+
+const BLIZZARD_FRAG = `
+precision highp float;
+
+uniform vec2 u_res;
+uniform float u_time;
+
+const mat2 ROT = mat2(0.80, -0.60, 0.60, 0.80);
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
 }
 
-function buildOrganicTreeData(): OrganicTreeData {
-  const rand = mulberry32(20261226);
-  const cx = 160;
-  const yTop = 98;
-  const height = 294;
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
 
-  const sampleHelix = (
-    t: number,
-    turns: number,
-    phaseOffset: number,
-    radiusScale: number,
-    tiltFactor: number
-  ) => {
-    const theta = t * turns * Math.PI * 2 + phaseOffset;
-    const organicWave = 1 + 0.07 * Math.sin(theta * 1.15 + 0.6) + 0.03 * Math.cos(theta * 2.1);
-    const rx = (6 + Math.pow(t, 0.91) * 124) * radiusScale * organicWave;
-    const ry = (5 + Math.pow(t, 0.96) * 20) * radiusScale;
-    const tiltY = tiltFactor * rx * Math.sin(theta + 0.25);
-    const x = cx + rx * Math.sin(theta);
-    const y = yTop + t * height + ry * Math.cos(theta) + tiltY;
-    const z = Math.cos(theta);
-    return { x, y, z, sinTheta: Math.sin(theta), rx };
-  };
+float fbm3(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 3; i++) {
+    v += amp * vnoise(p);
+    p = ROT * p * 2.04 + vec2(17.1, 31.7);
+    amp *= 0.5;
+  }
+  return v;
+}
 
-  const buildChain = (
-    turns: number,
-    phaseOffset: number,
-    radiusScale: number,
-    tiltFactor: number,
-    isSecondary: boolean
-  ) => {
-    const steps = 340;
-    const chunkLen = 12;
-    const frontSegments: RibbonSegment[] = [];
-    const backPaths: string[] = [];
+float fbm4(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += amp * vnoise(p);
+    p = ROT * p * 2.02 + vec2(11.3, 27.9);
+    amp *= 0.5;
+  }
+  return v;
+}
 
-    let curBack: { x: number; y: number }[] = [];
-    let curFront: { x: number; y: number; t: number; sinTheta: number }[] = [];
+float mistRibbon(
+  vec2 uv,
+  float t,
+  float angle,
+  float stretchY,
+  float scale,
+  float speed,
+  float seed
+) {
+  float c = cos(angle);
+  float s = sin(angle);
+  vec2 dir = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
 
-    const flushFront = () => {
-      if (curFront.length < 2) return;
-      for (let start = 0; start < curFront.length - 1; start += chunkLen) {
-        const end = Math.min(curFront.length - 1, start + chunkLen);
-        const slice = curFront.slice(start, end + 1);
-        const mid = slice[Math.floor(slice.length / 2)];
-        const { color, glow } = pickRibbonColors(mid.t, mid.sinTheta, isSecondary);
-        const d = slice
-          .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-          .join(' ');
-        const thicknessBoost = 0.8 + mid.t * 0.55;
-        frontSegments.push({
-          d,
-          color,
-          glowColor: glow,
-          glowWidth: (isSecondary ? 5.6 : 10.2) * thicknessBoost,
-          midWidth: (isSecondary ? 2.4 : 4.3) * thicknessBoost,
-          coreWidth: (isSecondary ? 1.0 : 1.75) * thicknessBoost,
-          opacity: isSecondary ? 0.78 : 0.96,
-        });
-      }
-      curFront = [];
-    };
+  vec2 flow = vec2(dir.x - t * speed, dir.y * stretchY);
 
-    const flushBack = () => {
-      if (curBack.length < 2) return;
-      const d = curBack
-        .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-        .join(' ');
-      backPaths.push(d);
-      curBack = [];
-    };
+  vec2 q;
+  q.x = fbm3(flow * scale + vec2(seed, seed * 1.63) + vec2(t * 0.032, -t * 0.022));
+  q.y = fbm3(flow * scale + vec2(5.2 + seed, 1.3) + vec2(-t * 0.028, t * 0.038));
 
-    let prevPt: { x: number; y: number; t: number; sinTheta: number } | null = null;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const p = sampleHelix(t, turns, phaseOffset, radiusScale, tiltFactor);
-      const pt = { x: p.x, y: p.y, t, sinTheta: p.sinTheta };
+  vec2 r;
+  r.x = fbm3(flow * scale * 1.2 + 1.85 * q + vec2(1.7, 9.2) - vec2(t * 0.045, 0.0));
+  r.y = fbm3(flow * scale * 1.2 + 1.85 * q + vec2(8.3, 2.8) + vec2(0.0, t * 0.035));
 
-      if (p.z >= 0) {
-        if (curBack.length > 0) {
-          curBack.push({ x: p.x, y: p.y });
-          flushBack();
+  float field = fbm4(vec2(flow.x * scale * 0.72, flow.y * scale * 1.3) + 1.7 * r);
+
+  float wispy = smoothstep(0.41, 0.85, field);
+  float core = smoothstep(0.58, 0.90, field);
+
+  float env = smoothstep(
+    0.30,
+    0.72,
+    fbm3(dir * 0.58 + vec2(-t * speed * 0.34 + seed * 2.9, t * 0.018))
+  );
+
+  return (wispy * 0.62 + core * 0.52) * env;
+}
+
+float snowLayer(
+  vec2 uv,
+  float scale,
+  float t,
+  float speedY,
+  float windX,
+  float sizeBase,
+  float softEdge,
+  float seed
+) {
+  vec2 p = uv * scale;
+  p.y += t * speedY;
+  p.x -= t * windX + sin(t * 0.22 + seed) * 0.42;
+
+  vec2 gv = fract(p) - 0.5;
+  vec2 id = floor(p);
+
+  float h1 = hash21(id + seed);
+  float h2 = hash21(id + seed + 19.19);
+  float h3 = hash21(id + seed + 47.73);
+  if (h3 < 0.36) return 0.0;
+
+  float freq = 0.65 + h1 * 1.05;
+  vec2 offs = vec2(
+    sin(t * freq + h2 * 6.2831) * 0.21,
+    cos(t * freq * 0.78 + h1 * 6.2831) * 0.14
+  );
+
+  float d = length(gv - offs);
+  float r = sizeBase * (0.55 + h2 * 0.72);
+  float m = smoothstep(r + softEdge, r * 0.16, d);
+  float twinkle = 0.66 + 0.34 * sin(t * (1.1 + h1 * 1.8) + h3 * 6.2831);
+  return m * twinkle;
+}
+
+void main() {
+  vec2 res = max(u_res, vec2(1.0));
+  vec2 st = gl_FragCoord.xy / res;
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / res.y;
+  float t = u_time;
+
+  // Глибокий нічний фон, синхронізований з інтерфейсом #0B0F19
+  vec3 col = mix(vec3(0.035, 0.052, 0.094), vec3(0.052, 0.078, 0.132), st.y);
+
+  // М'які атмосферні рефлекси
+  float topGlow = exp(-dot(vec2(st.x - 0.5, st.y - 1.05) * vec2(1.3, 2.2), vec2(st.x - 0.5, st.y - 1.05) * vec2(1.3, 2.2)));
+  float rightGlow = exp(-dot(vec2(st.x - 0.90, st.y - 0.28) * vec2(1.8, 2.0), vec2(st.x - 0.90, st.y - 0.28) * vec2(1.8, 2.0)));
+  float leftViolet = exp(-dot(vec2(st.x - 0.08, st.y - 0.22) * vec2(1.9, 2.1), vec2(st.x - 0.08, st.y - 0.22) * vec2(1.9, 2.1)));
+
+  col += vec3(0.025, 0.085, 0.125) * topGlow * 0.65;
+  col += vec3(0.03, 0.11, 0.18) * rightGlow * 0.55;
+  col += vec3(0.045, 0.035, 0.11) * leftViolet * 0.45;
+
+  // Три незалежні потоки шовковистої завірюхи (хаотичні напрямки та вихори)
+  float rMain = mistRibbon(uv, t, -0.34, 2.35, 1.12, 0.082, 1.3);
+  float rCross = mistRibbon(uv + vec2(0.4, -0.2), t, -0.09, 2.95, 1.48, 0.115, 4.9);
+  float rCounter = mistRibbon(uv + vec2(-0.3, 0.3), t, 0.23, 2.15, 0.88, -0.052, 8.7);
+
+  vec3 mistToneA = vec3(0.72, 0.86, 0.98);
+  vec3 mistToneB = vec3(0.84, 0.93, 1.0);
+  vec3 mistToneC = vec3(0.56, 0.78, 0.96);
+
+  // Легке затемнення в самому центрі під основні таблиці для ідеальної читабельності
+  float centerMask = mix(0.66, 1.0, smoothstep(0.0, 0.58, length((st - 0.5) * vec2(1.1, 1.4))));
+
+  col += mistToneA * rMain * 0.20 * centerMask;
+  col += mistToneB * rCross * 0.14 * centerMask;
+  col += mistToneC * rCounter * 0.11 * centerMask;
+
+  // Паралакс-сніг, закручений потоком вітру
+  float dustFine = snowLayer(uv, 24.0, t, 0.16, 0.48, 0.038, 0.038, 2.1);
+  float dustMid = snowLayer(uv, 11.5, t, 0.28, 0.36, 0.052, 0.048, 7.4);
+  float bokehFar = snowLayer(uv, 4.2, t, 0.18, 0.24, 0.085, 0.095, 13.7);
+
+  col += vec3(0.86, 0.94, 1.0) * dustFine * 0.36;
+  col += vec3(0.92, 0.97, 1.0) * dustMid * 0.46;
+  col += vec3(0.76, 0.90, 1.0) * bokehFar * 0.13;
+
+  // Ніжна віньєтка по краях
+  float vig = 1.0 - smoothstep(0.58, 1.28, length(st - 0.5) * 1.15);
+  col *= mix(0.84, 1.0, max(vig, 0.0));
+
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+function compileShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, src);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasElement {
+  const size = 96;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  if (!g) return c;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = 36;
+
+  g.translate(cx, cy);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+
+  const drawShape = (strokeColor: string, lw: number) => {
+    g.strokeStyle = strokeColor;
+    g.lineWidth = lw;
+
+    for (let i = 0; i < 6; i++) {
+      g.save();
+      g.rotate((i * Math.PI) / 3);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, -R);
+      g.stroke();
+
+      if (variant === 0) {
+        const branches: [number, number, number][] = [
+          [-R * 0.36, 9.5, 7],
+          [-R * 0.62, 11.5, 9],
+          [-R * 0.84, 6.2, 5.2],
+        ];
+        for (const [y, dx, dy] of branches) {
+          g.beginPath();
+          g.moveTo(-dx, y - dy);
+          g.lineTo(0, y);
+          g.lineTo(dx, y - dy);
+          g.stroke();
         }
-        if (curFront.length === 0 && prevPt) curFront.push(prevPt);
-        curFront.push(pt);
+      } else if (variant === 1) {
+        g.beginPath();
+        g.moveTo(-8, -R * 0.56);
+        g.lineTo(0, -R * 0.38);
+        g.lineTo(8, -R * 0.56);
+        g.moveTo(-11, -R * 0.82);
+        g.lineTo(0, -R * 0.64);
+        g.lineTo(11, -R * 0.82);
+        g.moveTo(-4.5, -R * 0.96);
+        g.lineTo(0, -R * 0.86);
+        g.lineTo(4.5, -R * 0.96);
+        g.stroke();
       } else {
-        if (curFront.length > 0) {
-          curFront.push(pt);
-          flushFront();
-        }
-        if (curBack.length === 0 && prevPt) curBack.push({ x: prevPt.x, y: prevPt.y });
-        curBack.push({ x: p.x, y: p.y });
+        g.beginPath();
+        g.moveTo(-9, -R * 0.78);
+        g.lineTo(0, -R * 0.56);
+        g.lineTo(9, -R * 0.78);
+        g.moveTo(-6, -R * 0.52);
+        g.lineTo(0, -R * 0.32);
+        g.lineTo(6, -R * 0.52);
+        g.stroke();
       }
-      prevPt = pt;
+      g.restore();
     }
-    flushFront();
-    flushBack();
 
-    return { frontSegments, backPaths };
+    if (variant !== 0) {
+      g.beginPath();
+      const hr = variant === 1 ? 8 : 11;
+      for (let i = 0; i <= 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const px = Math.cos(a) * hr;
+        const py = Math.sin(a) * hr;
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.stroke();
+    }
   };
 
-  const main = buildChain(5.45, -1.1, 1.0, 0.145, false);
-  const accent = buildChain(4.65, 1.85, 0.94, 0.115, true);
-
-  const dustPalette = ['#ffffff', '#e0f2fe', '#67e8f9', '#a5f3fc', '#d8b4fe', '#f0abfc'];
-  const fairyDust: TreeParticle[] = [];
-  for (let i = 0; i < 145; i++) {
-    const alongRibbon = i < 92;
-    let x = cx;
-    let y = yTop;
-    if (alongRibbon) {
-      const t = Math.pow(rand(), 0.88);
-      const p = sampleHelix(t, 5.45, -1.1, 1.0, 0.145);
-      const spread = 5 + t * 22;
-      x = p.x + (rand() - 0.5) * spread;
-      y = p.y + (rand() - 0.5) * (spread * 0.7);
-    } else {
-      const t = Math.pow(rand(), 0.72);
-      const maxR = 8 + Math.pow(t, 0.92) * 116;
-      x = cx + (rand() - 0.5) * 2 * maxR * 0.9;
-      y = yTop + t * height + (rand() - 0.5) * 16;
-    }
-    fairyDust.push({
-      x: Number(x.toFixed(1)),
-      y: Number(y.toFixed(1)),
-      r: Number((0.65 + rand() * 1.45).toFixed(2)),
-      color: dustPalette[Math.floor(rand() * dustPalette.length)],
-      opacity: Number((0.45 + rand() * 0.55).toFixed(2)),
-      delay: Number((rand() * 3.4).toFixed(2)),
-    });
+  if (soft) {
+    drawShape('rgba(186, 230, 253, 0.12)', 11);
+    drawShape('rgba(224, 242, 254, 0.2)', 6.5);
+    drawShape('rgba(255, 255, 255, 0.38)', 3.2);
+  } else {
+    drawShape('rgba(186, 230, 253, 0.18)', 6.5);
+    drawShape('rgba(224, 242, 254, 0.42)', 3.6);
+    drawShape('rgba(255, 255, 255, 0.94)', 1.9);
   }
 
-  const bokehOrbs: TreeBokeh[] = [];
-  const fills: ('cyan' | 'white' | 'violet')[] = ['cyan', 'white', 'cyan', 'violet', 'white'];
-  for (let i = 0; i < 32; i++) {
-    const t = 0.06 + Math.pow(rand(), 0.78) * 0.9;
-    const maxR = 8 + Math.pow(t, 0.92) * 112;
-    const x = cx + (rand() - 0.5) * 2 * maxR * 0.86;
-    const y = yTop + t * height + (rand() - 0.5) * 14;
-    bokehOrbs.push({
-      x: Number(x.toFixed(1)),
-      y: Number(y.toFixed(1)),
-      r: Number((3.6 + rand() * 5.8).toFixed(1)),
-      fillId: fills[i % fills.length],
-      opacity: Number((0.36 + rand() * 0.42).toFixed(2)),
-      delay: Number((rand() * 3.8).toFixed(2)),
-    });
-  }
-
-  const starFlares: TreeParticle[] = [
-    { x: 102, y: 128, r: 5.4, color: '#e0f2fe', opacity: 0.95, delay: 0.4 },
-    { x: 156, y: 104, r: 3.4, color: '#a5f3fc', opacity: 0.9, delay: 1.3 },
-    { x: 132, y: 132, r: 3.2, color: '#ffffff', opacity: 0.92, delay: 2.0 },
-    { x: 188, y: 164, r: 3.6, color: '#e0f2fe', opacity: 0.9, delay: 0.8 },
-    { x: 112, y: 186, r: 3.9, color: '#c4b5fd', opacity: 0.92, delay: 1.7 },
-    { x: 158, y: 210, r: 4.2, color: '#ffffff', opacity: 0.96, delay: 2.4 },
-    { x: 222, y: 234, r: 4.0, color: '#e0f2fe', opacity: 0.92, delay: 0.2 },
-    { x: 84, y: 248, r: 3.5, color: '#67e8f9', opacity: 0.88, delay: 1.5 },
-    { x: 138, y: 274, r: 4.6, color: '#ffffff', opacity: 0.96, delay: 2.8 },
-    { x: 196, y: 292, r: 3.6, color: '#a5f3fc', opacity: 0.9, delay: 1.0 },
-    { x: 256, y: 282, r: 3.4, color: '#e0f2fe', opacity: 0.86, delay: 0.6 },
-    { x: 102, y: 316, r: 4.4, color: '#e0f2fe', opacity: 0.95, delay: 1.9 },
-    { x: 174, y: 330, r: 3.8, color: '#ffffff', opacity: 0.92, delay: 2.2 },
-    { x: 238, y: 344, r: 4.2, color: '#f0abfc', opacity: 0.94, delay: 0.5 },
-    { x: 46, y: 382, r: 4.9, color: '#e0f2fe', opacity: 0.96, delay: 1.1 },
-    { x: 122, y: 374, r: 4.1, color: '#ffffff', opacity: 0.94, delay: 2.6 },
-    { x: 204, y: 382, r: 3.6, color: '#a5f3fc', opacity: 0.9, delay: 1.4 },
-    { x: 274, y: 368, r: 3.8, color: '#d8b4fe', opacity: 0.9, delay: 0.9 },
-  ];
-
-  return {
-    mainFront: main.frontSegments,
-    mainBack: main.backPaths,
-    accentFront: accent.frontSegments,
-    accentBack: accent.backPaths,
-    fairyDust,
-    bokehOrbs,
-    starFlares,
-  };
+  return c;
 }
 
-const TREE_DATA = buildOrganicTreeData();
+export function WinterBackground() {
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const flakeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const glCanvas = glCanvasRef.current;
+    const flakeCanvas = flakeCanvasRef.current;
+    if (!glCanvas || !flakeCanvas) return;
+
+    // --- 1. Ініціалізація WebGL шейдера ---
+    const gl = glCanvas.getContext('webgl', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'default',
+    });
+
+    let program: WebGLProgram | null = null;
+    let buffer: WebGLBuffer | null = null;
+    let vertShader: WebGLShader | null = null;
+    let fragShader: WebGLShader | null = null;
+    let uResLoc: WebGLUniformLocation | null = null;
+    let uTimeLoc: WebGLUniformLocation | null = null;
+    let contextLost = false;
+
+    if (gl) {
+      vertShader = compileShader(gl, gl.VERTEX_SHADER, BLIZZARD_VERT);
+      fragShader = compileShader(gl, gl.FRAGMENT_SHADER, BLIZZARD_FRAG);
+      if (vertShader && fragShader) {
+        const prog = gl.createProgram();
+        if (prog) {
+          gl.attachShader(prog, vertShader);
+          gl.attachShader(prog, fragShader);
+          gl.linkProgram(prog);
+          if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            program = prog;
+            gl.useProgram(program);
+
+            buffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+            gl.bufferData(
+              gl.ARRAY_BUFFER,
+              new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+              gl.STATIC_DRAW
+            );
+
+            const posLoc = gl.getAttribLocation(program, 'a_pos');
+            gl.enableVertexAttribArray(posLoc);
+            gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+            uResLoc = gl.getUniformLocation(program, 'u_res');
+            uTimeLoc = gl.getUniformLocation(program, 'u_time');
+          } else {
+            gl.deleteProgram(prog);
+          }
+        }
+      }
+    }
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+    };
+    glCanvas.addEventListener('webglcontextlost', onContextLost);
+    glCanvas.addEventListener('webglcontextrestored', onContextRestored);
+
+    // --- 2. Ініціалізація 2D-канвасу для чітких ажурних сніжинок ---
+    const ctx = flakeCanvas.getContext('2d');
+    const crispSprites = [
+      createCrystalSprite(0, false),
+      createCrystalSprite(1, false),
+      createCrystalSprite(2, false),
+    ];
+    const softSprites = [
+      createCrystalSprite(0, true),
+      createCrystalSprite(1, true),
+      createCrystalSprite(2, true),
+    ];
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+
+      // Рендеримо шейдер у ~0.68x — візуально ще шовковистіше і мінімум навантаження на GPU
+      const glScale = 0.68;
+      glCanvas.width = Math.max(1, Math.floor(width * glScale));
+      glCanvas.height = Math.max(1, Math.floor(height * glScale));
+      glCanvas.style.width = `${width}px`;
+      glCanvas.style.height = `${height}px`;
+      if (gl && !contextLost) {
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      }
+
+      if (ctx) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        flakeCanvas.width = Math.floor(width * dpr);
+        flakeCanvas.height = Math.floor(height * dpr);
+        flakeCanvas.style.width = `${width}px`;
+        flakeCanvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    };
+    resize();
+
+    const crystalCount = Math.min(16, Math.max(10, Math.floor(width / 120)));
+    const crystals: CrystalFlake[] = Array.from({ length: crystalCount }, (_, i) => {
+      const blurred = i % 3 === 1;
+      const size = blurred ? 18 + Math.random() * 18 : 14 + Math.random() * 18;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size,
+        variant: (i % 3) as 0 | 1 | 2,
+        blurred,
+        speedX: 14 + Math.random() * 24,
+        speedY: 14 + Math.random() * 22,
+        swayFreq: 0.4 + Math.random() * 0.65,
+        swayAmp: 12 + Math.random() * 22,
+        phase: Math.random() * Math.PI * 2,
+        opacity: blurred ? 0.22 + Math.random() * 0.18 : 0.34 + Math.random() * 0.28,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.55,
+      };
+    });
+
+    const renderFrame = (timeSec: number, dt: number) => {
+      if (gl && program && !contextLost) {
+        gl.useProgram(program);
+        gl.uniform2f(uResLoc, glCanvas.width, glCanvas.height);
+        gl.uniform1f(uTimeLoc, timeSec);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      if (ctx) {
+        ctx.clearRect(0, 0, width, height);
+        const globalWindX = 12 * Math.sin(timeSec * 0.16) + 8 * Math.cos(timeSec * 0.08 + 1.0);
+        for (const cr of crystals) {
+          const swayX = Math.sin(timeSec * cr.swayFreq + cr.phase) * cr.swayAmp;
+          cr.x += (cr.speedX + globalWindX + swayX) * dt;
+          cr.y += cr.speedY * dt;
+          cr.rot += cr.rotSpeed * dt;
+
+          if (cr.y > height + cr.size) {
+            cr.y = -cr.size - Math.random() * 40;
+            cr.x = Math.random() * width;
+          }
+          if (cr.x > width + cr.size + 20) cr.x = -cr.size;
+          else if (cr.x < -cr.size - 20) cr.x = width + cr.size;
+
+          const sprite = cr.blurred ? softSprites[cr.variant] : crispSprites[cr.variant];
+          ctx.save();
+          ctx.globalAlpha = cr.opacity;
+          ctx.translate(cr.x, cr.y);
+          ctx.rotate(cr.rot);
+          ctx.drawImage(sprite, -cr.size / 2, -cr.size / 2, cr.size, cr.size);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+      }
+    };
+
+    const handleResize = () => {
+      resize();
+      if (prefersReduced) renderFrame(14.0, 0);
+    };
+    window.addEventListener('resize', handleResize);
+
+    if (prefersReduced) {
+      renderFrame(14.0, 0);
+      return () => {
+        window.removeEventListener('resize', handleResize);
+        glCanvas.removeEventListener('webglcontextlost', onContextLost);
+        glCanvas.removeEventListener('webglcontextrestored', onContextRestored);
+        if (gl) {
+          if (buffer) gl.deleteBuffer(buffer);
+          if (program) gl.deleteProgram(program);
+          if (vertShader) gl.deleteShader(vertShader);
+          if (fragShader) gl.deleteShader(fragShader);
+        }
+      };
+    }
+
+    let rafId = 0;
+    let lastTs = performance.now();
+    const startTs = lastTs;
+
+    const tick = (now: number) => {
+      if (!document.hidden) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        renderFrame((now - startTs) / 1000 + 8.0, dt);
+      }
+      lastTs = now;
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleResize);
+      glCanvas.removeEventListener('webglcontextlost', onContextLost);
+      glCanvas.removeEventListener('webglcontextrestored', onContextRestored);
+      if (gl) {
+        if (buffer) gl.deleteBuffer(buffer);
+        if (program) gl.deleteProgram(program);
+        if (vertShader) gl.deleteShader(vertShader);
+        if (fragShader) gl.deleteShader(fragShader);
+      }
+    };
+  }, []);
+
+  return (
+    <>
+      <style>{`
+        @keyframes winter-sway {
+          0%, 100% { transform: rotate(-2.4deg); }
+          50% { transform: rotate(2.4deg); }
+        }
+        @keyframes winter-sway-alt {
+          0%, 100% { transform: rotate(2.2deg); }
+          50% { transform: rotate(-2.2deg); }
+        }
+        @keyframes winter-twinkle {
+          0%, 100% { opacity: 0.3; transform: scale(0.8); }
+          50% { opacity: 1; transform: scale(1.25); }
+        }
+        @keyframes winter-aura-breathe {
+          0%, 100% { opacity: 0.62; transform: scale(0.96); }
+          50% { opacity: 0.92; transform: scale(1.04); }
+        }
+        .winter-ornament-sway {
+          transform-origin: top center;
+          animation: winter-sway 5.2s ease-in-out infinite;
+        }
+        .winter-ornament-sway-alt {
+          transform-origin: top center;
+          animation: winter-sway-alt 6.1s ease-in-out infinite;
+        }
+        .winter-dot-twinkle {
+          animation: winter-twinkle 3.2s ease-in-out infinite;
+        }
+        .winter-tree-aura {
+          animation: winter-aura-breathe 4.6s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .winter-ornament-sway,
+          .winter-ornament-sway-alt,
+          .winter-dot-twinkle,
+          .winter-tree-aura {
+            animation: none !important;
+          }
+        }
+      `}</style>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0B0F19]"
+      >
+        <canvas ref={glCanvasRef} className="block w-full h-full" />
+        <canvas ref={flakeCanvasRef} className="absolute inset-0 block w-full h-full" />
+      </div>
+    </>
+  );
+}
 
 /* ============================================================================
- *  ПІДВІСНІ ПРИКРАСИ (з точкою кріплення рівно на грані картки)
+ *  3D-СНІГОВИЙ НАМЕТ + ЯЛИНКА, ЖОРСТКО ПРИВ'ЯЗАНІ ДО ФУТЕРА
+ * ========================================================================== */
+
+export function WinterSnowBank({
+  treePlacement = 'calendar',
+}: {
+  treePlacement?: TreePlacement;
+}) {
+  // Координати синхронізовані в одному aspect-[21/9] контейнері:
+  // auth -> геройський пагорб на 80%; calendar/admin -> правий край 91%
+  const isAuth = treePlacement === 'auth';
+  const showTree = treePlacement !== 'none';
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none select-none absolute inset-x-0 z-10 overflow-visible"
+      style={{
+        bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)',
+      }}
+    >
+      <div className="relative w-full aspect-[21/9]">
+        {/* Неонова ялинка — прикріплена точно в схил намету */}
+        {showTree && (
+          <div
+            className={
+              isAuth
+                ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-0'
+                : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-0'
+            }
+            style={{
+              left: isAuth ? '80%' : '91%',
+              bottom: isAuth ? '24.4%' : '20.6%',
+              width: isAuth ? '17.5%' : '16%',
+            }}
+          >
+            {/* М'яке живе сяйво позаду ялинки */}
+            <div
+              className="winter-tree-aura absolute inset-[6%_10%_12%_10%] rounded-full blur-[28px]"
+              style={{
+                background:
+                  'radial-gradient(ellipse 52% 58% at 50% 56%, rgba(103, 232, 249, 0.36) 0%, rgba(168, 85, 247, 0.2) 56%, transparent 78%)',
+              }}
+            />
+            {/* Рефлекс світла прямо на снігу під стовбуром */}
+            <div
+              className="absolute left-1/2 -translate-x-1/2 bottom-[2%] w-[78%] h-[12%] rounded-full blur-[12px]"
+              style={{
+                background:
+                  'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(224, 242, 254, 0.72) 0%, rgba(103, 232, 249, 0.32) 45%, transparent 78%)',
+              }}
+            />
+            <img
+              src="/winter/tree.png"
+              alt=""
+              draggable={false}
+              className="relative z-10 w-full h-full object-contain object-bottom block select-none"
+            />
+            {/* Делікатне мерехтіння іскор поверх ілюстрації */}
+            {TREE_SPARKLES.map((sp, i) => (
+              <span
+                key={i}
+                className="winter-dot-twinkle absolute z-20 rounded-full"
+                style={{
+                  left: sp.left,
+                  top: sp.top,
+                  width: sp.size,
+                  height: sp.size,
+                  backgroundColor: sp.color,
+                  animationDelay: sp.delay,
+                  boxShadow: `0 0 8px ${sp.color}`,
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Скульптурний 3D-намет снігу (трохи вище нижнього краю стовбура, щоб він природно сидів у снігу) */}
+        <img
+          src="/winter/snowbank.png"
+          alt=""
+          draggable={false}
+          className="relative z-10 w-full h-full object-contain object-bottom block select-none"
+          style={{
+            filter: 'drop-shadow(0 -6px 18px rgba(125, 211, 252, 0.22))',
+          }}
+        />
+
+        {/* Легкі іскринки на гребенях снігу */}
+        {SNOW_SPARKLES.map((s, idx) => (
+          <span
+            key={idx}
+            className="winter-dot-twinkle absolute z-20 rounded-full bg-white"
+            style={{
+              left: s.left,
+              bottom: s.bottom,
+              width: s.size,
+              height: s.size,
+              animationDelay: s.delay,
+              boxShadow: '0 0 7px rgba(224, 242, 254, 0.98)',
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Залишено порожнім для сумісності з VacationBooking.tsx / AdminDashboard.tsx:
+ * сама ялинка тепер рендериться всередині WinterSnowBank прямо на футері,
+ * тому друга (плаваюча) ялинка більше ніде не дублюється.
+ */
+export function GlowingWinterTree(_props?: { placement?: 'calendar' | 'admin' | 'auth' }) {
+  return null;
+}
+
+/* ============================================================================
+ *  ПІДВІСНІ ПРИКРАСИ КАРТОК + ІНІЙ ПО КУТАХ
  * ========================================================================== */
 
 function StringMountPin() {
@@ -625,1053 +1022,6 @@ function NorthStarOrnament({ size = 16 }: { size?: number }) {
   );
 }
 
-/* ============================================================================
- *  ФОНОВА ЗАВІРЮХА НА <canvas>:
- *  нечисленні хаотичні пориви з власним напрямком, вигином та циклом життя
- * ========================================================================== */
-
-function createCrystalSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasElement {
-  const size = 96;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const g = c.getContext('2d');
-  if (!g) return c;
-
-  const cx = size / 2;
-  const cy = size / 2;
-  const R = 36;
-
-  g.translate(cx, cy);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-
-  const drawShape = (strokeColor: string, lw: number) => {
-    g.strokeStyle = strokeColor;
-    g.lineWidth = lw;
-
-    for (let i = 0; i < 6; i++) {
-      g.save();
-      g.rotate((i * Math.PI) / 3);
-
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(0, -R);
-      g.stroke();
-
-      if (variant === 0) {
-        const branches: [number, number, number][] = [
-          [-R * 0.36, 9.5, 7],
-          [-R * 0.62, 11.5, 9],
-          [-R * 0.84, 6.2, 5.2],
-        ];
-        for (const [y, dx, dy] of branches) {
-          g.beginPath();
-          g.moveTo(-dx, y - dy);
-          g.lineTo(0, y);
-          g.lineTo(dx, y - dy);
-          g.stroke();
-        }
-      } else if (variant === 1) {
-        g.beginPath();
-        g.moveTo(-8, -R * 0.56);
-        g.lineTo(0, -R * 0.38);
-        g.lineTo(8, -R * 0.56);
-        g.moveTo(-11, -R * 0.82);
-        g.lineTo(0, -R * 0.64);
-        g.lineTo(11, -R * 0.82);
-        g.moveTo(-4.5, -R * 0.96);
-        g.lineTo(0, -R * 0.86);
-        g.lineTo(4.5, -R * 0.96);
-        g.stroke();
-      } else {
-        g.beginPath();
-        g.moveTo(-9, -R * 0.78);
-        g.lineTo(0, -R * 0.56);
-        g.lineTo(9, -R * 0.78);
-        g.moveTo(-6, -R * 0.52);
-        g.lineTo(0, -R * 0.32);
-        g.lineTo(6, -R * 0.52);
-        g.stroke();
-      }
-      g.restore();
-    }
-
-    if (variant !== 0) {
-      g.beginPath();
-      const hr = variant === 1 ? 8 : 11;
-      for (let i = 0; i <= 6; i++) {
-        const a = (i * Math.PI) / 3;
-        const px = Math.cos(a) * hr;
-        const py = Math.sin(a) * hr;
-        if (i === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
-      }
-      g.stroke();
-    }
-  };
-
-  if (soft) {
-    drawShape('rgba(186, 230, 253, 0.12)', 11);
-    drawShape('rgba(224, 242, 254, 0.2)', 6.5);
-    drawShape('rgba(255, 255, 255, 0.38)', 3.2);
-  } else {
-    drawShape('rgba(186, 230, 253, 0.18)', 6.5);
-    drawShape('rgba(224, 242, 254, 0.42)', 3.6);
-    drawShape('rgba(255, 255, 255, 0.94)', 1.9);
-  }
-
-  return c;
-}
-
-function createBokehSprite(): HTMLCanvasElement {
-  const size = 64;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  const rad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  rad.addColorStop(0, 'rgba(235, 246, 255, 0.92)');
-  rad.addColorStop(0.35, 'rgba(210, 234, 255, 0.58)');
-  rad.addColorStop(0.7, 'rgba(186, 230, 253, 0.18)');
-  rad.addColorStop(1, 'rgba(186, 230, 253, 0)');
-  g.fillStyle = rad;
-  g.fillRect(0, 0, size, size);
-  return c;
-}
-
-export function WinterBackground() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const crispSprites = [
-      createCrystalSprite(0, false),
-      createCrystalSprite(1, false),
-      createCrystalSprite(2, false),
-    ];
-    const softSprites = [
-      createCrystalSprite(0, true),
-      createCrystalSprite(1, true),
-      createCrystalSprite(2, true),
-    ];
-    const bokehSprite = createBokehSprite();
-
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-
-    // Дрібні сніжинки + м'яке боке із власною хаотичною траєкторією кожної частинки
-    const flakeCount = Math.min(115, Math.max(66, Math.floor(width / 15)));
-    const palette = ['#ffffff', '#e0f2fe', '#bae6fd', '#d6f0ff'];
-    const flakes: CanvasFlake[] = Array.from({ length: flakeCount }, (_, idx) => {
-      const roll = (idx * 37) % 100;
-      const layer: 0 | 1 | 2 = roll < 56 ? 0 : roll < 86 ? 1 : 2;
-      const r =
-        layer === 0
-          ? 0.85 + Math.random() * 1.1
-          : layer === 1
-          ? 1.7 + Math.random() * 1.4
-          : 7 + Math.random() * 13;
-      return {
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r,
-        layer,
-        speedY: layer === 0 ? 12 + Math.random() * 16 : layer === 1 ? 22 + Math.random() * 24 : 30 + Math.random() * 22,
-        driftX: (Math.random() - 0.35) * (layer === 0 ? 28 : layer === 1 ? 42 : 48),
-        turbFreq: 0.45 + Math.random() * 1.25,
-        turbAmp: 8 + Math.random() * (layer === 2 ? 24 : 18),
-        phase: Math.random() * Math.PI * 2,
-        opacity:
-          layer === 0
-            ? 0.25 + Math.random() * 0.28
-            : layer === 1
-            ? 0.34 + Math.random() * 0.34
-            : 0.06 + Math.random() * 0.09,
-        tint: palette[idx % palette.length],
-      };
-    });
-
-    // Помітні ажурні сніжинки (10–14 шт — без перенасичення, різний розмір і обертання)
-    const crystalCount = Math.min(14, Math.max(9, Math.floor(width / 135)));
-    const crystals: CrystalFlake[] = Array.from({ length: crystalCount }, (_, i) => {
-      const blurred = i % 3 === 1;
-      const size = blurred ? 18 + Math.random() * 18 : 13 + Math.random() * 18;
-      return {
-        x: Math.random() * width,
-        y: Math.random() * height,
-        size,
-        variant: (i % 3) as 0 | 1 | 2,
-        blurred,
-        speedX: (Math.random() - 0.3) * 34,
-        speedY: 13 + Math.random() * 21,
-        swayFreq: 0.38 + Math.random() * 0.68,
-        swayAmp: 12 + Math.random() * 22,
-        phase: Math.random() * Math.PI * 2,
-        opacity: blurred ? 0.22 + Math.random() * 0.18 : 0.34 + Math.random() * 0.28,
-        rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.55,
-      };
-    });
-
-    // Лише 3 автономні пориви хуртовини з різними кутами, напрямками й паузами!
-    const createGust = (initialDelay: number, prewarm = false): WindGust => {
-      const goingRight = Math.random() > 0.28; // переважно вітер зліва, але часто зустрічні пориви
-      const angleBase = goingRight
-        ? -0.58 + Math.random() * 0.96 // від -33° (вгору) до +22° (вниз)
-        : Math.PI - 0.45 + Math.random() * 0.9; // зустрічний діагональний порив
-      const speed = 26 + Math.random() * 38;
-      const duration = 6.5 + Math.random() * 6.5;
-      const length = 340 + Math.random() * 360;
-      const curveSign = Math.random() > 0.5 ? 1 : -1;
-      return {
-        active: prewarm,
-        cooldown: initialDelay,
-        age: prewarm ? duration * (0.2 + Math.random() * 0.5) : 0,
-        duration,
-        startX: width * (0.05 + Math.random() * 0.9),
-        startY: height * (0.1 + Math.random() * 0.8),
-        vx: Math.cos(angleBase) * speed,
-        vy: Math.sin(angleBase) * speed + (Math.random() - 0.5) * 14,
-        angle: angleBase,
-        length,
-        baseWidth: 46 + Math.random() * 58,
-        curveAmp: curveSign * (28 + Math.random() * 68),
-        curlFreq: 0.75 + Math.random() * 1.15,
-        turbSpeed: 0.45 + Math.random() * 0.8,
-        turbPhase: Math.random() * Math.PI * 2,
-        opacity: 0.042 + Math.random() * 0.036,
-        wispOffset: (Math.random() - 0.5) * 26,
-        dust: Array.from({ length: 14 }, () => ({
-          t: 0.08 + Math.random() * 0.84,
-          offset: (Math.random() - 0.5) * 58,
-          r: 0.75 + Math.random() * 1.25,
-          alpha: 0.16 + Math.random() * 0.22,
-          phase: Math.random() * Math.PI * 2,
-        })),
-      };
-    };
-
-    const gusts: WindGust[] = [
-      createGust(0, true),
-      createGust(1.8 + Math.random() * 2.2, false),
-      createGust(4.2 + Math.random() * 3.5, false),
-    ];
-
-    // Плавне малювання завихреного пориву із природним звуженням на обох кінцях
-    const drawChaoticGust = (g: WindGust, timeSec: number) => {
-      const progress = g.age / g.duration;
-      const env = Math.pow(Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI), 1.4);
-      if (env <= 0.01) return;
-
-      const cosA = Math.cos(g.angle);
-      const sinA = Math.sin(g.angle);
-      const nx = -sinA; // нормаль до напрямку вітру
-      const ny = cosA;
-
-      const segs = 18;
-      const samplePoint = (t: number, lateralShift: number, phaseShift: number) => {
-        const s = (t - 0.5) * g.length;
-        // S-подібна природна хвиля + жива турбулентність у часі
-        const curl =
-          Math.sin(t * Math.PI * 2 * g.curlFreq + g.turbPhase + phaseShift) * g.curveAmp +
-          Math.cos(t * Math.PI * 3.1 - timeSec * g.turbSpeed + g.turbPhase) * (g.curveAmp * 0.28);
-        const totalN = curl + lateralShift;
-        return {
-          x: g.startX + cosA * s + nx * totalN,
-          y: g.startY + sinA * s + ny * totalN,
-        };
-      };
-
-      const drawTaperedPass = (lateralShift: number, phaseShift: number, widthMult: number, alphaMult: number) => {
-        const pts = [];
-        for (let i = 0; i <= segs; i++) {
-          pts.push(samplePoint(i / segs, lateralShift, phaseShift));
-        }
-        ctx.lineCap = 'round';
-        for (let i = 0; i < segs; i++) {
-          const tm = (i + 0.5) / segs;
-          const taper = Math.pow(Math.sin(tm * Math.PI), 1.15);
-          const a = g.opacity * env * alphaMult * taper;
-          if (a < 0.002) continue;
-          ctx.strokeStyle = `rgba(218,239,255,${a.toFixed(4)})`;
-          ctx.lineWidth = Math.max(1.5, g.baseWidth * widthMult * (0.28 + taper * 0.85));
-          ctx.beginPath();
-          ctx.moveTo(pts[i].x, pts[i].y);
-          ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
-          ctx.stroke();
-        }
-      };
-
-      // Широка м'яка вуаль + зміщене розщеплене пасмо (без гострих струн!)
-      drawTaperedPass(0, 0, 1.0, 0.72);
-      drawTaperedPass(g.wispOffset, 0.7, 0.52, 0.56);
-
-      // Розсіяна сніжна курява всередині самого вихору
-      for (const sp of g.dust) {
-        const p = samplePoint(sp.t, sp.offset + Math.sin(timeSec * 1.1 + sp.phase) * 8, 0);
-        const tw = 0.55 + 0.45 * Math.sin(timeSec * 2.1 + sp.phase);
-        const a = sp.alpha * env * tw;
-        if (a < 0.01) continue;
-        ctx.fillStyle = `rgba(224,242,254,${a.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, sp.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    };
-
-    const drawFrame = (timeSec: number, dt: number) => {
-      ctx.clearRect(0, 0, width, height);
-
-      // Змінний у часі атмосферний вітер (плавно крутить і послаблюється)
-      const globalWindX = 14 * Math.sin(timeSec * 0.14) + 9 * Math.cos(timeSec * 0.07 + 1.1);
-      const globalWindY = 4 * Math.sin(timeSec * 0.19 + 0.5);
-
-      // 1. Автономні хаотичні пориви хуртовини
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      for (let i = 0; i < gusts.length; i++) {
-        const g = gusts[i];
-        if (!g.active) {
-          g.cooldown -= dt;
-          if (g.cooldown <= 0) {
-            gusts[i] = createGust(0, true);
-            gusts[i].age = 0;
-          }
-          continue;
-        }
-        g.age += dt;
-        g.startX += (g.vx + Math.sin(timeSec * 0.4 + g.turbPhase) * 14) * dt;
-        g.startY += (g.vy + Math.cos(timeSec * 0.35 + g.turbPhase) * 10) * dt;
-
-        drawChaoticGust(g, timeSec);
-
-        if (g.age >= g.duration) {
-          gusts[i] = createGust(1.6 + Math.random() * 3.8, false);
-        }
-      }
-      ctx.restore();
-
-      // 2. Снігові крупинки та боке з індивідуальною турбулентністю
-      for (const f of flakes) {
-        const swayX = Math.sin(timeSec * f.turbFreq + f.phase) * f.turbAmp;
-        const eddyY = Math.cos(timeSec * (f.turbFreq * 0.7) + f.phase) * 5;
-        f.x += (f.driftX + globalWindX * (f.layer === 0 ? 0.5 : 1) + swayX) * dt;
-        f.y += Math.max(8, f.speedY + globalWindY + eddyY) * dt;
-
-        if (f.y > height + f.r * 2 + 10) {
-          f.y = -f.r * 2 - Math.random() * 26;
-          f.x = Math.random() * width;
-        }
-        if (f.x > width + f.r * 2 + 30) f.x = -f.r * 2 - 15;
-        else if (f.x < -f.r * 2 - 30) f.x = width + f.r * 2 + 15;
-
-        if (f.layer === 2) {
-          ctx.globalAlpha = f.opacity;
-          ctx.drawImage(bokehSprite, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
-        } else {
-          ctx.globalAlpha = f.opacity;
-          ctx.fillStyle = f.tint;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // 3. Ажурні сніжинки (вільно кружляють у потоках повітря)
-      for (const cr of crystals) {
-        const swayX = Math.sin(timeSec * cr.swayFreq + cr.phase) * cr.swayAmp;
-        cr.x += (cr.speedX + globalWindX * 0.85 + swayX) * dt;
-        cr.y += cr.speedY * dt;
-        cr.rot += cr.rotSpeed * dt;
-
-        if (cr.y > height + cr.size) {
-          cr.y = -cr.size - Math.random() * 40;
-          cr.x = Math.random() * width;
-        }
-        if (cr.x > width + cr.size + 20) cr.x = -cr.size;
-        else if (cr.x < -cr.size - 20) cr.x = width + cr.size;
-
-        const sprite = cr.blurred ? softSprites[cr.variant] : crispSprites[cr.variant];
-        ctx.save();
-        ctx.globalAlpha = cr.opacity;
-        ctx.translate(cr.x, cr.y);
-        ctx.rotate(cr.rot);
-        ctx.drawImage(sprite, -cr.size / 2, -cr.size / 2, cr.size, cr.size);
-        ctx.restore();
-      }
-      ctx.globalAlpha = 1;
-    };
-
-    const handleResize = () => {
-      resize();
-      if (prefersReduced) drawFrame(0, 0);
-    };
-
-    if (prefersReduced) {
-      drawFrame(0, 0);
-      window.addEventListener('resize', handleResize);
-      return () => window.removeEventListener('resize', handleResize);
-    }
-
-    let rafId = 0;
-    let lastTs = performance.now();
-    const startTs = lastTs;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      drawFrame((now - startTs) / 1000, dt);
-      rafId = requestAnimationFrame(tick);
-    };
-
-    window.addEventListener('resize', handleResize);
-    rafId = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
-
-  return (
-    <>
-      <style>{`
-        @keyframes winter-sway {
-          0%, 100% { transform: rotate(-2.4deg); }
-          50% { transform: rotate(2.4deg); }
-        }
-        @keyframes winter-sway-alt {
-          0%, 100% { transform: rotate(2.2deg); }
-          50% { transform: rotate(-2.2deg); }
-        }
-        @keyframes winter-twinkle {
-          0%, 100% { opacity: 0.34; transform: scale(0.84); }
-          50% { opacity: 1; transform: scale(1.18); }
-        }
-        @keyframes winter-ribbon-breathe {
-          0%, 100% { opacity: 0.9; }
-          50% { opacity: 1; }
-        }
-        @keyframes winter-star-pulse {
-          0%, 100% { opacity: 0.92; transform: scale(0.96); }
-          50% { opacity: 1; transform: scale(1.06); }
-        }
-        @keyframes winter-ground-mist {
-          0% { transform: translate3d(-12%, 0, 0); }
-          100% { transform: translate3d(12%, 0, 0); }
-        }
-        .winter-ornament-sway {
-          transform-origin: top center;
-          animation: winter-sway 5.2s ease-in-out infinite;
-        }
-        .winter-ornament-sway-alt {
-          transform-origin: top center;
-          animation: winter-sway-alt 6.1s ease-in-out infinite;
-        }
-        .winter-svg-twinkle {
-          transform-box: fill-box;
-          transform-origin: center;
-          animation: winter-twinkle 3.2s ease-in-out infinite;
-        }
-        .winter-dot-twinkle {
-          animation: winter-twinkle 3.4s ease-in-out infinite;
-        }
-        .winter-tree-star {
-          transform-box: fill-box;
-          transform-origin: center;
-          animation: winter-star-pulse 3.6s ease-in-out infinite;
-        }
-        .winter-ground-mist-layer {
-          animation: winter-ground-mist 22s ease-in-out infinite alternate;
-        }
-        /* Календар: до 1619px стоїть під правою карткою */
-        .winter-tree-slot-calendar {
-          display: none;
-          pointer-events: none;
-          user-select: none;
-        }
-        @media (min-width: 1280px) {
-          .winter-tree-slot-calendar {
-            display: flex;
-            justify-content: center;
-            margin-top: auto;
-            padding-top: 2rem;
-          }
-          .winter-tree-slot-calendar > svg {
-            width: min(100%, 260px);
-            max-height: 52vh;
-            height: auto;
-          }
-        }
-        /* Тімлідська: до 1619px схована */
-        .winter-tree-slot-admin {
-          display: none;
-          pointer-events: none;
-          user-select: none;
-        }
-        /* Сторінка входу/реєстрації: видно вже з 1024px праворуч від форми */
-        .winter-tree-slot-auth {
-          display: none;
-          pointer-events: none;
-          user-select: none;
-        }
-        @media (min-width: 1024px) {
-          .winter-tree-slot-auth {
-            display: flex;
-            position: fixed;
-            right: 16px;
-            bottom: 82px;
-            z-index: 32;
-          }
-          .winter-tree-slot-auth > svg {
-            width: 215px;
-            max-height: 56vh;
-            height: auto;
-          }
-        }
-        @media (min-width: 1280px) {
-          .winter-tree-slot-auth {
-            right: 26px;
-            bottom: 78px;
-          }
-          .winter-tree-slot-auth > svg {
-            width: 255px;
-            max-height: 60vh;
-          }
-        }
-        /* Єдиний збільшений розмір і точна посадка на пагорбі для широких екранів */
-        @media (min-width: 1620px) {
-          .winter-tree-slot-calendar,
-          .winter-tree-slot-admin,
-          .winter-tree-slot-auth {
-            display: flex;
-            position: fixed;
-            right: 10px;
-            bottom: 79px;
-            margin-top: 0;
-            padding-top: 0;
-            z-index: 32;
-          }
-          .winter-tree-slot-calendar > svg,
-          .winter-tree-slot-admin > svg,
-          .winter-tree-slot-auth > svg {
-            width: 245px;
-            max-height: 58vh;
-            height: auto;
-          }
-        }
-        @media (min-width: 1780px) {
-          .winter-tree-slot-calendar,
-          .winter-tree-slot-admin,
-          .winter-tree-slot-auth {
-            right: 16px;
-            bottom: 75px;
-          }
-          .winter-tree-slot-calendar > svg,
-          .winter-tree-slot-admin > svg,
-          .winter-tree-slot-auth > svg {
-            width: 286px;
-            max-height: 62vh;
-          }
-        }
-        @media (min-width: 1920px) {
-          .winter-tree-slot-calendar,
-          .winter-tree-slot-admin,
-          .winter-tree-slot-auth {
-            right: 22px;
-            bottom: 72px;
-          }
-          .winter-tree-slot-calendar > svg,
-          .winter-tree-slot-admin > svg,
-          .winter-tree-slot-auth > svg {
-            width: 324px;
-            max-height: 66vh;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .winter-ornament-sway,
-          .winter-ornament-sway-alt,
-          .winter-svg-twinkle,
-          .winter-dot-twinkle,
-          .winter-tree-star,
-          .winter-ribbon-anim,
-          .winter-ground-mist-layer {
-            animation: none !important;
-          }
-        }
-      `}</style>
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-        style={{
-          background:
-            'radial-gradient(ellipse 68% 42% at 50% 0%, rgba(34, 211, 238, 0.085) 0%, transparent 72%), radial-gradient(ellipse 46% 45% at 8% 85%, rgba(99, 102, 241, 0.06) 0%, transparent 70%), radial-gradient(ellipse 52% 48% at 92% 76%, rgba(56, 189, 248, 0.1) 0%, transparent 70%)',
-        }}
-      >
-        <canvas ref={canvasRef} className="block w-full h-full" />
-      </div>
-    </>
-  );
-}
-
-/* ============================================================================
- *  ОБ'ЄМНИЙ 3D-СНІГОВИЙ НАМЕТ НАД ФУТЕРОМ (із глибоким рельєфом і тінями)
- * ========================================================================== */
-
-export function WinterSnowBank() {
-  const uid = useId().replace(/:/g, '');
-  const backGradId = `bankBack-${uid}`;
-  const midLeftGradId = `bankMidLeft-${uid}`;
-  const heroHillId = `bankHero-${uid}`;
-  const frontSweepId = `bankFront-${uid}`;
-  const shadowFoldId = `bankFold-${uid}`;
-  const valleyShadeId = `bankValley-${uid}`;
-  const treeGlowId = `bankTreeGlow-${uid}`;
-  const crestHighlightId = `bankCrest-${uid}`;
-  const softBlurId = `bankBlur-${uid}`;
-
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none select-none absolute bottom-full inset-x-0 h-[132px] overflow-visible z-20 -mb-px"
-    >
-      {/* Легка димка над снігом */}
-      <div className="absolute inset-x-0 bottom-0 h-[150px] overflow-hidden">
-        <div
-          className="winter-ground-mist-layer absolute bottom-[18px] -left-[16%] w-[132%] h-[96px] blur-[22px]"
-          style={{
-            background:
-              'radial-gradient(ellipse 28% 80% at 15% 88%, rgba(224,242,254,0.28) 0%, transparent 74%), radial-gradient(ellipse 32% 78% at 54% 92%, rgba(165,243,252,0.16) 0%, transparent 72%), radial-gradient(ellipse 28% 90% at 88% 82%, rgba(186,230,253,0.42) 0%, transparent 72%)',
-          }}
-        />
-      </div>
-
-      {/* М'яке світіння під ялинкою на правому пагорбі */}
-      <div
-        className="hidden lg:block absolute bottom-[26px] right-[-18px] w-[460px] h-[126px] rounded-full blur-[30px]"
-        style={{
-          background:
-            'radial-gradient(ellipse 56% 52% at 56% 62%, rgba(240, 249, 255, 0.62) 0%, rgba(103, 232, 249, 0.28) 44%, transparent 78%)',
-        }}
-      />
-
-      <svg
-        viewBox="0 0 1440 132"
-        preserveAspectRatio="none"
-        className="absolute bottom-0 inset-x-0 w-full h-[132px]"
-      >
-        <defs>
-          {/* Далекий прохолодний горизонт */}
-          <linearGradient id={backGradId} x1="0" y1="36" x2="0" y2="132" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#d8e9f8" stopOpacity="0.48" />
-            <stop offset="48%" stopColor="#7da0c4" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#3f5d7d" stopOpacity="0.58" />
-          </linearGradient>
-
-          {/* Лівий об'ємний замет */}
-          <linearGradient id={midLeftGradId} x1="120" y1="42" x2="360" y2="132" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
-            <stop offset="28%" stopColor="#dcebf9" stopOpacity="0.94" />
-            <stop offset="68%" stopColor="#8baecc" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#587b9e" stopOpacity="0.96" />
-          </linearGradient>
-
-          {/* Високий яскравий 3D-пагорб праворуч під ялинкою */}
-          <radialGradient id={heroHillId} cx="68%" cy="18%" r="72%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="26%" stopColor="#eef7ff" />
-            <stop offset="58%" stopColor="#a7c7e2" />
-            <stop offset="86%" stopColor="#6c8fb3" />
-            <stop offset="100%" stopColor="#4c6b8c" />
-          </radialGradient>
-
-          {/* Передня гладка хвиля снігу по всій ширині */}
-          <linearGradient id={frontSweepId} x1="0" y1="68" x2="0" y2="132" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="24%" stopColor="#edf6fe" />
-            <stop offset="60%" stopColor="#a8c6e0" />
-            <stop offset="100%" stopColor="#6386ab" />
-          </linearGradient>
-
-          {/* Холодні діагональні тіні, що ліплять 3D-рельєф */}
-          <linearGradient id={shadowFoldId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#476687" stopOpacity="0.58" />
-            <stop offset="55%" stopColor="#6588ad" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#dcebfb" stopOpacity="0" />
-          </linearGradient>
-
-          <linearGradient id={valleyShadeId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3c5a7a" stopOpacity="0.52" />
-            <stop offset="65%" stopColor="#5b7ea1" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#b9d4ec" stopOpacity="0" />
-          </linearGradient>
-
-          {/* Яскравий рефлекс від ялинки на самому вершку схилу */}
-          <radialGradient id={treeGlowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
-            <stop offset="40%" stopColor="#e0f7ff" stopOpacity="0.68" />
-            <stop offset="78%" stopColor="#a5f3fc" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#7dd3fc" stopOpacity="0" />
-          </radialGradient>
-
-          {/* Світіння крайки гребенів */}
-          <linearGradient id={crestHighlightId} x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.92" />
-            <stop offset="22%" stopColor="#dceefb" stopOpacity="0.78" />
-            <stop offset="50%" stopColor="#ffffff" stopOpacity="0.9" />
-            <stop offset="86%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="100%" stopColor="#ecfeff" stopOpacity="0.95" />
-          </linearGradient>
-
-          <filter id={softBlurId} x="-5%" y="-20%" width="110%" height="140%">
-            <feGaussianBlur stdDeviation="5.5" />
-          </filter>
-        </defs>
-
-        {/* 1. Дальній туманний рельєф */}
-        <path
-          d="M0 132 L0 64 C95 48, 225 56, 365 82 C485 104, 625 90, 775 76 C915 62, 1020 82, 1145 72 C1260 62, 1345 48, 1440 60 L1440 132 Z"
-          fill={`url(#${backGradId})`}
-        />
-
-        {/* 2. Лівий об'ємний пагорб */}
-        <path
-          d="M0 132 L0 60 C85 52, 175 56, 275 74 C365 90, 445 102, 545 106 L545 132 Z"
-          fill={`url(#${midLeftGradId})`}
-        />
-        {/* Тінь під лівим схилом */}
-        <path
-          d="M0 98 C90 78, 185 78, 295 96 C360 107, 410 116, 480 124 L0 132 Z"
-          fill={`url(#${shadowFoldId})`}
-          filter={`url(#${softBlurId})`}
-          opacity="0.72"
-        />
-
-        {/* 3. Геройський 3D-пагорб праворуч під ялинкою */}
-        <path
-          d="M840 132 C945 112, 1030 92, 1120 74 C1195 59, 1255 54, 1315 58 C1372 62, 1412 68, 1440 72 L1440 132 Z"
-          fill={`url(#${heroHillId})`}
-        />
-        {/* Глибока бічна тінь на лівому схилі правого пагорба */}
-        <path
-          d="M880 126 C975 108, 1065 88, 1158 84 C1198 82, 1218 98, 1145 114 C1050 128, 960 132, 880 132 Z"
-          fill={`url(#${valleyShadeId})`}
-          filter={`url(#${softBlurId})`}
-        />
-
-        {/* 4. Скульптурна передня хвиля по всій ширині */}
-        <path
-          d="M0 132 L0 74 C98 78, 210 70, 325 88 C435 106, 545 108, 665 92 C785 76, 895 88, 1015 86 C1115 84, 1195 62, 1285 62 C1352 62, 1404 70, 1440 76 L1440 132 Z"
-          fill={`url(#${frontSweepId})`}
-        />
-
-        {/* 5. М'які перехресні тіньові западини для справжнього 3D-об'єму */}
-        <path
-          d="M160 132 C245 108, 355 96, 485 110 C560 118, 645 118, 745 106 C650 124, 530 132, 405 132 Z"
-          fill={`url(#${shadowFoldId})`}
-          filter={`url(#${softBlurId})`}
-          opacity="0.82"
-        />
-        <path
-          d="M685 132 C785 108, 895 94, 1045 102 C1125 106, 1195 118, 1270 132 Z"
-          fill={`url(#${valleyShadeId})`}
-          filter={`url(#${softBlurId})`}
-          opacity="0.65"
-        />
-        {/* Яскрава світлова пляма від сяйва ялинки прямо на гребені */}
-        <ellipse cx="1290" cy="68" rx="142" ry="30" fill={`url(#${treeGlowId})`} />
-
-        {/* 6. Тонкий кристалічно-білий блік уздовж верхнього ребра */}
-        <path
-          d="M0 74 C98 78, 210 70, 325 88 C435 106, 545 108, 665 92 C785 76, 895 88, 1015 86 C1115 84, 1195 62, 1285 62 C1352 62, 1404 70, 1440 76"
-          stroke={`url(#${crestHighlightId})`}
-          strokeWidth="2.4"
-          fill="none"
-        />
-        <path
-          d="M0 60 C85 52, 175 56, 275 74"
-          stroke="#ffffff"
-          strokeOpacity="0.62"
-          strokeWidth="1.6"
-          fill="none"
-        />
-        <path
-          d="M1135 72 C1210 56, 1265 54, 1325 58 C1375 62, 1412 68, 1440 72"
-          stroke="#ffffff"
-          strokeOpacity="0.88"
-          strokeWidth="1.8"
-          fill="none"
-        />
-
-        {/* 7. М'яка глибока синя тінь біля самої підніжки футера (дає відчуття маси й краю) */}
-        <rect x="0" y="121" width="1440" height="11" fill="#4f7093" opacity="0.24" />
-      </svg>
-
-      {BANK_SPARKLES.map((s, idx) => (
-        <span
-          key={idx}
-          className="winter-dot-twinkle absolute rounded-full bg-white"
-          style={{
-            left: s.left,
-            bottom: s.bottom,
-            width: s.size,
-            height: s.size,
-            animationDelay: s.delay,
-            boxShadow: '0 0 7px rgba(224, 242, 254, 0.98)',
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/* ============================================================================
- *  СВІТЛОВА ЯЛИНКА (календар, тімлідська та сторінка входу/реєстрації)
- * ========================================================================== */
-
-export function GlowingWinterTree({
-  placement = 'calendar',
-}: {
-  placement?: 'calendar' | 'admin' | 'auth';
-}) {
-  const uid = useId().replace(/:/g, '');
-  const auraCoreId = `treeAuraCore-${uid}`;
-  const auraLowId = `treeAuraLow-${uid}`;
-  const auraNeckId = `treeAuraNeck-${uid}`;
-  const bokehCyanId = `treeBokehCyan-${uid}`;
-  const bokehWhiteId = `treeBokehWhite-${uid}`;
-  const bokehVioletId = `treeBokehViolet-${uid}`;
-  const starHaloId = `treeStarHalo-${uid}`;
-  const basePoolId = `treeBasePool-${uid}`;
-  const trunkId = `treeTrunk-${uid}`;
-  const blurSoftId = `treeBlurSoft-${uid}`;
-  const blurWideId = `treeBlurWide-${uid}`;
-
-  const slotClass =
-    placement === 'admin'
-      ? 'winter-tree-slot-admin'
-      : placement === 'auth'
-      ? 'winter-tree-slot-auth'
-      : 'winter-tree-slot-calendar';
-
-  return (
-    <div aria-hidden="true" className={slotClass}>
-      <svg viewBox="0 0 320 460" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <radialGradient id={auraNeckId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#67e8f9" stopOpacity="0.46" />
-            <stop offset="48%" stopColor="#22d3ee" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={auraCoreId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.34" />
-            <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.2" />
-            <stop offset="78%" stopColor="#6366f1" stopOpacity="0.1" />
-            <stop offset="100%" stopColor="#3b0764" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={auraLowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.36" />
-            <stop offset="48%" stopColor="#818cf8" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#4c1d95" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={bokehCyanId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-            <stop offset="32%" stopColor="#67e8f9" stopOpacity="0.72" />
-            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={bokehWhiteId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="36%" stopColor="#e0f2fe" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#bae6fd" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={bokehVioletId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fdf4ff" stopOpacity="0.95" />
-            <stop offset="35%" stopColor="#c084fc" stopOpacity="0.68" />
-            <stop offset="100%" stopColor="#7e22ce" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={trunkId} x1="138" y1="388" x2="182" y2="430" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="45%" stopColor="#334155" />
-            <stop offset="100%" stopColor="#1e293b" />
-          </linearGradient>
-          <radialGradient id={starHaloId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="26%" stopColor="#a5f3fc" stopOpacity="0.76" />
-            <stop offset="60%" stopColor="#38bdf8" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={basePoolId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
-            <stop offset="34%" stopColor="#a5f3fc" stopOpacity="0.52" />
-            <stop offset="66%" stopColor="#818cf8" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-          </radialGradient>
-          <filter id={blurSoftId} x="-35%" y="-35%" width="170%" height="170%">
-            <feGaussianBlur stdDeviation="3.2" />
-          </filter>
-          <filter id={blurWideId} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="8" />
-          </filter>
-        </defs>
-
-        <ellipse cx="160" cy="146" rx="44" ry="52" fill={`url(#${auraNeckId})`} />
-        <ellipse cx="160" cy="248" rx="92" ry="96" fill={`url(#${auraCoreId})`} />
-        <ellipse cx="160" cy="340" rx="132" ry="66" fill={`url(#${auraLowId})`} />
-
-        {/* Світловий рефлекс і контактна тінь прямо під стовбуром на снігу */}
-        <ellipse cx="160" cy="431" rx="118" ry="23" fill={`url(#${basePoolId})`} />
-        <ellipse cx="160" cy="431" rx="36" ry="7" fill="#475569" opacity="0.34" />
-
-        {/* Природний вигнутий темний стовбур */}
-        <path
-          d="M 150 388 C 149 405, 144 418, 134 429 Q 160 434 186 429 C 176 418, 171 405, 170 388 Z"
-          fill={`url(#${trunkId})`}
-        />
-        <path d="M 150 390 C 149 405, 144 418, 134 429" stroke="#bae6fd" strokeWidth="0.9" strokeOpacity="0.48" fill="none" />
-        <path d="M 170 390 C 171 405, 176 418, 186 429" stroke="#c4b5fd" strokeWidth="0.9" strokeOpacity="0.48" fill="none" />
-
-        {/* Задні витки спіралі */}
-        <g strokeLinecap="round" fill="none">
-          {TREE_DATA.mainBack.map((d, idx) => (
-            <path key={`mb-${idx}`} d={d} stroke="#818cf8" strokeWidth="3.2" opacity="0.34" />
-          ))}
-          {TREE_DATA.accentBack.map((d, idx) => (
-            <path key={`ab-${idx}`} d={d} stroke="#67e8f9" strokeWidth="1.6" opacity="0.24" />
-          ))}
-        </g>
-
-        {/* Боке всередині силуету */}
-        <g>
-          {TREE_DATA.bokehOrbs.map((b, idx) => {
-            const fid =
-              b.fillId === 'cyan' ? bokehCyanId : b.fillId === 'violet' ? bokehVioletId : bokehWhiteId;
-            return (
-              <circle
-                key={`bk-${idx}`}
-                className="winter-svg-twinkle"
-                cx={b.x}
-                cy={b.y}
-                r={b.r}
-                fill={`url(#${fid})`}
-                style={{ opacity: b.opacity, animationDelay: `${b.delay}s` }}
-              />
-            );
-          })}
-        </g>
-
-        {/* Широке неонове сяйво */}
-        <g filter={`url(#${blurWideId})`} strokeLinecap="round" fill="none" opacity="0.62">
-          {TREE_DATA.mainFront.map((seg, idx) => (
-            <path key={`fw-${idx}`} d={seg.d} stroke={seg.glowColor} strokeWidth={seg.glowWidth} />
-          ))}
-          {TREE_DATA.accentFront.map((seg, idx) => (
-            <path key={`aw-${idx}`} d={seg.d} stroke={seg.glowColor} strokeWidth={seg.glowWidth} />
-          ))}
-        </g>
-
-        {/* Середній неон + біла серцевина */}
-        <g
-          className="winter-ribbon-anim"
-          strokeLinecap="round"
-          fill="none"
-          style={{ animation: 'winter-ribbon-breathe 4.4s ease-in-out infinite' }}
-        >
-          <g filter={`url(#${blurSoftId})`}>
-            {TREE_DATA.mainFront.map((seg, idx) => (
-              <path key={`fm-${idx}`} d={seg.d} stroke={seg.color} strokeWidth={seg.midWidth} opacity={seg.opacity} />
-            ))}
-            {TREE_DATA.accentFront.map((seg, idx) => (
-              <path key={`am-${idx}`} d={seg.d} stroke={seg.color} strokeWidth={seg.midWidth} opacity={seg.opacity} />
-            ))}
-          </g>
-          {TREE_DATA.mainFront.map((seg, idx) => (
-            <path key={`fc-${idx}`} d={seg.d} stroke="#ffffff" strokeWidth={seg.coreWidth} opacity="0.92" />
-          ))}
-          {TREE_DATA.accentFront.map((seg, idx) => (
-            <path key={`ac-${idx}`} d={seg.d} stroke="#f8fafc" strokeWidth={seg.coreWidth} opacity="0.82" />
-          ))}
-        </g>
-
-        {/* Зоряний пил */}
-        {TREE_DATA.fairyDust.map((p, idx) => (
-          <circle
-            key={`fd-${idx}`}
-            className="winter-svg-twinkle"
-            cx={p.x}
-            cy={p.y}
-            r={p.r}
-            fill={p.color}
-            style={{ opacity: p.opacity, animationDelay: `${p.delay}s` }}
-          />
-        ))}
-
-        {/* Гострі 4-променеві іскри */}
-        {TREE_DATA.starFlares.map((s, idx) => (
-          <g key={`sf-${idx}`} className="winter-svg-twinkle" style={{ animationDelay: `${s.delay}s` }}>
-            <circle cx={s.x} cy={s.y} r={s.r * 1.45} fill={s.color} opacity="0.22" />
-            <path
-              d={`M${s.x} ${s.y - s.r * 2.2} L${s.x + s.r * 0.38} ${s.y - s.r * 0.38} L${s.x + s.r * 2.2} ${s.y} L${s.x + s.r * 0.38} ${s.y + s.r * 0.38} L${s.x} ${s.y + s.r * 2.2} L${s.x - s.r * 0.38} ${s.y + s.r * 0.38} L${s.x - s.r * 2.2} ${s.y} L${s.x - s.r * 0.38} ${s.y - s.r * 0.38} Z`}
-              fill={s.color}
-              opacity={s.opacity}
-              style={{ filter: `drop-shadow(0 0 3px ${s.color})` }}
-            />
-          </g>
-        ))}
-
-        {/* Гранована 8-променева зірка */}
-        <circle cx="160" cy="54" r="46" fill={`url(#${starHaloId})`} />
-        <g className="winter-tree-star">
-          <path d="M160 54 L138 30 L160 44 Z" fill="#e0f2fe" opacity="0.92" />
-          <path d="M160 54 L138 30 L149 54 Z" fill="#7dd3fc" opacity="0.78" />
-          <path d="M160 54 L182 30 L171 54 Z" fill="#e0f2fe" opacity="0.92" />
-          <path d="M160 54 L182 30 L160 44 Z" fill="#7dd3fc" opacity="0.76" />
-          <path d="M160 54 L182 78 L160 64 Z" fill="#bae6fd" opacity="0.88" />
-          <path d="M160 54 L182 78 L171 54 Z" fill="#38bdf8" opacity="0.72" />
-          <path d="M160 54 L138 78 L149 54 Z" fill="#bae6fd" opacity="0.88" />
-          <path d="M160 54 L138 78 L160 64 Z" fill="#38bdf8" opacity="0.72" />
-
-          <path d="M160 10 L160 54 L152.5 46.5 Z" fill="#ffffff" />
-          <path d="M160 10 L167.5 46.5 L160 54 Z" fill="#7dd3fc" opacity="0.9" />
-          <path d="M160 102 L160 54 L167.5 61.5 Z" fill="#bae6fd" />
-          <path d="M160 102 L152.5 61.5 L160 54 Z" fill="#ffffff" opacity="0.95" />
-          <path d="M116 54 L160 54 L152.5 46.5 Z" fill="#e0f2fe" />
-          <path d="M116 54 L152.5 61.5 L160 54 Z" fill="#7dd3fc" opacity="0.88" />
-          <path d="M204 54 L160 54 L167.5 61.5 Z" fill="#7dd3fc" opacity="0.9" />
-          <path d="M204 54 L167.5 46.5 L160 54 Z" fill="#ffffff" />
-
-          <circle cx="160" cy="54" r="6" fill="#ffffff" style={{ filter: 'drop-shadow(0 0 8px rgba(255,255,255,0.98))' }} />
-        </g>
-      </svg>
-    </div>
-  );
-}
-
-/* ============================================================================
- *  ІНІЙ ПО КУТАХ + ПРИКРАСИ (margin: 0 гарантує посадку рівно на грань картки)
- * ========================================================================== */
-
 function FrostCornerPattern({ flip = false }: { flip?: boolean }) {
   return (
     <svg
@@ -1744,7 +1094,6 @@ export function FrostedCardOverlay({
         <FrostCornerPattern flip />
       </div>
 
-      {/* balanceLeft / leads */}
       {(variant === 'balanceLeft' || variant === 'leads') && (
         <div
           aria-hidden="true"
@@ -1769,7 +1118,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* balanceRight / whitelist */}
       {(variant === 'balanceRight' || variant === 'whitelist') && (
         <div
           aria-hidden="true"
@@ -1794,7 +1142,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* employees */}
       {variant === 'employees' && (
         <div
           aria-hidden="true"
@@ -1824,7 +1171,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* requests: примусовий margin: 0 ігнорує space-y-* на батьківському блоці */}
       {variant === 'requests' && (
         <div
           aria-hidden="true"
@@ -1859,7 +1205,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* auth: компактні прикраси зверху (не перекривають вкладки) + срібні/фіолетові кульки під карткою */}
       {variant === 'auth' && (
         <>
           <div
@@ -1922,7 +1267,6 @@ export function FrostedCardOverlay({
         </>
       )}
 
-      {/* calendar bottom-left */}
       {variant === 'calendar' && (
         <div
           aria-hidden="true"
@@ -1937,7 +1281,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* form top-right */}
       {variant === 'form' && (
         <div
           aria-hidden="true"
