@@ -9,6 +9,8 @@ import {
   isRequestLocked,
   VacationRequest,
 } from '../lib/vacationRules';
+import { useWinterSeason } from '../lib/winterSeason';
+import { FrostedCardOverlay, GlowingWinterTree } from './WinterTheme';
 
 interface VacationBookingProps {
   user: { email: string; fullName: string; hireDate: string };
@@ -18,6 +20,7 @@ interface VacationBookingProps {
 }
 
 export default function VacationBooking({ user, requests, onAddRequest, onCancelRequest }: VacationBookingProps) {
+  const isWinter = useWinterSeason();
   const [selectedYear, setSelectedYear] = useState(2027);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -158,41 +161,48 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-          <div className="text-2xl font-black text-indigo-400 mb-0.5">
-            {balances.remainingAnnual} <span className="text-sm font-normal text-slate-400">/ {balances.annualCap} дн.</span>
-          </div>
-          <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Річний баланс відпустки</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            Використано за {selectedYear} рік: <span className="text-slate-200 font-semibold">{balances.usedDays} дн.</span>
+        <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+          {isWinter && <FrostedCardOverlay variant="balanceLeft" />}
+          <div className="relative z-10">
+            <div className="text-2xl font-black text-indigo-400 mb-0.5">
+              {balances.remainingAnnual} <span className="text-sm font-normal text-slate-400">/ {balances.annualCap} дн.</span>
+            </div>
+            <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Річний баланс відпустки</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              Використано за {selectedYear} рік: <span className="text-slate-200 font-semibold">{balances.usedDays} дн.</span>
+            </div>
           </div>
         </div>
 
-        <div className="p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-          {selectedMonthInfo ? (
-            <>
-              <div className="text-2xl font-black text-cyan-400 mb-0.5">
-                {selectedMonthInfo.available} дн. <span className="text-sm font-normal text-slate-400">/ {selectedMonthInfo.monthCap} дн.</span>
-              </div>
-              <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">
-                Доступно для бронювання ({selectedMonthInfo.monthName})
-              </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
-                Накопичено до кінця місяця: {selectedMonthInfo.monthCap} дн. (вже використано: {selectedMonthInfo.usedUpToMonth} дн.)
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="text-2xl font-black text-cyan-400 mb-0.5">+2 дн. / міс.</div>
-              <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Накопичення днів відпустки</div>
-            </>
-          )}
+        <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+          {isWinter && <FrostedCardOverlay variant="balanceRight" />}
+          <div className="relative z-10">
+            {selectedMonthInfo ? (
+              <>
+                <div className="text-2xl font-black text-cyan-400 mb-0.5">
+                  {selectedMonthInfo.available} дн. <span className="text-sm font-normal text-slate-400">/ {selectedMonthInfo.monthCap} дн.</span>
+                </div>
+                <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">
+                  Доступно для бронювання ({selectedMonthInfo.monthName})
+                </div>
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  Накопичено до кінця місяця: {selectedMonthInfo.monthCap} дн. (вже використано: {selectedMonthInfo.usedUpToMonth} дн.)
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-2xl font-black text-cyan-400 mb-0.5">+2 дн. / міс.</div>
+                <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Накопичення днів відпустки</div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
       <div className="flex flex-col xl:flex-row gap-4 items-start">
-        <div className="flex-1 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
-          <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
+        <div className="relative z-10 flex-1 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
+          {isWinter && <FrostedCardOverlay variant="calendar" />}
+          <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
             <div className="flex items-center gap-3">
               <h3 className="text-base font-extrabold text-white">Календар відпусток</h3>
               <select
@@ -219,7 +229,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {months.map((mName, mIdx) => {
               const isLocked = isMonthLocked(selectedYear, mIdx + 1);
               const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
@@ -291,67 +301,73 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
         </div>
 
         <div className="w-full xl:w-[340px] flex-shrink-0 space-y-4">
-          <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
-            <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
+          <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
+            {isWinter && (
+              <FrostedCardOverlay variant="form" hangBottom={activeMyRequests.length === 0} />
+            )}
+            <div className="relative z-10">
+              <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Початок</label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Кінець</label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
-                />
-              </div>
-
-              {daysRequested > 0 && (
-                <div className="px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-[11px] text-slate-300 flex justify-between items-center">
-                  <span>Обрано днів:</span>
-                  <span className="font-bold text-cyan-400">{daysRequested} дн.</span>
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">Початок</label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
+                    required
+                  />
                 </div>
-              )}
-
-              {errorMessage && (
-                <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-[11px] rounded-xl font-medium">
-                  {errorMessage}
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">Кінець</label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
+                  />
                 </div>
-              )}
 
-              {successMessage && (
-                <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-[11px] rounded-xl font-medium">
-                  {successMessage}
-                </div>
-              )}
+                {daysRequested > 0 && (
+                  <div className="px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-[11px] text-slate-300 flex justify-between items-center">
+                    <span>Обрано днів:</span>
+                    <span className="font-bold text-cyan-400">{daysRequested} дн.</span>
+                  </div>
+                )}
 
-              <button
-                type="submit"
-                disabled={balances.remainingAnnual === 0}
-                className={`w-full py-2.5 font-bold text-xs rounded-xl border transition duration-150 ${
-                  balances.remainingAnnual === 0
-                    ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
-                    : 'bg-[#1E2A45] hover:bg-slate-700 text-white border-slate-600/50'
-                }`}
-              >
-                {balances.remainingAnnual === 0 ? 'Річний ліміт днів вичерпано' : 'Подати'}
-              </button>
-            </form>
+                {errorMessage && (
+                  <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-[11px] rounded-xl font-medium">
+                    {errorMessage}
+                  </div>
+                )}
+
+                {successMessage && (
+                  <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-[11px] rounded-xl font-medium">
+                    {successMessage}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={balances.remainingAnnual === 0}
+                  className={`w-full py-2.5 font-bold text-xs rounded-xl border transition duration-150 ${
+                    balances.remainingAnnual === 0
+                      ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
+                      : 'bg-[#1E2A45] hover:bg-slate-700 text-white border-slate-600/50'
+                  }`}
+                >
+                  {balances.remainingAnnual === 0 ? 'Річний ліміт днів вичерпано' : 'Подати'}
+                </button>
+              </form>
+            </div>
           </div>
 
           {activeMyRequests.length > 0 && (
-            <div className="bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
-              <div className="space-y-2">
+            <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
+              {isWinter && <FrostedCardOverlay variant="myRequests" hangBottom />}
+              <h4 className="relative z-10 text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
+              <div className="relative z-10 space-y-2">
                 {activeMyRequests.map((req) => {
                   const isLockedByLead = Boolean(req.locked_by_lead);
                   const isLockedByDeadline = isRequestLocked(req.start_date, req.end_date);
@@ -408,6 +424,8 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               </div>
             </div>
           )}
+
+          {isWinter && <GlowingWinterTree />}
         </div>
       </div>
     </div>

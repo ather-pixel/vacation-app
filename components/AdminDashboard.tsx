@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { VacationRequest } from '../lib/vacationRules';
+import { useWinterSeason } from '../lib/winterSeason';
+import { SnowCapOverlay } from './WinterTheme';
 
 const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';
 
@@ -46,6 +48,7 @@ export default function AdminDashboard({
   onResetUserPassword,
   onToggleLockRequest,
 }: AdminDashboardProps) {
+  const isWinter = useWinterSeason();
   const [newLeadEmail, setNewLeadEmail] = useState('');
   const [newAllowedEmail, setNewAllowedEmail] = useState('');
   const [rejectComment, setRejectComment] = useState<{ [key: string]: string }>({});
@@ -123,7 +126,8 @@ export default function AdminDashboard({
     <div className="space-y-6">
       {/* 1. Управління Тімлідами та Дозволеними поштами для реєстрації */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+        <div className={`relative p-5 ${isWinter ? 'pt-6' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl`}>
+          {isWinter && <SnowCapOverlay />}
           <h3 className="text-base font-bold text-white mb-1">Управління Тімлідами</h3>
           <p className="text-xs text-slate-400 mb-4">Вкажіть email співробітника для надання прав погодження</p>
 
@@ -169,7 +173,8 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+        <div className={`relative p-5 ${isWinter ? 'pt-6' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl`}>
+          {isWinter && <SnowCapOverlay />}
           <h3 className="text-base font-bold text-white mb-1">Дозволені email для реєстрації</h3>
           <p className="text-xs text-slate-400 mb-4">Зареєструватися на порталі можуть лише пошти з цього списку</p>
 
@@ -219,7 +224,8 @@ export default function AdminDashboard({
       </div>
 
       {/* 2. Зареєстровані співробітники */}
-      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+      <div className={`relative p-5 ${isWinter ? 'pt-6' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl`}>
+        {isWinter && <SnowCapOverlay wide />}
         <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
         <p className="text-xs text-slate-400 mb-4">Керування датою найму, скиданням пароля та акаунтами</p>
 
@@ -338,7 +344,8 @@ export default function AdminDashboard({
       </div>
 
       {/* 3. Управління відпустками */}
-      <div className="p-5 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl space-y-4">
+      <div className={`relative p-5 ${isWinter ? 'pt-6' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl space-y-4`}>
+        {isWinter && <SnowCapOverlay wide />}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#1E2A45] pb-3">
           <h3 className="text-base font-bold text-white">Управління відпустками</h3>
 

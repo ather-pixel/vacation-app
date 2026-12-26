@@ -1,5 +1,7 @@
 'use client';
 
+import { useWinterSeason } from '../lib/winterSeason';
+import { WinterBackground } from '../components/WinterTheme';
 import React, { useState, useEffect } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
@@ -12,6 +14,7 @@ interface RegisteredUser {
 }
 
 export default function Home() {
+  const isWinter = useWinterSeason();
   const [isLoaded, setIsLoaded] = useState(false);
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [leadEmails, setLeadEmails] = useState<string[]>([]);
@@ -325,8 +328,10 @@ export default function Home() {
 
   if (!user) {
     return (
-      <main className="min-h-screen bg-[#0B0F19] flex flex-col items-center justify-between p-4">
-        <div className="w-full max-w-md my-auto p-8 bg-[#101726] border border-[#1E2A45] rounded-3xl shadow-2xl space-y-6">
+      <main className="relative min-h-screen bg-[#0B0F19] flex flex-col items-center justify-between p-4 overflow-x-clip">
+        {isWinter && <WinterBackground />}
+
+        <div className="relative z-10 w-full max-w-md my-auto p-8 bg-[#101726] border border-[#1E2A45] rounded-3xl shadow-2xl space-y-6">
           <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
             <button
               type="button"
@@ -431,7 +436,7 @@ export default function Home() {
           </form>
         </div>
 
-        <footer className="py-2 text-center text-[11px] font-mono">
+        <footer className="relative z-10 py-2 text-center text-[11px] font-mono">
           <span className="text-cyan-400 font-semibold">{buildName}</span>
         </footer>
       </main>
@@ -439,8 +444,10 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col justify-between">
-      <div>
+    <main className="relative min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col justify-between overflow-x-clip">
+      {isWinter && <WinterBackground />}
+
+      <div className="relative z-10">
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
           <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
             <div className="flex items-center">
@@ -614,7 +621,7 @@ export default function Home() {
         </div>
       </div>
 
-      <footer className="py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono">
+      <footer className="relative z-10 py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono">
         <span className="text-cyan-400 font-semibold">{buildName}</span>
       </footer>
     </main>
