@@ -5,8 +5,8 @@ import {
   WinterSnowBank,
   FrostedCardOverlay,
 } from '../components/WinterTheme';
-import { useWinterSeason } from '../lib/winterSeason';
-import React, { useState, useEffect } from 'react';
+import { useWinterSeasonToggle } from '../lib/winterSeason';
+import React, { useState, useEffect, useMemo } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
 import { VacationRequest } from '../lib/vacationRules';
@@ -17,8 +17,27 @@ interface RegisteredUser {
   hireDate: string;
 }
 
+function BrandTitle({ className = 'text-base sm:text-lg' }: { className?: string }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span
+        aria-hidden="true"
+        className="w-7 h-7 rounded-xl bg-cyan-400/10 border border-cyan-300/25 flex items-center justify-center text-sm shadow-[0_0_16px_rgba(103,232,249,0.18)] shrink-0"
+      >
+        🗓️
+      </span>
+      <h1 className={`${className} font-black tracking-tight text-white`}>
+        Графіки{' '}
+        <span className="bg-gradient-to-r from-cyan-100 via-cyan-300 to-violet-300 bg-clip-text text-transparent">
+          та відпустки
+        </span>
+      </h1>
+    </div>
+  );
+}
+
 export default function Home() {
-  const isWinter = useWinterSeason();
+  const { isWinter, toggleWinter } = useWinterSeasonToggle();
   const [isLoaded, setIsLoaded] = useState(false);
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [leadEmails, setLeadEmails] = useState<string[]>([]);
@@ -50,6 +69,11 @@ export default function Home() {
   const commitMessage = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0]?.trim();
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
   const buildName = commitMessage || commitHash || 'Beta 0.6.7';
+
+  const pendingCount = useMemo(
+    () => requests.filter((r) => r.status === 'pending').length,
+    [requests]
+  );
 
   const resetClientSession = () => {
     setUser(null);
@@ -335,6 +359,19 @@ export default function Home() {
       <main className="relative min-h-screen bg-[#0B0F19] flex flex-col justify-between overflow-x-clip">
         {isWinter && <WinterBackground />}
 
+        <button
+          type="button"
+          onClick={toggleWinter}
+          title={isWinter ? 'Вимкнути зимову тему' : 'Увімкнути зимову тему'}
+          className={`fixed top-4 right-4 z-40 px-3 py-1.5 rounded-full text-xs font-bold border transition backdrop-blur-md ${
+            isWinter
+              ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 hover:bg-cyan-500/30'
+              : 'bg-[#101726]/85 text-slate-300 border-[#1E2A45] hover:text-cyan-300'
+          }`}
+        >
+          ❄️ {isWinter ? 'Зима' : 'Оф'}
+        </button>
+
         <div className="relative z-20 w-full flex-1 flex items-center justify-center p-4 pt-8 pb-40 sm:pb-44 lg:pb-52">
           <div className="relative w-full max-w-md p-8 bg-[#101726]/95 border border-[#1E2A45] rounded-3xl shadow-2xl">
             {isWinter && <FrostedCardOverlay variant="auth" />}
@@ -358,10 +395,12 @@ export default function Home() {
               </div>
 
               <div>
-                <h2 className="text-xl font-black text-white">
-                  {authMode === 'login' ? 'Графіки та відпустки' : 'Реєстрація співробітника'}
-                </h2>
-                <p className="text-xs text-slate-400 mt-1">
+                {authMode === 'login' ? (
+                  <BrandTitle className="text-lg sm:text-xl" />
+                ) : (
+                  <h2 className="text-xl font-black text-white">Реєстрація співробітника</h2>
+                )}
+                <p className="text-xs text-slate-400 mt-1.5">
                   {authMode === 'login'
                     ? 'Введіть дані для входу в акаунт'
                     : 'Реєстрація доступна для пошт, доданих Тімлідом'}
@@ -463,13 +502,23 @@ export default function Home() {
       <div className="relative z-20">
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
           <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-            <div className="flex items-center">
-              <div className="text-base font-black text-white">Графіки та відпустки</div>
-            </div>
+            <BrandTitle />
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span className="text-xs font-bold text-slate-200">
                 {user.fullName} ({user.email})
               </span>
+              <button
+                type="button"
+                onClick={toggleWinter}
+                title={isWinter ? 'Вимкнути зимову тему' : 'Увімкнути зимову тему'}
+                className={`px-3 py-1 rounded-full text-xs font-bold border transition shrink-0 ${
+                  isWinter
+                    ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 hover:bg-cyan-500/30'
+                    : 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:text-cyan-300'
+                }`}
+              >
+                ❄️ {isWinter ? 'Зима' : 'Оф'}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -477,7 +526,7 @@ export default function Home() {
                   setSecurityError(null);
                   setSecuritySuccess(null);
                 }}
-                className={`px-3 py-1 rounded-full text-xs font-bold border transition ${
+                className={`px-3 py-1 rounded-full text-xs font-bold border transition shrink-0 ${
                   showSecurityPanel
                     ? 'bg-cyan-500 text-slate-950 border-cyan-400'
                     : 'bg-[#0B0F19] hover:bg-slate-800 text-cyan-300 border-[#1E2A45]'
@@ -488,7 +537,7 @@ export default function Home() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3 py-1 bg-rose-950 hover:bg-rose-900 text-rose-300 rounded-full text-xs font-bold border border-rose-800 transition"
+                className="px-3 py-1 bg-rose-950 hover:bg-rose-900 text-rose-300 rounded-full text-xs font-bold border border-rose-800 transition shrink-0"
               >
                 Вийти
               </button>
@@ -585,52 +634,63 @@ export default function Home() {
 
         <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-36 sm:pb-44 lg:pb-52 xl:pb-56 space-y-6">
           {isLead && (
-            <div className="flex gap-2 border-b border-[#1E2A45] pb-4">
+            <div className="flex flex-wrap gap-2 border-b border-[#1E2A45] pb-4">
               <button
                 onClick={() => setActiveTab('booking')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold ${
-                  activeTab === 'booking' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400'
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+                  activeTab === 'booking' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
                 }`}
               >
                 👁️ Календар відпусток
               </button>
               <button
                 onClick={() => setActiveTab('admin')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold ${
-                  activeTab === 'admin' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400'
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-2 ${
+                  activeTab === 'admin' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
                 }`}
               >
-                ⚙️ До Тімлідської (Погодження)
+                <span>⚙️ До Тімлідської (Погодження)</span>
+                {pendingCount > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                      activeTab === 'admin' ? 'bg-slate-950 text-cyan-300' : 'bg-cyan-500/20 text-cyan-300'
+                    }`}
+                  >
+                    {pendingCount}
+                  </span>
+                )}
               </button>
             </div>
           )}
 
-          {activeTab === 'booking' || !isLead ? (
-            <VacationBooking
-              user={user}
-              requests={requests}
-              onAddRequest={handleAddRequest}
-              onCancelRequest={handleCancelOrDeleteRequest}
-            />
-          ) : (
-            <AdminDashboard
-              requests={requests}
-              registeredUsers={registeredUsers}
-              leadEmails={leadEmails}
-              allowedEmails={allowedEmails}
-              onApprove={handleApprove}
-              onReject={handleReject}
-              onDeleteRequest={handleCancelOrDeleteRequest}
-              onGrantLeadRole={handleGrantLeadRole}
-              onRemoveLeadRole={handleRemoveLeadRole}
-              onAddAllowedEmail={handleAddAllowedEmail}
-              onRemoveAllowedEmail={handleRemoveAllowedEmail}
-              onDeleteUser={handleDeleteUser}
-              onUpdateUserHireDate={handleUpdateUserHireDate}
-              onResetUserPassword={handleResetUserPassword}
-              onToggleLockRequest={handleToggleLockRequest}
-            />
-          )}
+          <div key={activeTab === 'booking' || !isLead ? 'booking' : 'admin'} className="winter-tab-enter">
+            {activeTab === 'booking' || !isLead ? (
+              <VacationBooking
+                user={user}
+                requests={requests}
+                onAddRequest={handleAddRequest}
+                onCancelRequest={handleCancelOrDeleteRequest}
+              />
+            ) : (
+              <AdminDashboard
+                requests={requests}
+                registeredUsers={registeredUsers}
+                leadEmails={leadEmails}
+                allowedEmails={allowedEmails}
+                onApprove={handleApprove}
+                onReject={handleReject}
+                onDeleteRequest={handleCancelOrDeleteRequest}
+                onGrantLeadRole={handleGrantLeadRole}
+                onRemoveLeadRole={handleRemoveLeadRole}
+                onAddAllowedEmail={handleAddAllowedEmail}
+                onRemoveAllowedEmail={handleRemoveAllowedEmail}
+                onDeleteUser={handleDeleteUser}
+                onUpdateUserHireDate={handleUpdateUserHireDate}
+                onResetUserPassword={handleResetUserPassword}
+                onToggleLockRequest={handleToggleLockRequest}
+              />
+            )}
+          </div>
         </div>
       </div>
 
