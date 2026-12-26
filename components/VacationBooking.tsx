@@ -199,7 +199,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
         </div>
       </div>
 
-      <div className="flex flex-col xl:flex-row gap-4 items-start">
+      <div className="flex flex-col xl:flex-row gap-4 xl:items-stretch">
         <div className="relative z-10 flex-1 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
           {isWinter && <FrostedCardOverlay variant="calendar" />}
           <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
@@ -300,7 +300,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
           </div>
         </div>
 
-        <div className="w-full xl:w-[340px] flex-shrink-0 space-y-4">
+        <div className="w-full xl:w-[340px] flex-shrink-0 flex flex-col gap-4">
           <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
             {isWinter && (
               <FrostedCardOverlay variant="form" hangBottom={activeMyRequests.length === 0} />

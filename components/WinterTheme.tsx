@@ -15,6 +15,24 @@ interface SnowFlakeConfig {
   shape: 'dot' | 'crystal';
 }
 
+interface BlizzardStreakConfig {
+  id: number;
+  left: string;
+  top: string;
+  width: number;
+  length: number;
+  opacity: number;
+  duration: number;
+  delay: number;
+}
+
+interface SnowSparkleDot {
+  left: string;
+  bottom: string;
+  size: number;
+  delay: string;
+}
+
 const SNOW_PARTICLES: SnowFlakeConfig[] = [
   { id: 1, left: '3%', size: 6, opacity: 0.48, duration: 19, delay: -2, blur: 1, color: '#ffffff', anim: 'a', shape: 'dot' },
   { id: 2, left: '6%', size: 15, opacity: 0.36, duration: 28, delay: -11, blur: 0, color: '#bae6fd', anim: 'b', shape: 'crystal' },
@@ -56,6 +74,49 @@ const SNOW_PARTICLES: SnowFlakeConfig[] = [
   { id: 38, left: '2%', size: 11, opacity: 0.22, duration: 26, delay: -20, blur: 2, color: '#a5f3fc', anim: 'b', shape: 'dot' },
   { id: 39, left: '96%', size: 5.5, opacity: 0.36, duration: 18, delay: -1, blur: 1, color: '#ffffff', anim: 'a', shape: 'dot' },
   { id: 40, left: '12%', size: 2, opacity: 0.54, duration: 15, delay: -22, blur: 0, color: '#ffffff', anim: 'c', shape: 'dot' },
+];
+
+// Діагональні пориви хуртовини на фоні
+const BLIZZARD_STREAKS: BlizzardStreakConfig[] = [
+  { id: 1, left: '-8%', top: '8%', width: 1.5, length: 24, opacity: 0.26, duration: 4.8, delay: -0.6 },
+  { id: 2, left: '-4%', top: '26%', width: 2, length: 16, opacity: 0.2, duration: 6.2, delay: -2.4 },
+  { id: 3, left: '4%', top: '-12%', width: 1.5, length: 28, opacity: 0.28, duration: 5.1, delay: -1.8 },
+  { id: 4, left: '11%', top: '-6%', width: 1.5, length: 20, opacity: 0.18, duration: 7.4, delay: -3.5 },
+  { id: 5, left: '16%', top: '-15%', width: 2, length: 26, opacity: 0.22, duration: 5.6, delay: -0.9 },
+  { id: 6, left: '23%', top: '-8%', width: 1, length: 18, opacity: 0.3, duration: 4.2, delay: -2.9 },
+  { id: 7, left: '29%', top: '-18%', width: 1.5, length: 30, opacity: 0.22, duration: 6.4, delay: -4.2 },
+  { id: 8, left: '36%', top: '-10%', width: 1.5, length: 19, opacity: 0.25, duration: 5.3, delay: -1.3 },
+  { id: 9, left: '44%', top: '-16%', width: 2, length: 22, opacity: 0.18, duration: 7.1, delay: -5.4 },
+  { id: 10, left: '51%', top: '-9%', width: 1.5, length: 25, opacity: 0.27, duration: 4.6, delay: -0.4 },
+  { id: 11, left: '58%', top: '-14%', width: 1, length: 16, opacity: 0.22, duration: 6.8, delay: -3.1 },
+  { id: 12, left: '64%', top: '-6%', width: 1.5, length: 27, opacity: 0.29, duration: 5.0, delay: -2.2 },
+  { id: 13, left: '72%', top: '-17%', width: 2, length: 21, opacity: 0.19, duration: 6.5, delay: -4.7 },
+  { id: 14, left: '79%', top: '-11%', width: 1.5, length: 29, opacity: 0.24, duration: 4.9, delay: -1.6 },
+  { id: 15, left: '85%', top: '-7%', width: 1, length: 17, opacity: 0.3, duration: 4.4, delay: -3.8 },
+  { id: 16, left: '-12%', top: '46%', width: 1.5, length: 22, opacity: 0.21, duration: 5.8, delay: -2.6 },
+  { id: 17, left: '-6%', top: '64%', width: 2, length: 18, opacity: 0.18, duration: 6.9, delay: -0.8 },
+  { id: 18, left: '1%', top: '34%', width: 1.5, length: 25, opacity: 0.22, duration: 5.2, delay: -4.1 },
+  { id: 19, left: '33%', top: '-20%', width: 1, length: 15, opacity: 0.26, duration: 4.3, delay: -2.0 },
+  { id: 20, left: '47%', top: '-12%', width: 1.5, length: 26, opacity: 0.2, duration: 6.1, delay: -5.1 },
+  { id: 21, left: '68%', top: '-15%', width: 1.5, length: 20, opacity: 0.25, duration: 4.7, delay: -1.1 },
+  { id: 22, left: '88%', top: '-18%', width: 2, length: 24, opacity: 0.2, duration: 5.9, delay: -3.3 },
+  { id: 23, left: '-10%', top: '18%', width: 1, length: 20, opacity: 0.28, duration: 4.5, delay: -1.5 },
+  { id: 24, left: '19%', top: '-14%', width: 1.5, length: 23, opacity: 0.21, duration: 6.7, delay: -4.4 },
+];
+
+const BANK_SPARKLES: SnowSparkleDot[] = [
+  { left: '4%', bottom: '18px', size: 2.5, delay: '0.3s' },
+  { left: '11%', bottom: '25px', size: 3, delay: '1.8s' },
+  { left: '19%', bottom: '14px', size: 2, delay: '0.9s' },
+  { left: '27%', bottom: '21px', size: 3, delay: '2.5s' },
+  { left: '35%', bottom: '12px', size: 2.5, delay: '1.2s' },
+  { left: '44%', bottom: '22px', size: 2.5, delay: '0.4s' },
+  { left: '53%', bottom: '16px', size: 3, delay: '2.1s' },
+  { left: '62%', bottom: '24px', size: 2, delay: '1.5s' },
+  { left: '70%', bottom: '14px', size: 3, delay: '0.7s' },
+  { left: '78%', bottom: '20px', size: 2.5, delay: '2.8s' },
+  { left: '86%', bottom: '26px', size: 3, delay: '1.1s' },
+  { left: '94%', bottom: '19px', size: 2.5, delay: '0.2s' },
 ];
 
 const TREE_SPARKLES: { x: number; y: number; r: number; delay: number; color: string; star?: boolean }[] = [
@@ -187,7 +248,7 @@ function GlassBauble({
 }
 
 /**
- * Загальний фон зі снігом і CSS-анімаціями (для обох розділів порталу)
+ * Загальний фон зі снігом і діагональною хуртовиною (для обох розділів і входу)
  */
 export function WinterBackground() {
   return (
@@ -195,19 +256,41 @@ export function WinterBackground() {
       <style>{`
         @keyframes winter-snow-fall-a {
           0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
-          50% { transform: translate3d(22px, 50vh, 0) rotate(90deg); }
-          100% { transform: translate3d(-14px, 112vh, 0) rotate(180deg); }
+          50% { transform: translate3d(26px, 50vh, 0) rotate(90deg); }
+          100% { transform: translate3d(-16px, 112vh, 0) rotate(180deg); }
         }
         @keyframes winter-snow-fall-b {
           0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
           50% { transform: translate3d(-24px, 50vh, 0) rotate(-100deg); }
-          100% { transform: translate3d(16px, 112vh, 0) rotate(-200deg); }
+          100% { transform: translate3d(18px, 112vh, 0) rotate(-200deg); }
         }
         @keyframes winter-snow-fall-c {
           0% { transform: translate3d(0, -10vh, 0); }
-          35% { transform: translate3d(16px, 35vh, 0); }
+          35% { transform: translate3d(18px, 35vh, 0); }
           70% { transform: translate3d(-18px, 75vh, 0); }
-          100% { transform: translate3d(6px, 112vh, 0); }
+          100% { transform: translate3d(8px, 112vh, 0); }
+        }
+        @keyframes winter-blizzard-streak {
+          0% { transform: translate3d(-12vw, -12vh, 0) rotate(-26deg); }
+          100% { transform: translate3d(52vw, 118vh, 0) rotate(-26deg); }
+        }
+        @keyframes winter-gust-sweep {
+          0% { transform: translate3d(-45%, -8%, 0) skewX(-22deg); opacity: 0; }
+          18% { opacity: 1; }
+          82% { opacity: 0.9; }
+          100% { transform: translate3d(145%, 16%, 0) skewX(-22deg); opacity: 0; }
+        }
+        @keyframes winter-ground-mist {
+          0% { transform: translate3d(-25%, 0, 0); }
+          100% { transform: translate3d(25%, 0, 0); }
+        }
+        @keyframes winter-snowbank-grow-back {
+          0% { transform: scaleY(0.58); }
+          100% { transform: scaleY(1); }
+        }
+        @keyframes winter-snowbank-grow-front {
+          0% { transform: scaleY(0.45); }
+          100% { transform: scaleY(1); }
         }
         @keyframes winter-sway {
           0%, 100% { transform: rotate(-2.5deg); }
@@ -246,55 +329,103 @@ export function WinterBackground() {
           transform-origin: center;
           animation: winter-twinkle 3.2s ease-in-out infinite;
         }
+        .winter-dot-twinkle {
+          animation: winter-twinkle 3.4s ease-in-out infinite;
+        }
         .winter-tree-star {
           transform-box: fill-box;
           transform-origin: center;
           animation: winter-star-pulse 3.6s ease-in-out infinite;
         }
-        .winter-tree-slot {
+        .winter-tree-slot-calendar {
           display: none;
           pointer-events: none;
           user-select: none;
         }
         @media (min-width: 1280px) {
-          .winter-tree-slot {
+          .winter-tree-slot-calendar {
             display: flex;
             justify-content: center;
-            margin-top: 3.5rem;
+            margin-top: auto;
+            padding-top: 3.5rem;
           }
-          .winter-tree-slot > svg {
+          .winter-tree-slot-calendar > svg {
             width: 240px;
             height: auto;
           }
         }
         @media (min-width: 1700px) {
-          .winter-tree-slot {
+          .winter-tree-slot-calendar {
             position: fixed;
             right: 18px;
-            bottom: 24px;
+            bottom: 48px;
             margin-top: 0;
+            padding-top: 0;
             z-index: 0;
           }
-          .winter-tree-slot > svg {
+          .winter-tree-slot-calendar > svg {
             width: 265px;
           }
         }
         @media (min-width: 1840px) {
-          .winter-tree-slot {
+          .winter-tree-slot-calendar {
             right: 36px;
-            bottom: 28px;
+            bottom: 48px;
           }
-          .winter-tree-slot > svg {
+          .winter-tree-slot-calendar > svg {
             width: 300px;
           }
         }
+        .winter-tree-slot-admin {
+          display: flex;
+          justify-content: center;
+          pointer-events: none;
+          user-select: none;
+          margin-top: 1rem;
+          margin-bottom: -2.75rem;
+        }
+        .winter-tree-slot-admin > svg {
+          width: 195px;
+          height: auto;
+        }
+        @media (min-width: 640px) {
+          .winter-tree-slot-admin {
+            justify-content: flex-end;
+            padding-right: 0.75rem;
+          }
+          .winter-tree-slot-admin > svg {
+            width: 225px;
+          }
+        }
+        @media (min-width: 1280px) {
+          .winter-tree-slot-admin > svg {
+            width: 250px;
+          }
+        }
+        .winter-bank-back {
+          transform-origin: bottom center;
+          animation: winter-snowbank-grow-back 30s ease-out forwards;
+        }
+        .winter-bank-front {
+          transform-origin: bottom center;
+          animation: winter-snowbank-grow-front 42s ease-out forwards;
+        }
+        .winter-ground-mist-layer {
+          animation: winter-ground-mist 14s ease-in-out infinite alternate;
+        }
         @media (prefers-reduced-motion: reduce) {
           .winter-flake,
+          .winter-blizzard-streak,
+          .winter-gust-band,
           .winter-ornament-sway,
           .winter-ornament-sway-alt,
           .winter-svg-twinkle,
+          .winter-dot-twinkle,
           .winter-tree-star,
-          .winter-ribbon-anim {
+          .winter-ribbon-anim,
+          .winter-bank-back,
+          .winter-bank-front,
+          .winter-ground-mist-layer {
             animation: none !important;
           }
         }
@@ -305,9 +436,50 @@ export function WinterBackground() {
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         style={{
           background:
-            'radial-gradient(ellipse 65% 40% at 50% 0%, rgba(34, 211, 238, 0.06) 0%, transparent 70%), radial-gradient(ellipse 40% 45% at 10% 85%, rgba(99, 102, 241, 0.05) 0%, transparent 70%), radial-gradient(ellipse 45% 45% at 92% 78%, rgba(34, 211, 238, 0.06) 0%, transparent 70%)',
+            'radial-gradient(ellipse 65% 40% at 50% 0%, rgba(34, 211, 238, 0.065) 0%, transparent 70%), radial-gradient(ellipse 45% 45% at 10% 85%, rgba(99, 102, 241, 0.055) 0%, transparent 70%), radial-gradient(ellipse 48% 45% at 92% 78%, rgba(34, 211, 238, 0.065) 0%, transparent 70%)',
         }}
       >
+        {/* Пориви морозного туману (хуртовина) */}
+        <div
+          className="winter-gust-band absolute top-[8%] left-0 w-[46vw] h-[34vh] rounded-full blur-[48px]"
+          style={{
+            background: 'linear-gradient(90deg, transparent 0%, rgba(186, 230, 253, 0.065) 50%, transparent 100%)',
+            animation: 'winter-gust-sweep 17s linear -2s infinite',
+          }}
+        />
+        <div
+          className="winter-gust-band absolute top-[44%] left-0 w-[52vw] h-[30vh] rounded-full blur-[54px]"
+          style={{
+            background: 'linear-gradient(90deg, transparent 0%, rgba(165, 243, 252, 0.055) 50%, transparent 100%)',
+            animation: 'winter-gust-sweep 23s linear -11s infinite',
+          }}
+        />
+        <div
+          className="winter-gust-band absolute bottom-[6%] left-0 w-[58vw] h-[22vh] rounded-full blur-[42px]"
+          style={{
+            background: 'linear-gradient(90deg, transparent 0%, rgba(224, 242, 254, 0.07) 50%, transparent 100%)',
+            animation: 'winter-gust-sweep 14s linear -6s infinite',
+          }}
+        />
+
+        {/* Діагональні штрихи заметілі */}
+        {BLIZZARD_STREAKS.map((b) => (
+          <div
+            key={`bliz-${b.id}`}
+            className="winter-blizzard-streak absolute rounded-full"
+            style={{
+              left: b.left,
+              top: b.top,
+              width: b.width,
+              height: b.length,
+              opacity: b.opacity,
+              background: 'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(224,242,254,0.85) 55%, rgba(186,230,253,0.15) 100%)',
+              animation: `winter-blizzard-streak ${b.duration}s linear ${b.delay}s infinite`,
+            }}
+          />
+        ))}
+
+        {/* М'який сніг і візерунчасті сніжинки */}
         {SNOW_PARTICLES.map((p) => (
           <div
             key={p.id}
@@ -340,9 +512,102 @@ export function WinterBackground() {
 }
 
 /**
- * Світлова мінімалістична ялинка (спіральні лінії та іскри) для правої зони
+ * Сніговий намет, що плавно накопичується прямо над лінією футера
  */
-export function GlowingWinterTree() {
+export function WinterSnowBank() {
+  const uid = useId().replace(/:/g, '');
+  const backGradId = `bankBack-${uid}`;
+  const frontGradId = `bankFront-${uid}`;
+  const rimGlowId = `bankRim-${uid}`;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none select-none absolute bottom-full inset-x-0 h-[44px] overflow-hidden z-20"
+    >
+      {/* Низова поземка вздовж замету */}
+      <div
+        className="winter-ground-mist-layer absolute bottom-0 -left-1/4 w-[150%] h-[28px] blur-[14px]"
+        style={{
+          background:
+            'radial-gradient(ellipse 35% 100% at 22% 100%, rgba(186,230,253,0.16) 0%, transparent 72%), radial-gradient(ellipse 40% 100% at 68% 100%, rgba(224,242,254,0.14) 0%, transparent 72%)',
+        }}
+      />
+
+      {/* Задній шар кучугур */}
+      <svg
+        viewBox="0 0 1440 44"
+        preserveAspectRatio="none"
+        className="winter-bank-back absolute bottom-0 inset-x-0 w-full h-[44px]"
+      >
+        <defs>
+          <linearGradient id={backGradId} x1="0" y1="0" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#cbd5e1" stopOpacity="0.62" />
+            <stop offset="55%" stopColor="#64748b" stopOpacity="0.38" />
+            <stop offset="100%" stopColor="#1e293b" stopOpacity="0.2" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M0 44 L0 21 C75 11, 145 14, 235 23 C335 32, 410 15, 515 16 C610 17, 680 28, 785 20 C885 12, 975 26, 1080 18 C1180 10, 1275 8, 1365 14 C1402 16, 1425 18, 1440 20 L1440 44 Z"
+          fill={`url(#${backGradId})`}
+        />
+      </svg>
+
+      {/* Передній пухкий шар снігу, що підростає */}
+      <svg
+        viewBox="0 0 1440 44"
+        preserveAspectRatio="none"
+        className="winter-bank-front absolute bottom-0 inset-x-0 w-full h-[40px]"
+      >
+        <defs>
+          <linearGradient id={frontGradId} x1="0" y1="4" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#f8fafc" stopOpacity="0.96" />
+            <stop offset="38%" stopColor="#dbeafe" stopOpacity="0.88" />
+            <stop offset="78%" stopColor="#94a3b8" stopOpacity="0.58" />
+            <stop offset="100%" stopColor="#334155" stopOpacity="0.35" />
+          </linearGradient>
+          <linearGradient id={rimGlowId} x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#e0f2fe" stopOpacity="0.7" />
+            <stop offset="28%" stopColor="#ffffff" stopOpacity="0.98" />
+            <stop offset="65%" stopColor="#bae6fd" stopOpacity="0.8" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.96" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M0 44 L0 26 C55 18, 118 14, 190 22 C265 30, 340 27, 415 21 C495 14, 565 28, 650 25 C730 22, 800 13, 885 20 C975 28, 1055 24, 1135 17 C1210 11, 1285 9, 1360 15 C1400 18, 1425 22, 1440 24 L1440 44 Z"
+          fill={`url(#${frontGradId})`}
+        />
+        <path
+          d="M0 26 C55 18, 118 14, 190 22 C265 30, 340 27, 415 21 C495 14, 565 28, 650 25 C730 22, 800 13, 885 20 C975 28, 1055 24, 1135 17 C1210 11, 1285 9, 1360 15 C1400 18, 1425 22, 1440 24"
+          stroke={`url(#${rimGlowId})`}
+          strokeWidth="1.6"
+          fill="none"
+        />
+      </svg>
+
+      {/* Крихітні круглі кришталеві іскри на снігу */}
+      {BANK_SPARKLES.map((s, idx) => (
+        <span
+          key={idx}
+          className="winter-dot-twinkle absolute rounded-full bg-white"
+          style={{
+            left: s.left,
+            bottom: s.bottom,
+            width: s.size,
+            height: s.size,
+            animationDelay: s.delay,
+            boxShadow: '0 0 6px rgba(186, 230, 253, 0.9)',
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Світлова мінімалістична ялинка (спіральні лінії та іскри) для календаря і Тімлідської
+ */
+export function GlowingWinterTree({ placement = 'calendar' }: { placement?: 'calendar' | 'admin' }) {
   const uid = useId().replace(/:/g, '');
   const ribbonGradId = `winterRibbon-${uid}`;
   const ribbonAltGradId = `winterRibbonAlt-${uid}`;
@@ -351,7 +616,10 @@ export function GlowingWinterTree() {
   const baseGlowId = `winterBaseGlow-${uid}`;
 
   return (
-    <div aria-hidden="true" className="winter-tree-slot">
+    <div
+      aria-hidden="true"
+      className={placement === 'admin' ? 'winter-tree-slot-admin' : 'winter-tree-slot-calendar'}
+    >
       <svg
         viewBox="0 0 280 385"
         fill="none"
@@ -389,24 +657,20 @@ export function GlowingWinterTree() {
           </filter>
         </defs>
 
-        {/* М'яке світіння під ялинкою */}
         <ellipse cx="140" cy="340" rx="115" ry="26" fill={`url(#${baseGlowId})`} />
 
-        {/* Легкий конус-підсвітка */}
         <path
           d="M140 52 L236 332 Q140 356 44 332 Z"
           fill={`url(#${baseGlowId})`}
           opacity="0.32"
         />
 
-        {/* Задні витки спіралі (глибина) */}
         <g opacity="0.34" stroke={`url(#${ribbonAltGradId})`} strokeWidth="2.4" strokeLinecap="round">
           <path d="M152 104 C178 110, 174 128, 122 134" />
           <path d="M164 176 C198 180, 198 202, 112 210" />
           <path d="M184 256 C226 258, 224 282, 92 292" />
         </g>
 
-        {/* Основні світлові стрічки з неоновим сяйвом */}
         <g filter={`url(#${glowFilterId})`} className="winter-ribbon-anim" style={{ animation: 'winter-ribbon-breathe 4.4s ease-in-out infinite' }}>
           <path
             d="M140 60 C122 72, 114 96, 152 104"
@@ -432,8 +696,6 @@ export function GlowingWinterTree() {
             strokeWidth="5"
             strokeLinecap="round"
           />
-
-          {/* Другий тонкий переплетений промінь */}
           <path
             d="M140 66 C160 80, 164 98, 124 114 C102 124, 114 148, 168 156 C194 160, 186 184, 104 196 C68 202, 82 230, 188 238 C228 242, 224 268, 86 280 C40 284, 46 316, 176 324 C218 327, 240 318, 242 308"
             stroke={`url(#${ribbonAltGradId})`}
@@ -443,7 +705,6 @@ export function GlowingWinterTree() {
           />
         </g>
 
-        {/* Тонке біле ядро та рухома іскра вздовж спіралі */}
         <path
           d="M140 60 C122 72, 114 96, 152 104 M118 134 C92 142, 102 172, 164 176 M102 210 C66 220, 86 254, 184 256 M82 292 C34 306, 56 342, 198 338 C232 337, 250 326, 236 312"
           stroke="#ffffff"
@@ -462,7 +723,6 @@ export function GlowingWinterTree() {
           style={{ animation: 'winter-ribbon-flow 4.2s linear infinite' }}
         />
 
-        {/* Сузір'я мерехтливих вогників та іскор */}
         {TREE_SPARKLES.map((s, idx) =>
           s.star ? (
             <path
@@ -491,7 +751,6 @@ export function GlowingWinterTree() {
           )
         )}
 
-        {/* Сяюча верхівка-зірка */}
         <circle cx="140" cy="40" r="32" fill={`url(#${starGlowId})`} />
         <g className="winter-tree-star">
           <path
@@ -523,7 +782,6 @@ export function FrostedCardOverlay({
 }) {
   return (
     <>
-      {/* М'який іній уздовж верхніх країв усередині картки */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden z-0"
@@ -537,7 +795,6 @@ export function FrostedCardOverlay({
         }}
       />
 
-      {/* Підвісні прикраси для лівої картки балансу */}
       {variant === 'balanceLeft' && (
         <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3 z-10">
           <div className="winter-ornament-sway flex flex-col items-center">
@@ -555,7 +812,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* Підвісні прикраси для правої картки балансу */}
       {variant === 'balanceRight' && (
         <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3.5 z-10">
           <div className="winter-ornament-sway-alt flex flex-col items-center" style={{ animationDelay: '-0.8s' }}>
@@ -573,7 +829,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* Підвісна сніжинка під лівим нижнім кутом календаря */}
       {variant === 'calendar' && (
         <div aria-hidden="true" className="pointer-events-none select-none absolute -bottom-[42px] left-5 hidden sm:flex z-10">
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.2s' }}>
@@ -583,7 +838,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* Зірочка у верхньому правому куті форми */}
       {variant === 'form' && (
         <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-4 z-10">
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.6s' }}>
@@ -593,7 +847,6 @@ export function FrostedCardOverlay({
         </div>
       )}
 
-      {/* Підвісні кульки та сніжинка під нижньою карткою правої колонки */}
       {hangBottom && (
         <div aria-hidden="true" className="pointer-events-none select-none hidden xl:flex items-start justify-between w-full px-6 absolute top-full left-0 z-10">
           <div className="flex items-start gap-2.5">
@@ -623,105 +876,150 @@ export function FrostedCardOverlay({
 }
 
 /**
- * Снігові шапки та крижані бурульки (для карток розділу Тімлідської)
+ * Унікальні снігові шапки та бурульки для кожної з 4 карток Тімлідської (без повторів і без накладання на кнопки)
  */
-export function SnowCapOverlay({ wide = false }: { wide?: boolean }) {
+export function SnowCapOverlay({
+  variant,
+}: {
+  variant: 'leads' | 'whitelist' | 'employees' | 'requests';
+}) {
   const uid = useId().replace(/:/g, '');
-  const snowGradId = `snowCapGrad-${uid}`;
-  const iceGradId = `icicleGrad-${uid}`;
+  const snowGradId = `snowCap-${uid}`;
+  const iceGradId = `icicle-${uid}`;
 
-  return (
-    <div aria-hidden="true" className="pointer-events-none select-none absolute inset-x-0 -top-[10px] z-20 flex justify-between items-start">
-      {/* Ліва снігова шапка з бурульками */}
-      <svg
-        viewBox="0 0 190 42"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={wide ? 'w-[140px] sm:w-[205px] h-auto -ml-[2px]' : 'w-[125px] sm:w-[165px] h-auto -ml-[2px]'}
-      >
-        <defs>
-          <linearGradient id={snowGradId} x1="0" y1="0" x2="0" y2="20" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#f8fafc" />
-            <stop offset="68%" stopColor="#e2e8f0" />
-            <stop offset="100%" stopColor="#94a3b8" />
-          </linearGradient>
-          <linearGradient id={iceGradId} x1="0" y1="10" x2="0" y2="40" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#e0f2fe" stopOpacity="0.92" />
-            <stop offset="55%" stopColor="#7dd3fc" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.22" />
-          </linearGradient>
-        </defs>
+  const sharedDefs = (
+    <defs>
+      <linearGradient id={snowGradId} x1="0" y1="0" x2="0" y2="18" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#f8fafc" />
+        <stop offset="62%" stopColor="#e2e8f0" />
+        <stop offset="100%" stopColor="#94a3b8" />
+      </linearGradient>
+      <linearGradient id={iceGradId} x1="0" y1="9" x2="0" y2="30" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#f0f9ff" stopOpacity="0.94" />
+        <stop offset="50%" stopColor="#7dd3fc" stopOpacity="0.65" />
+        <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.18" />
+      </linearGradient>
+    </defs>
+  );
 
-        {/* Прозорі бурульки під лівим краєм */}
-        <path d="M5 14 L10 14 L7.4 39 Z" fill={`url(#${iceGradId})`} />
-        <path d="M13 13 L17.5 13 L15.2 29 Z" fill={`url(#${iceGradId})`} opacity="0.88" />
-        <path d="M24 12 L27.5 12 L25.7 23 Z" fill={`url(#${iceGradId})`} opacity="0.72" />
-
-        {/* Пухка снігова шапка */}
-        <path
-          d="M1 14 C1 8, 7 3, 18 3 C28 3, 33 0, 48 1 C66 2, 74 5, 92 4 C112 3, 128 6, 146 7 C162 8, 174 8, 182 10.5 C166 12, 144 12, 124 13 C106 14, 92 12, 78 13 C64 14, 52 16, 40 13.5 C26 11, 14 14, 5 18 C2 19, 1 17, 1 14 Z"
-          fill={`url(#${snowGradId})`}
-          style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.45))' }}
-        />
-        {/* Світлий блік по верху кучугури */}
-        <path
-          d="M10 6 C22 3.5, 42 1.8, 66 3.2 C86 4.4, 114 4.8, 148 7.5"
-          stroke="#ffffff"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          opacity="0.9"
-        />
-      </svg>
-
-      {/* Легка снігова смужка по центру для широких карток */}
-      {wide && (
-        <svg
-          viewBox="0 0 180 18"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="hidden md:block w-[160px] h-auto mt-[1px]"
-        >
+  if (variant === 'leads') {
+    return (
+      <div aria-hidden="true" className="pointer-events-none select-none absolute inset-x-0 -top-[9px] z-20 flex justify-between items-start">
+        <svg viewBox="0 0 185 32" fill="none" className="w-[148px] sm:w-[185px] h-auto -ml-[1px]">
+          {sharedDefs}
+          <path d="M7 13 L11.5 13 L9.1 30 Z" fill={`url(#${iceGradId})`} />
+          <path d="M16 12 L19.6 12 L17.7 23 Z" fill={`url(#${iceGradId})`} opacity="0.82" />
+          <path d="M29 12 L31.6 12 L30.2 19 Z" fill={`url(#${iceGradId})`} opacity="0.65" />
           <path
-            d="M4 10 C22 4, 48 3, 74 5 C96 6.5, 118 2.5, 142 4.5 C158 5.8, 168 8, 176 10.5 C152 11.5, 128 11, 102 12 C74 13, 38 12, 4 10 Z"
+            d="M1 12 C1 6.5, 8 2.5, 22 2.5 C34 2.5, 42 0.8, 58 2 C78 3.5, 96 6.2, 118 6 C140 5.8, 162 7.5, 180 10.5 C160 11.8, 134 11.6, 110 12.2 C86 12.8, 66 10.8, 48 12.5 C32 14, 18 11.8, 6 15.5 C2.5 16.5, 1 15, 1 12 Z"
+            fill={`url(#${snowGradId})`}
+            style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.45))' }}
+          />
+          <path d="M11 5.5 C28 3.2, 54 2.8, 88 5.2 C112 6.8, 140 7.2, 162 8.8" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" opacity="0.92" />
+          <circle cx="44" cy="4" r="1.4" fill="#ffffff" className="winter-svg-twinkle" style={{ animationDelay: '0.4s' }} />
+        </svg>
+
+        <svg viewBox="0 0 130 24" fill="none" className="w-[100px] sm:w-[130px] h-auto -mr-[1px]">
+          {sharedDefs}
+          <path d="M118 11 L122 11 L120 22 Z" fill={`url(#${iceGradId})`} opacity="0.86" />
+          <path d="M107 10.5 L109.6 10.5 L108.2 17 Z" fill={`url(#${iceGradId})`} opacity="0.62" />
+          <path
+            d="M129 11 C129 6, 122 3.2, 108 3.5 C92 3.8, 76 5.5, 58 6.8 C38 8, 18 8.5, 6 10.2 C24 11.2, 48 11, 74 11.5 C94 12, 110 10.8, 123 13.5 C127 14.2, 129 13, 129 11 Z"
+            fill={`url(#${snowGradId})`}
+            style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.42))' }}
+          />
+          <path d="M119 5.8 C102 4.4, 78 5.8, 44 7.8" stroke="#ffffff" strokeWidth="1.3" strokeLinecap="round" opacity="0.88" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (variant === 'whitelist') {
+    return (
+      <div aria-hidden="true" className="pointer-events-none select-none absolute inset-x-0 -top-[9px] z-20 flex items-start justify-between">
+        <svg viewBox="0 0 120 22" fill="none" className="w-[95px] sm:w-[120px] h-auto -ml-[1px]">
+          {sharedDefs}
+          <path d="M9 11 L12.2 11 L10.5 20 Z" fill={`url(#${iceGradId})`} opacity="0.72" />
+          <path
+            d="M1 10.8 C1 6, 7 3.8, 20 4.2 C36 4.6, 52 7, 74 7.2 C92 7.4, 108 8.6, 116 10.4 C96 11.2, 70 11, 46 11.4 C28 11.6, 14 10.5, 4 13.2 C1.8 13.8, 1 12.6, 1 10.8 Z"
+            fill={`url(#${snowGradId})`}
+            style={{ filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.4))' }}
+          />
+          <path d="M12 6.2 C30 5.5, 58 7.5, 86 8.2" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+        </svg>
+
+        <svg viewBox="0 0 96 14" fill="none" className="hidden sm:block w-[96px] h-auto ml-auto mr-8 mt-[2px]">
+          {sharedDefs}
+          <path
+            d="M3 9 C18 3.2, 42 2.2, 66 4.5 C80 5.8, 88 7.2, 93 9.2 C72 10.2, 34 10.2, 3 9 Z"
             fill="#e2e8f0"
-            opacity="0.94"
+            opacity="0.92"
             style={{ filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35))' }}
           />
+          <path d="M18 5.8 C38 3.8, 62 4.8, 78 6.8" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+        </svg>
+
+        <svg viewBox="0 0 190 32" fill="none" className="w-[150px] sm:w-[190px] h-auto -mr-[1px]">
+          {sharedDefs}
+          <path d="M179 12 L183.5 12 L181.2 30 Z" fill={`url(#${iceGradId})`} />
+          <path d="M168 11.5 L172 11.5 L170 24 Z" fill={`url(#${iceGradId})`} opacity="0.88" />
+          <path d="M155 11.5 L158.2 11.5 L156.5 19.5 Z" fill={`url(#${iceGradId})`} opacity="0.7" />
+          <path d="M139 11 L141.5 11 L140.2 17 Z" fill={`url(#${iceGradId})`} opacity="0.55" />
           <path
-            d="M22 6.5 C50 4, 90 5, 134 5"
-            stroke="#ffffff"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            opacity="0.88"
+            d="M189 12.2 C189 6.2, 181 2.2, 166 2.5 C152 2.8, 144 0.8, 126 2.2 C106 3.8, 88 6.8, 66 6.2 C44 5.6, 22 7.8, 6 10.5 C28 11.8, 56 11.5, 84 12 C110 12.4, 134 10.6, 152 12.5 C166 13.8, 176 12.6, 185 15.8 C187.8 16.6, 189 15, 189 12.2 Z"
+            fill={`url(#${snowGradId})`}
+            style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.45))' }}
+          />
+          <path d="M178 5.2 C158 3, 132 2.8, 102 5.4 C78 7, 50 7.2, 26 8.8" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" opacity="0.9" />
+          <circle cx="144" cy="3.8" r="1.5" fill="#ffffff" className="winter-svg-twinkle" style={{ animationDelay: '1.6s' }} />
+        </svg>
+      </div>
+    );
+  }
+
+  if (variant === 'employees') {
+    return (
+      <div aria-hidden="true" className="pointer-events-none select-none absolute inset-x-0 -top-[9px] z-20 flex items-start justify-between">
+        <svg viewBox="0 0 215 34" fill="none" className="w-[155px] sm:w-[215px] h-auto -ml-[1px]">
+          {sharedDefs}
+          <path d="M6 13 L10.8 13 L8.3 32 Z" fill={`url(#${iceGradId})`} />
+          <path d="M16 12 L20 12 L17.9 25 Z" fill={`url(#${iceGradId})`} opacity="0.86" />
+          <path d="M31 12 L34 12 L32.4 20 Z" fill={`url(#${iceGradId})`} opacity="0.65" />
+          <path d="M48 11.5 L50.4 11.5 L49.2 17 Z" fill={`url(#${iceGradId})`} opacity="0.52" />
+          <path
+            d="M1 12.5 C1 6.2, 9 2.2, 24 2.5 C38 2.8, 48 0.6, 68 2 C92 3.8, 114 6.8, 138 5.8 C162 4.8, 188 7, 210 10.6 C184 12, 154 11.8, 126 12.4 C96 13, 72 10.8, 50 12.8 C32 14.5, 16 12.2, 5 16 C2 16.8, 1 15.2, 1 12.5 Z"
+            fill={`url(#${snowGradId})`}
+            style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.45))' }}
+          />
+          <path d="M12 5.4 C36 2.8, 66 2.4, 102 5 C132 6.8, 164 6.6, 190 8.8" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" opacity="0.92" />
+          <circle cx="62" cy="3.6" r="1.4" fill="#ffffff" className="winter-svg-twinkle" style={{ animationDelay: '0.9s' }} />
+        </svg>
+
+        {/* Зміщена вліво від центру хвиляста кучугура */}
+        <svg viewBox="0 0 210 22" fill="none" className="hidden md:block w-[210px] h-auto mr-auto ml-8 lg:ml-24 mt-[1px]">
+          {sharedDefs}
+          <path d="M48 11 L51 11 L49.4 19 Z" fill={`url(#${iceGradId})`} opacity="0.62" />
+          <path d="M132 11.5 L134.5 11.5 L133.2 17.5 Z" fill={`url(#${iceGradId})`} opacity="0.5" />
+          <path
+            d="M3 10.5 C26 4.2, 58 2, 92 4.5 C122 6.8, 148 3, 176 5.6 C194 7.2, 202 8.8, 207 10.8 C176 12, 138 11.2, 104 12 C68 12.8, 32 11.8, 3 10.5 Z"
+            fill={`url(#${snowGradId})`}
+            style={{ filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35))' }}
+          />
+          <path d="M22 6.4 C54 3.4, 96 5.6, 144 4.8 C168 4.4, 186 6.8, 196 8.2" stroke="#ffffff" strokeWidth="1.25" strokeLinecap="round" opacity="0.88" />
+        </svg>
+
+        {/* Невеликий пухкий акцент ближче до правого центру */}
+        <svg viewBox="0 0 92 14" fill="none" className="hidden lg:block w-[92px] h-auto mr-16 mt-[2px]">
+          <path
+            d="M4 9.2 C22 3.5, 48 2.8, 70 5.5 C80 6.8, 86 7.8, 89 9.5 C66 10.4, 28 10.2, 4 9.2 Z"
+            fill="#e2e8f0"
+            opacity="0.86"
+            style={{ filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.32))' }}
           />
         </svg>
-      )}
 
-      {/* Права снігова шапка з бурульками */}
-      <svg
-        viewBox="0 0 190 42"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={wide ? 'w-[140px] sm:w-[205px] h-auto -mr-[2px]' : 'w-[125px] sm:w-[165px] h-auto -mr-[2px]'}
-      >
-        <path d="M178 13 L184 13 L181.2 40 Z" fill={`url(#${iceGradId})`} />
-        <path d="M168 12 L173 12 L170.5 31 Z" fill={`url(#${iceGradId})`} opacity="0.9" />
-        <path d="M156 12 L160 12 L158 24 Z" fill={`url(#${iceGradId})`} opacity="0.72" />
-        <path d="M140 12 L143.2 12 L141.6 20 Z" fill={`url(#${iceGradId})`} opacity="0.58" />
-
-        <path
-          d="M189 14 C189 7.5, 182 3, 170 3 C158 3, 150 0.5, 134 1.5 C118 2.5, 108 5.5, 88 5 C68 4.5, 52 7, 36 8 C22 9, 12 9.5, 6 11 C24 12, 46 12.5, 68 13 C88 13.5, 106 11.5, 122 13.5 C136 15, 150 13, 164 14 C174 14.5, 180 17, 185 18 C188 19, 189 17, 189 14 Z"
-          fill={`url(#${snowGradId})`}
-          style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.45))' }}
-        />
-        <path
-          d="M180 6 C166 3.5, 144 2.2, 120 3.8 C98 5.2, 70 5.5, 36 8"
-          stroke="#ffffff"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          opacity="0.9"
-        />
-      </svg>
-    </div>
-  );
-}
+        <svg viewBox="0 0 175 28" fill="none" className="w-[130px] sm:w-[175px] h-auto -mr-[1px]">
+          {sharedDefs}
+          <path d="M164 11.5 L168.5 11.5 L166.2 26 Z" fill={`url(#${iceGradId})`} />
+          <path d="M153 11 L156.2 11 L154.5 21 Z" fill={`url(#${iceGradId})`} opacity="0.82" />
+          <path d="M138 11 L140.4 11 L139.2 16.5 Z"

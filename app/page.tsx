@@ -1,5 +1,6 @@
 'use client';
 
+import { WinterBackground, WinterSnowBank } from '../components/WinterTheme';
 import { useWinterSeason } from '../lib/winterSeason';
 import { WinterBackground } from '../components/WinterTheme';
 import React, { useState, useEffect } from 'react';
@@ -436,7 +437,8 @@ export default function Home() {
           </form>
         </div>
 
-        <footer className="relative z-10 py-2 text-center text-[11px] font-mono">
+        <footer className="relative z-10 w-full mt-14 py-2 text-center text-[11px] font-mono border-t border-[#1E2A45]/40">
+          {isWinter && <WinterSnowBank />}
           <span className="text-cyan-400 font-semibold">{buildName}</span>
         </footer>
       </main>
@@ -621,7 +623,8 @@ export default function Home() {
         </div>
       </div>
 
-      <footer className="relative z-10 py-4 text-center border-t border-[#1E2A45]/40 mt-8 text-[11px] font-mono">
+      <footer className="relative z-10 py-4 text-center border-t border-[#1E2A45]/40 mt-14 text-[11px] font-mono">
+        {isWinter && <WinterSnowBank />}
         <span className="text-cyan-400 font-semibold">{buildName}</span>
       </footer>
     </main>
