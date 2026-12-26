@@ -1022,4 +1022,59 @@ export function SnowCapOverlay({
           {sharedDefs}
           <path d="M164 11.5 L168.5 11.5 L166.2 26 Z" fill={`url(#${iceGradId})`} />
           <path d="M153 11 L156.2 11 L154.5 21 Z" fill={`url(#${iceGradId})`} opacity="0.82" />
-          <path d="M138 11 L140.4 11 L139.2 16.5 Z"
+          <path d="M138 11 L140.4 11 L139.2 16.5 Z" fill={`url(#${iceGradId})`} opacity="0.6" />
+          <path
+            d="M174 11.6 C174 6, 166 2.8, 152 3 C136 3.2, 124 4.8, 104 5.5 C80 6.4, 52 7, 26 8.2 C14 8.8, 7 9.6, 3 10.8 C28 11.6, 58 11.4, 88 11.8 C116 12.2, 140 10.8, 156 12.4 C165 13.4, 170 13.8, 173 14.5 C174 14.5, 174 13, 174 11.6 Z"
+            fill={`url(#${snowGradId})`}
+            style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.42))' }}
+          />
+          <path d="M164 5.2 C142 3.8, 114 5.6, 78 6.4 C50 7, 28 7.8, 14 8.8" stroke="#ffffff" strokeWidth="1.3" strokeLinecap="round" opacity="0.88" />
+        </svg>
+      </div>
+    );
+  }
+
+  // variant === 'requests' — права сторона над кнопками зроблена максимально тонкою й чистою
+  return (
+    <div aria-hidden="true" className="pointer-events-none select-none absolute inset-x-0 -top-[9px] z-20 flex items-start justify-between">
+      <svg viewBox="0 0 230 34" fill="none" className="w-[165px] sm:w-[230px] h-auto -ml-[1px]">
+        {sharedDefs}
+        <path d="M7 13 L12 13 L9.4 31 Z" fill={`url(#${iceGradId})`} />
+        <path d="M18 12.5 L22 12.5 L19.9 25 Z" fill={`url(#${iceGradId})`} opacity="0.85" />
+        <path d="M34 12 L37.2 12 L35.5 21 Z" fill={`url(#${iceGradId})`} opacity="0.68" />
+        <path d="M56 11.5 L58.4 11.5 L57.2 17 Z" fill={`url(#${iceGradId})`} opacity="0.52" />
+        <path
+          d="M1 12.8 C1 6.5, 9 2.5, 26 2.5 C42 2.5, 56 0.8, 78 2.2 C104 4, 128 6.5, 152 6 C178 5.5, 204 7.6, 224 10.6 C196 12, 164 11.8, 134 12.4 C104 13, 76 11, 52 12.8 C34 14.2, 18 12.4, 6 16 C2.2 17, 1 15.2, 1 12.8 Z"
+          fill={`url(#${snowGradId})`}
+          style={{ filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.45))' }}
+        />
+        <path d="M14 5.6 C40 3, 72 2.8, 110 5.4 C142 7.2, 174 6.8, 202 8.8" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" opacity="0.92" />
+        <circle cx="80" cy="4.2" r="1.4" fill="#ffffff" className="winter-svg-twinkle" style={{ animationDelay: '2.1s' }} />
+      </svg>
+
+      {/* Легка смужка правіше центру — не збігається з верхньою карткою */}
+      <svg viewBox="0 0 145 14" fill="none" className="hidden md:block w-[145px] h-auto ml-auto mr-16 lg:mr-36 mt-[2px]">
+        <path
+          d="M3 9.2 C24 3.4, 56 2.8, 86 5 C112 6.8, 130 6.2, 142 9.4 C112 10.6, 52 10.8, 3 9.2 Z"
+          fill="#e2e8f0"
+          opacity="0.9"
+          style={{ filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.34))' }}
+        />
+        <path d="M24 5.8 C54 3.8, 92 5.6, 122 6.8" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.86" />
+      </svg>
+
+      {/* Тонка акуратна шапка над правим кутом — НЕ накриває кнопки «Вхідні» / «Погоджені» */}
+      <svg viewBox="0 0 165 20" fill="none" className="w-[120px] sm:w-[165px] h-auto -mr-[1px]">
+        {sharedDefs}
+        <path d="M155 10.5 L158.6 10.5 L156.8 18.5 Z" fill={`url(#${iceGradId})`} opacity="0.88" />
+        <path d="M145 10 L147.6 10 L146.3 15.5 Z" fill={`url(#${iceGradId})`} opacity="0.65" />
+        <path
+          d="M164 10 C164 5.2, 157 2.8, 142 3 C124 3.2, 102 4.8, 76 5.8 C48 6.8, 22 7.5, 4 9.6 C32 10.6, 68 10.4, 104 10.8 C132 11, 149 9.8, 160 12 C162.8 12.6, 164 11.6, 164 10 Z"
+          fill={`url(#${snowGradId})`}
+          style={{ filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.4))' }}
+        />
+        <path d="M154 5 C132 3.8, 102 5.4, 64 6.5 C38 7.2, 20 8, 10 8.8" stroke="#ffffff" strokeWidth="1.25" strokeLinecap="round" opacity="0.9" />
+      </svg>
+    </div>
+  );
+}
