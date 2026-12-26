@@ -70,13 +70,12 @@ const SNOW_SPARKLES = [
   { left: '94%', bottom: '24%', size: 2.6, delay: '0.2s' },
 ];
 
-/* Глобальний сигнал для салюту й підсилення хуртовини при кліку на ялинку */
 function emitTreeBurst(x: number, y: number) {
   window.dispatchEvent(new CustomEvent('winter-tree-burst', { detail: { x, y } }));
 }
 
 /* ============================================================================
- *  WEBGL / GLSL ШЕЙДЕР ШОВКОВИСТОЇ ЗАВІРЮХИ (domain-warped FBM + boost)
+ *  WEBGL / GLSL ШЕЙДЕР ШОВКОВИСТОЇ ЗАВІРЮХИ
  * ========================================================================== */
 
 const BLIZZARD_VERT = `
@@ -134,19 +133,10 @@ float fbm4(vec2 p) {
   return v;
 }
 
-float mistRibbon(
-  vec2 uv,
-  float t,
-  float angle,
-  float stretchY,
-  float scale,
-  float speed,
-  float seed
-) {
+float mistRibbon(vec2 uv, float t, float angle, float stretchY, float scale, float speed, float seed) {
   float c = cos(angle);
   float s = sin(angle);
   vec2 dir = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
-
   vec2 flow = vec2(dir.x - t * speed, dir.y * stretchY);
 
   vec2 q;
@@ -158,29 +148,14 @@ float mistRibbon(
   r.y = fbm3(flow * scale * 1.2 + 1.85 * q + vec2(8.3, 2.8) + vec2(0.0, t * 0.035));
 
   float field = fbm4(vec2(flow.x * scale * 0.72, flow.y * scale * 1.3) + 1.7 * r);
-
   float wispy = smoothstep(0.41, 0.85, field);
   float core = smoothstep(0.58, 0.90, field);
-
-  float env = smoothstep(
-    0.30,
-    0.72,
-    fbm3(dir * 0.58 + vec2(-t * speed * 0.34 + seed * 2.9, t * 0.018))
-  );
+  float env = smoothstep(0.30, 0.72, fbm3(dir * 0.58 + vec2(-t * speed * 0.34 + seed * 2.9, t * 0.018)));
 
   return (wispy * 0.62 + core * 0.52) * env;
 }
 
-float snowLayer(
-  vec2 uv,
-  float scale,
-  float t,
-  float speedY,
-  float windX,
-  float sizeBase,
-  float softEdge,
-  float seed
-) {
+float snowLayer(vec2 uv, float scale, float t, float speedY, float windX, float sizeBase, float softEdge, float seed) {
   vec2 p = uv * scale;
   p.y += t * speedY;
   p.x -= t * windX + sin(t * 0.22 + seed) * 0.42;
@@ -194,11 +169,7 @@ float snowLayer(
   if (h3 < 0.36) return 0.0;
 
   float freq = 0.65 + h1 * 1.05;
-  vec2 offs = vec2(
-    sin(t * freq + h2 * 6.2831) * 0.21,
-    cos(t * freq * 0.78 + h1 * 6.2831) * 0.14
-  );
-
+  vec2 offs = vec2(sin(t * freq + h2 * 6.2831) * 0.21, cos(t * freq * 0.78 + h1 * 6.2831) * 0.14);
   float d = length(gv - offs);
   float r = sizeBase * (0.55 + h2 * 0.72);
   float m = smoothstep(r + softEdge, r * 0.16, d);
@@ -211,7 +182,7 @@ void main() {
   vec2 st = gl_FragCoord.xy / res;
   vec2 uv = (gl_FragCoord.xy - 0.5 * res) / res.y;
   float t = u_time;
-  float boostMult = 1.0 + u_boost * 0.65;
+  float boostMult = 1.0 + u_boost * 0.72;
 
   vec3 col = mix(vec3(0.035, 0.052, 0.094), vec3(0.052, 0.078, 0.132), st.y);
 
@@ -220,29 +191,25 @@ void main() {
   float leftViolet = exp(-dot(vec2(st.x - 0.08, st.y - 0.22) * vec2(1.9, 2.1), vec2(st.x - 0.08, st.y - 0.22) * vec2(1.9, 2.1)));
 
   col += vec3(0.025, 0.085, 0.125) * topGlow * 0.65;
-  col += vec3(0.03, 0.11, 0.18) * rightGlow * (0.55 + u_boost * 0.28);
+  col += vec3(0.03, 0.11, 0.18) * rightGlow * (0.55 + u_boost * 0.35);
   col += vec3(0.045, 0.035, 0.11) * leftViolet * 0.45;
 
   float rMain = mistRibbon(uv, t, -0.34, 2.35, 1.12, 0.082, 1.3);
   float rCross = mistRibbon(uv + vec2(0.4, -0.2), t, -0.09, 2.95, 1.48, 0.115, 4.9);
   float rCounter = mistRibbon(uv + vec2(-0.3, 0.3), t, 0.23, 2.15, 0.88, -0.052, 8.7);
 
-  vec3 mistToneA = vec3(0.72, 0.86, 0.98);
-  vec3 mistToneB = vec3(0.84, 0.93, 1.0);
-  vec3 mistToneC = vec3(0.56, 0.78, 0.96);
+  float centerMask = mix(0.68, 1.0, smoothstep(0.0, 0.58, length((st - 0.5) * vec2(1.1, 1.4))));
 
-  float centerMask = mix(0.66, 1.0, smoothstep(0.0, 0.58, length((st - 0.5) * vec2(1.1, 1.4))));
-
-  col += mistToneA * rMain * 0.20 * centerMask * boostMult;
-  col += mistToneB * rCross * 0.14 * centerMask * boostMult;
-  col += mistToneC * rCounter * 0.11 * centerMask * boostMult;
+  col += vec3(0.72, 0.86, 0.98) * rMain * 0.20 * centerMask * boostMult;
+  col += vec3(0.84, 0.93, 1.0) * rCross * 0.14 * centerMask * boostMult;
+  col += vec3(0.56, 0.78, 0.96) * rCounter * 0.11 * centerMask * boostMult;
 
   float dustFine = snowLayer(uv, 24.0, t, 0.16, 0.48, 0.038, 0.038, 2.1);
   float dustMid = snowLayer(uv, 11.5, t, 0.28, 0.36, 0.052, 0.048, 7.4);
   float bokehFar = snowLayer(uv, 4.2, t, 0.18, 0.24, 0.085, 0.095, 13.7);
 
-  col += vec3(0.86, 0.94, 1.0) * dustFine * (0.36 + u_boost * 0.16);
-  col += vec3(0.92, 0.97, 1.0) * dustMid * (0.46 + u_boost * 0.2);
+  col += vec3(0.86, 0.94, 1.0) * dustFine * (0.36 + u_boost * 0.18);
+  col += vec3(0.92, 0.97, 1.0) * dustMid * (0.46 + u_boost * 0.22);
   col += vec3(0.76, 0.90, 1.0) * bokehFar * 0.13;
 
   float vig = 1.0 - smoothstep(0.58, 1.28, length(st - 0.5) * 1.15);
@@ -399,11 +366,7 @@ export function WinterBackground() {
 
             buffer = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-            gl.bufferData(
-              gl.ARRAY_BUFFER,
-              new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-              gl.STATIC_DRAW
-            );
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
             const posLoc = gl.getAttribLocation(program, 'a_pos');
             gl.enableVertexAttribArray(posLoc);
@@ -430,16 +393,8 @@ export function WinterBackground() {
     glCanvas.addEventListener('webglcontextrestored', onContextRestored);
 
     const ctx = flakeCanvas.getContext('2d');
-    const crispSprites = [
-      createCrystalSprite(0, false),
-      createCrystalSprite(1, false),
-      createCrystalSprite(2, false),
-    ];
-    const softSprites = [
-      createCrystalSprite(0, true),
-      createCrystalSprite(1, true),
-      createCrystalSprite(2, true),
-    ];
+    const crispSprites = [createCrystalSprite(0, false), createCrystalSprite(1, false), createCrystalSprite(2, false)];
+    const softSprites = [createCrystalSprite(0, true), createCrystalSprite(1, true), createCrystalSprite(2, true)];
 
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -448,7 +403,6 @@ export function WinterBackground() {
       width = window.innerWidth;
       height = window.innerHeight;
 
-      // Мобільна оптимізація: легший рендер шейдера на вузьких екранах
       const isMobile = width < 768;
       const glScale = isMobile ? 0.5 : 0.68;
       glCanvas.width = Math.max(1, Math.floor(width * glScale));
@@ -495,31 +449,31 @@ export function WinterBackground() {
       };
     });
 
-    // Інтерактивний стан салюту та пориву вітру
     let boost = 0;
     const burstParticles: BurstParticle[] = [];
     const burstPalette = ['#ffffff', '#e0f2fe', '#67e8f9', '#d8b4fe', '#f0abfc'];
 
     const onTreeBurst = (e: Event) => {
+      if (prefersReduced) return;
       const ce = e as CustomEvent<{ x: number; y: number }>;
       const ox = ce.detail?.x ?? width * 0.85;
       const oy = ce.detail?.y ?? height * 0.72;
       boost = 1.0;
 
-      for (let i = 0; i < 28; i++) {
-        const angle = -Math.PI * 0.95 + Math.random() * Math.PI * 0.9 + (Math.random() - 0.5) * 0.3;
-        const speed = 75 + Math.random() * 175;
+      for (let i = 0; i < 36; i++) {
+        const angle = -Math.PI * 0.96 + Math.random() * Math.PI * 0.92;
+        const speed = 85 + Math.random() * 195;
         burstParticles.push({
-          x: ox + (Math.random() - 0.5) * 28,
-          y: oy + (Math.random() - 0.5) * 24,
+          x: ox + (Math.random() - 0.5) * 34,
+          y: oy + (Math.random() - 0.5) * 28,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 35,
-          size: i % 3 === 0 ? 12 + Math.random() * 8 : 3 + Math.random() * 3.5,
+          vy: Math.sin(angle) * speed - 45,
+          size: i % 3 === 0 ? 14 + Math.random() * 9 : 3.2 + Math.random() * 3.8,
           life: 0,
-          maxLife: 1.4 + Math.random() * 1.1,
+          maxLife: 1.5 + Math.random() * 1.1,
           color: burstPalette[i % burstPalette.length],
           rot: Math.random() * Math.PI * 2,
-          rotSpeed: (Math.random() - 0.5) * 3.5,
+          rotSpeed: (Math.random() - 0.5) * 4.2,
           isStar: i % 3 === 0,
         });
       }
@@ -528,13 +482,13 @@ export function WinterBackground() {
 
     const renderFrame = (timeSec: number, dt: number) => {
       if (boost > 0) {
-        boost = Math.max(0, boost - dt * 0.36);
+        boost = Math.max(0, boost - dt * 0.34);
       }
 
       if (gl && program && !contextLost) {
         gl.useProgram(program);
         gl.uniform2f(uResLoc, glCanvas.width, glCanvas.height);
-        gl.uniform1f(uTimeLoc, timeSec + boost * 1.2);
+        gl.uniform1f(uTimeLoc, timeSec + boost * 1.3);
         gl.uniform1f(uBoostLoc, boost);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -565,7 +519,6 @@ export function WinterBackground() {
           ctx.restore();
         }
 
-        // Частинки салюту від кліку по ялинці
         for (let i = burstParticles.length - 1; i >= 0; i--) {
           const p = burstParticles[i];
           p.life += dt;
@@ -573,13 +526,13 @@ export function WinterBackground() {
             burstParticles.splice(i, 1);
             continue;
           }
-          p.vy += 120 * dt; // легка гравітація
+          p.vy += 125 * dt;
           p.vx *= 0.985;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.rot += p.rotSpeed * dt;
 
-          const alpha = Math.pow(1 - p.life / p.maxLife, 1.3);
+          const alpha = Math.pow(1 - p.life / p.maxLife, 1.25);
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.translate(p.x, p.y);
@@ -589,7 +542,7 @@ export function WinterBackground() {
           } else {
             ctx.fillStyle = p.color;
             ctx.shadowColor = p.color;
-            ctx.shadowBlur = 8;
+            ctx.shadowBlur = 10;
             ctx.beginPath();
             ctx.arc(0, 0, p.size, 0, Math.PI * 2);
             ctx.fill();
@@ -670,6 +623,13 @@ export function WinterBackground() {
           0%, 100% { opacity: 0.62; transform: scale(0.96); }
           50% { opacity: 0.92; transform: scale(1.04); }
         }
+        @keyframes winter-tab-fade {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .winter-tab-enter {
+          animation: winter-tab-fade 0.24s ease-out;
+        }
         .winter-ornament-sway {
           transform-origin: top center;
           animation: winter-sway 5.2s ease-in-out infinite;
@@ -684,14 +644,12 @@ export function WinterBackground() {
         .winter-tree-aura {
           animation: winter-aura-breathe 4.6s ease-in-out infinite;
         }
-        .winter-tree-btn:active {
-          transform: translateX(-50%) scale(0.97);
-        }
         @media (prefers-reduced-motion: reduce) {
           .winter-ornament-sway,
           .winter-ornament-sway-alt,
           .winter-dot-twinkle,
-          .winter-tree-aura {
+          .winter-tree-aura,
+          .winter-tab-enter {
             animation: none !important;
           }
         }
@@ -709,7 +667,7 @@ export function WinterBackground() {
 }
 
 /* ============================================================================
- *  3D-СНІГОВИЙ НАМЕТ + ІНТЕРАКТИВНА ЯЛИНКА (із плавною появою)
+ *  3D-СНІГОВИЙ НАМЕТ + ІНТЕРАКТИВНА ЯЛИНКА (WebP + плавна поява + салют)
  * ========================================================================== */
 
 export function WinterSnowBank({
@@ -719,6 +677,7 @@ export function WinterSnowBank({
 }) {
   const [treeLoaded, setTreeLoaded] = useState(false);
   const [bankLoaded, setBankLoaded] = useState(false);
+  const [burstActive, setBurstActive] = useState(false);
 
   const isAuth = treePlacement === 'auth';
   const showTree = treePlacement !== 'none';
@@ -726,6 +685,8 @@ export function WinterSnowBank({
   const handleTreeClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     emitTreeBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.42);
+    setBurstActive(true);
+    window.setTimeout(() => setBurstActive(false), 1200);
   };
 
   return (
@@ -745,20 +706,22 @@ export function WinterSnowBank({
             aria-label="Запустити святковий сніговий салют"
             className={
               isAuth
-                ? 'winter-tree-btn pointer-events-auto cursor-pointer hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-0 bg-transparent border-0 p-0 focus:outline-none transition-transform duration-200 hover:scale-[1.03]'
-                : 'winter-tree-btn pointer-events-auto cursor-pointer hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-0 bg-transparent border-0 p-0 focus:outline-none transition-transform duration-200 hover:scale-[1.03]'
+                ? 'pointer-events-auto cursor-pointer hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-20 bg-transparent border-0 p-0 focus:outline-none transition-transform duration-300 hover:scale-[1.03]'
+                : 'pointer-events-auto cursor-pointer hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-20 bg-transparent border-0 p-0 focus:outline-none transition-transform duration-300 hover:scale-[1.03]'
             }
             style={{
               left: isAuth ? '80%' : '91%',
               bottom: isAuth ? '24.4%' : '20.6%',
               width: isAuth ? '17.5%' : '16%',
+              transform: burstActive ? 'translateX(-50%) scale(1.06)' : undefined,
             }}
           >
             <div
-              className="winter-tree-aura absolute inset-[6%_10%_12%_10%] rounded-full blur-[28px]"
+              className="winter-tree-aura absolute inset-[6%_10%_12%_10%] rounded-full blur-[28px] transition-opacity duration-500"
               style={{
-                background:
-                  'radial-gradient(ellipse 52% 58% at 50% 56%, rgba(103, 232, 249, 0.36) 0%, rgba(168, 85, 247, 0.2) 56%, transparent 78%)',
+                background: burstActive
+                  ? 'radial-gradient(ellipse 62% 68% at 50% 56%, rgba(224, 242, 254, 0.72) 0%, rgba(103, 232, 249, 0.45) 50%, transparent 80%)'
+                  : 'radial-gradient(ellipse 52% 58% at 50% 56%, rgba(103, 232, 249, 0.36) 0%, rgba(168, 85, 247, 0.2) 56%, transparent 78%)',
               }}
             />
             <div
@@ -768,7 +731,6 @@ export function WinterSnowBank({
                   'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(224, 242, 254, 0.72) 0%, rgba(103, 232, 249, 0.32) 45%, transparent 78%)',
               }}
             />
-            {/* Після конвертації у WebP заміни шлях на /winter/tree.webp */}
             <img
               src="/winter/tree.webp"
               alt=""
@@ -799,7 +761,6 @@ export function WinterSnowBank({
           </button>
         )}
 
-        {/* Після конвертації у WebP заміни шлях на /winter/snowbank.webp */}
         <img
           src="/winter/snowbank.webp"
           alt=""
@@ -1202,11 +1163,7 @@ export function FrostedCardOverlay({
       </div>
 
       {(variant === 'balanceLeft' || variant === 'leads') && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3 z-10"
-          style={{ margin: 0 }}
-        >
+        <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3 z-10" style={{ margin: 0 }}>
           <div className="winter-ornament-sway flex flex-col items-center">
             <StringMountPin />
             <div className="w-px h-6 bg-gradient-to-b from-cyan-100/85 to-white/45" />
@@ -1226,11 +1183,7 @@ export function FrostedCardOverlay({
       )}
 
       {(variant === 'balanceRight' || variant === 'whitelist') && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3.5 z-10"
-          style={{ margin: 0 }}
-        >
+        <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-5 flex items-start gap-3.5 z-10" style={{ margin: 0 }}>
           <div className="winter-ornament-sway-alt flex flex-col items-center" style={{ animationDelay: '-0.8s' }}>
             <StringMountPin />
             <div className="w-px h-5 bg-gradient-to-b from-cyan-100/80 to-white/40" />
@@ -1250,11 +1203,7 @@ export function FrostedCardOverlay({
       )}
 
       {variant === 'employees' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none hidden sm:flex items-start gap-3.5 absolute top-0 right-6 z-10"
-          style={{ margin: 0 }}
-        >
+        <div aria-hidden="true" className="pointer-events-none select-none hidden sm:flex items-start gap-3.5 absolute top-0 right-6 z-10" style={{ margin: 0 }}>
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.9s' }}>
             <StringMountPin />
             <div className="w-px h-4 bg-gradient-to-b from-cyan-100/80 to-white/40" />
@@ -1279,11 +1228,7 @@ export function FrostedCardOverlay({
       )}
 
       {variant === 'requests' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none hidden md:flex items-start gap-5 absolute top-0 left-[44%] -translate-x-1/2 z-10"
-          style={{ margin: 0 }}
-        >
+        <div aria-hidden="true" className="pointer-events-none select-none hidden md:flex items-start gap-5 absolute top-0 left-[44%] -translate-x-1/2 z-10" style={{ margin: 0 }}>
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.2s' }}>
             <StringMountPin />
             <div className="w-px h-3 bg-gradient-to-b from-cyan-100/85 to-white/45" />
@@ -1314,33 +1259,21 @@ export function FrostedCardOverlay({
 
       {variant === 'auth' && (
         <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute top-0 left-7 flex items-start gap-2.5 z-10"
-            style={{ margin: 0 }}
-          >
+          <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 left-7 flex items-start gap-2.5 z-10" style={{ margin: 0 }}>
             <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.4s' }}>
               <StringMountPin />
               <div className="w-px h-2 bg-gradient-to-b from-cyan-100/90 to-white/45" />
               <NorthStarOrnament size={14} />
             </div>
           </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute top-0 right-7 flex items-start gap-2.5 z-10"
-            style={{ margin: 0 }}
-          >
+          <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-7 flex items-start gap-2.5 z-10" style={{ margin: 0 }}>
             <div className="winter-ornament-sway-alt flex flex-col items-center" style={{ animationDelay: '-1.6s' }}>
               <StringMountPin />
               <div className="w-px h-2.5 bg-gradient-to-b from-cyan-100/90 to-cyan-200/45" />
               <SnowflakeCrystalA size={15} />
             </div>
           </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none select-none flex items-start justify-between w-full px-7 absolute top-full left-0 z-10"
-            style={{ margin: 0 }}
-          >
+          <div aria-hidden="true" className="pointer-events-none select-none flex items-start justify-between w-full px-7 absolute top-full left-0 z-10" style={{ margin: 0 }}>
             <div className="flex items-start gap-3">
               <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.2s' }}>
                 <StringMountPin />
@@ -1375,11 +1308,7 @@ export function FrostedCardOverlay({
       )}
 
       {variant === 'calendar' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute -bottom-[44px] left-6 hidden sm:flex z-10"
-          style={{ margin: 0 }}
-        >
+        <div aria-hidden="true" className="pointer-events-none select-none absolute -bottom-[44px] left-6 hidden sm:flex z-10" style={{ margin: 0 }}>
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.2s' }}>
             <StringMountPin />
             <div className="w-px h-4 bg-gradient-to-b from-cyan-200/85 to-white/45" />
@@ -1389,11 +1318,7 @@ export function FrostedCardOverlay({
       )}
 
       {variant === 'form' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute top-0 right-4 z-10"
-          style={{ margin: 0 }}
-        >
+        <div aria-hidden="true" className="pointer-events-none select-none absolute top-0 right-4 z-10" style={{ margin: 0 }}>
           <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-0.6s' }}>
             <StringMountPin />
             <div className="w-px h-4 bg-gradient-to-b from-cyan-100/85 to-white/45" />
@@ -1403,11 +1328,7 @@ export function FrostedCardOverlay({
       )}
 
       {hangBottom && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none hidden xl:flex items-start justify-between w-full px-6 absolute top-full left-0 z-10"
-          style={{ margin: 0 }}
-        >
+        <div aria-hidden="true" className="pointer-events-none select-none hidden xl:flex items-start justify-between w-full px-6 absolute top-full left-0 z-10" style={{ margin: 0 }}>
           <div className="flex items-start gap-2.5">
             <div className="winter-ornament-sway flex flex-col items-center" style={{ animationDelay: '-1.7s' }}>
               <StringMountPin />

@@ -4,20 +4,23 @@ import { useEffect, useState, useCallback } from 'react';
 
 const STORAGE_KEY = 'winter_theme_enabled';
 
-/**
- * Автовизначення зимового сезону (грудень, січень, лютий).
- */
 export function isCalendarWinter(): boolean {
-  const month = new Date().getMonth(); // 0 = січень, 11 = грудень
+  const month = new Date().getMonth();
   return month === 11 || month === 0 || month === 1;
 }
 
-/**
- * Зворотна сумісність для інших компонентів (VacationBooking, AdminDashboard).
- * Враховує ручний перемикач користувача у localStorage.
- */
 export function useWinterSeason(): boolean {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+    } catch {
+      // ігноруємо
+    }
+    return isCalendarWinter();
+  });
 
   useEffect(() => {
     const read = () => {
@@ -43,9 +46,6 @@ export function useWinterSeason(): boolean {
   return enabled;
 }
 
-/**
- * Хук для кнопки-перемикача зимової теми в шапці та на сторінці входу.
- */
 export function useWinterSeasonToggle() {
   const isWinter = useWinterSeason();
 
@@ -54,7 +54,7 @@ export function useWinterSeasonToggle() {
     try {
       localStorage.setItem(STORAGE_KEY, String(next));
     } catch {
-      // ігноруємо, якщо localStorage заблокований
+      // ігноруємо
     }
     window.dispatchEvent(new Event('winter-theme-change'));
   }, [isWinter]);
