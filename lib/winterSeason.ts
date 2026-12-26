@@ -1,60 +1,63 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 
-const WINTER_START_MONTH = 12;
-const WINTER_START_DAY = 15;
-const WINTER_END_MONTH = 1;
-const WINTER_END_DAY = 31;
+const STORAGE_KEY = 'winter_theme_enabled';
 
 /**
- * Перевіряє, чи входить дата в період з 15 грудня по 31 січня включно за київським часом
+ * Автовизначення зимового сезону (грудень, січень, лютий).
  */
-export function isWinterSeasonActive(date: Date = new Date()): boolean {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Kyiv',
-    month: 'numeric',
-    day: 'numeric',
-  });
-
-  const parts = formatter.formatToParts(date);
-  const month = Number(parts.find((p) => p.type === 'month')?.value);
-  const day = Number(parts.find((p) => p.type === 'day')?.value);
-
-  if (!month || !day) return false;
-
-  const isDecemberActive = month === WINTER_START_MONTH && day >= WINTER_START_DAY;
-  const isJanuaryActive = month === WINTER_END_MONTH && day <= WINTER_END_DAY;
-
-  return isDecemberActive || isJanuaryActive;
+export function isCalendarWinter(): boolean {
+  const month = new Date().getMonth(); // 0 = січень, 11 = грудень
+  return month === 11 || month === 0 || month === 1;
 }
 
 /**
- * Hydration-safe хук для клієнтських компонентів.
- * Підтримує параметри ?winter=1 (увімкнути примусово) та ?winter=0 (вимкнути для перевірки).
+ * Зворотна сумісність для інших компонентів (VacationBooking, AdminDashboard).
+ * Враховує ручний перемикач користувача у localStorage.
  */
 export function useWinterSeason(): boolean {
-  const [isActive, setIsActive] = useState(false);
+  const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    const evaluate = () => {
-      const params = new URLSearchParams(window.location.search);
-      const override = params.get('winter');
-      if (override === '1') {
-        setIsActive(true);
-        return;
+    const read = () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved === 'true') setEnabled(true);
+        else if (saved === 'false') setEnabled(false);
+        else setEnabled(isCalendarWinter());
+      } catch {
+        setEnabled(isCalendarWinter());
       }
-      if (override === '0') {
-        setIsActive(false);
-        return;
-      }
-      setIsActive(isWinterSeasonActive());
     };
 
-    evaluate();
-    const timer = window.setInterval(evaluate, 5 * 60 * 1000);
-    return () => window.clearInterval(timer);
+    read();
+    window.addEventListener('winter-theme-change', read);
+    window.addEventListener('storage', read);
+    return () => {
+      window.removeEventListener('winter-theme-change', read);
+      window.removeEventListener('storage', read);
+    };
   }, []);
 
-  return isActive;
+  return enabled;
+}
+
+/**
+ * Хук для кнопки-перемикача зимової теми в шапці та на сторінці входу.
+ */
+export function useWinterSeasonToggle() {
+  const isWinter = useWinterSeason();
+
+  const toggleWinter = useCallback(() => {
+    const next = !isWinter;
+    try {
+      localStorage.setItem(STORAGE_KEY, String(next));
+    } catch {
+      // ігноруємо, якщо localStorage заблокований
+    }
+    window.dispatchEvent(new Event('winter-theme-change'));
+  }, [isWinter]);
+
+  return { isWinter, toggleWinter };
 }

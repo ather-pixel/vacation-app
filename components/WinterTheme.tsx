@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 /* ============================================================================
  *  ТИПИ
@@ -20,6 +20,20 @@ interface CrystalFlake {
   opacity: number;
   rot: number;
   rotSpeed: number;
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  rot: number;
+  rotSpeed: number;
+  isStar: boolean;
 }
 
 interface TreeSparkle {
@@ -56,8 +70,13 @@ const SNOW_SPARKLES = [
   { left: '94%', bottom: '24%', size: 2.6, delay: '0.2s' },
 ];
 
+/* Глобальний сигнал для салюту й підсилення хуртовини при кліку на ялинку */
+function emitTreeBurst(x: number, y: number) {
+  window.dispatchEvent(new CustomEvent('winter-tree-burst', { detail: { x, y } }));
+}
+
 /* ============================================================================
- *  WEBGL / GLSL ШЕЙДЕР ШОВКОВИСТОЇ ЗАВІРЮХИ (domain-warped FBM + parallax snow)
+ *  WEBGL / GLSL ШЕЙДЕР ШОВКОВИСТОЇ ЗАВІРЮХИ (domain-warped FBM + boost)
  * ========================================================================== */
 
 const BLIZZARD_VERT = `
@@ -72,6 +91,7 @@ precision highp float;
 
 uniform vec2 u_res;
 uniform float u_time;
+uniform float u_boost;
 
 const mat2 ROT = mat2(0.80, -0.60, 0.60, 0.80);
 
@@ -191,20 +211,18 @@ void main() {
   vec2 st = gl_FragCoord.xy / res;
   vec2 uv = (gl_FragCoord.xy - 0.5 * res) / res.y;
   float t = u_time;
+  float boostMult = 1.0 + u_boost * 0.65;
 
-  // Глибокий нічний фон, синхронізований з інтерфейсом #0B0F19
   vec3 col = mix(vec3(0.035, 0.052, 0.094), vec3(0.052, 0.078, 0.132), st.y);
 
-  // М'які атмосферні рефлекси
   float topGlow = exp(-dot(vec2(st.x - 0.5, st.y - 1.05) * vec2(1.3, 2.2), vec2(st.x - 0.5, st.y - 1.05) * vec2(1.3, 2.2)));
   float rightGlow = exp(-dot(vec2(st.x - 0.90, st.y - 0.28) * vec2(1.8, 2.0), vec2(st.x - 0.90, st.y - 0.28) * vec2(1.8, 2.0)));
   float leftViolet = exp(-dot(vec2(st.x - 0.08, st.y - 0.22) * vec2(1.9, 2.1), vec2(st.x - 0.08, st.y - 0.22) * vec2(1.9, 2.1)));
 
   col += vec3(0.025, 0.085, 0.125) * topGlow * 0.65;
-  col += vec3(0.03, 0.11, 0.18) * rightGlow * 0.55;
+  col += vec3(0.03, 0.11, 0.18) * rightGlow * (0.55 + u_boost * 0.28);
   col += vec3(0.045, 0.035, 0.11) * leftViolet * 0.45;
 
-  // Три незалежні потоки шовковистої завірюхи (хаотичні напрямки та вихори)
   float rMain = mistRibbon(uv, t, -0.34, 2.35, 1.12, 0.082, 1.3);
   float rCross = mistRibbon(uv + vec2(0.4, -0.2), t, -0.09, 2.95, 1.48, 0.115, 4.9);
   float rCounter = mistRibbon(uv + vec2(-0.3, 0.3), t, 0.23, 2.15, 0.88, -0.052, 8.7);
@@ -213,23 +231,20 @@ void main() {
   vec3 mistToneB = vec3(0.84, 0.93, 1.0);
   vec3 mistToneC = vec3(0.56, 0.78, 0.96);
 
-  // Легке затемнення в самому центрі під основні таблиці для ідеальної читабельності
   float centerMask = mix(0.66, 1.0, smoothstep(0.0, 0.58, length((st - 0.5) * vec2(1.1, 1.4))));
 
-  col += mistToneA * rMain * 0.20 * centerMask;
-  col += mistToneB * rCross * 0.14 * centerMask;
-  col += mistToneC * rCounter * 0.11 * centerMask;
+  col += mistToneA * rMain * 0.20 * centerMask * boostMult;
+  col += mistToneB * rCross * 0.14 * centerMask * boostMult;
+  col += mistToneC * rCounter * 0.11 * centerMask * boostMult;
 
-  // Паралакс-сніг, закручений потоком вітру
   float dustFine = snowLayer(uv, 24.0, t, 0.16, 0.48, 0.038, 0.038, 2.1);
   float dustMid = snowLayer(uv, 11.5, t, 0.28, 0.36, 0.052, 0.048, 7.4);
   float bokehFar = snowLayer(uv, 4.2, t, 0.18, 0.24, 0.085, 0.095, 13.7);
 
-  col += vec3(0.86, 0.94, 1.0) * dustFine * 0.36;
-  col += vec3(0.92, 0.97, 1.0) * dustMid * 0.46;
+  col += vec3(0.86, 0.94, 1.0) * dustFine * (0.36 + u_boost * 0.16);
+  col += vec3(0.92, 0.97, 1.0) * dustMid * (0.46 + u_boost * 0.2);
   col += vec3(0.76, 0.90, 1.0) * bokehFar * 0.13;
 
-  // Ніжна віньєтка по краях
   float vig = 1.0 - smoothstep(0.58, 1.28, length(st - 0.5) * 1.15);
   col *= mix(0.84, 1.0, max(vig, 0.0));
 
@@ -352,7 +367,6 @@ export function WinterBackground() {
     const flakeCanvas = flakeCanvasRef.current;
     if (!glCanvas || !flakeCanvas) return;
 
-    // --- 1. Ініціалізація WebGL шейдера ---
     const gl = glCanvas.getContext('webgl', {
       alpha: false,
       antialias: false,
@@ -367,6 +381,7 @@ export function WinterBackground() {
     let fragShader: WebGLShader | null = null;
     let uResLoc: WebGLUniformLocation | null = null;
     let uTimeLoc: WebGLUniformLocation | null = null;
+    let uBoostLoc: WebGLUniformLocation | null = null;
     let contextLost = false;
 
     if (gl) {
@@ -396,6 +411,7 @@ export function WinterBackground() {
 
             uResLoc = gl.getUniformLocation(program, 'u_res');
             uTimeLoc = gl.getUniformLocation(program, 'u_time');
+            uBoostLoc = gl.getUniformLocation(program, 'u_boost');
           } else {
             gl.deleteProgram(prog);
           }
@@ -413,7 +429,6 @@ export function WinterBackground() {
     glCanvas.addEventListener('webglcontextlost', onContextLost);
     glCanvas.addEventListener('webglcontextrestored', onContextRestored);
 
-    // --- 2. Ініціалізація 2D-канвасу для чітких ажурних сніжинок ---
     const ctx = flakeCanvas.getContext('2d');
     const crispSprites = [
       createCrystalSprite(0, false),
@@ -433,8 +448,9 @@ export function WinterBackground() {
       width = window.innerWidth;
       height = window.innerHeight;
 
-      // Рендеримо шейдер у ~0.68x — візуально ще шовковистіше і мінімум навантаження на GPU
-      const glScale = 0.68;
+      // Мобільна оптимізація: легший рендер шейдера на вузьких екранах
+      const isMobile = width < 768;
+      const glScale = isMobile ? 0.5 : 0.68;
       glCanvas.width = Math.max(1, Math.floor(width * glScale));
       glCanvas.height = Math.max(1, Math.floor(height * glScale));
       glCanvas.style.width = `${width}px`;
@@ -444,7 +460,7 @@ export function WinterBackground() {
       }
 
       if (ctx) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
         flakeCanvas.width = Math.floor(width * dpr);
         flakeCanvas.height = Math.floor(height * dpr);
         flakeCanvas.style.width = `${width}px`;
@@ -454,7 +470,11 @@ export function WinterBackground() {
     };
     resize();
 
-    const crystalCount = Math.min(16, Math.max(10, Math.floor(width / 120)));
+    const isMobileInit = width < 768;
+    const crystalCount = isMobileInit
+      ? Math.min(9, Math.max(6, Math.floor(width / 65)))
+      : Math.min(16, Math.max(10, Math.floor(width / 120)));
+
     const crystals: CrystalFlake[] = Array.from({ length: crystalCount }, (_, i) => {
       const blurred = i % 3 === 1;
       const size = blurred ? 18 + Math.random() * 18 : 14 + Math.random() * 18;
@@ -475,22 +495,59 @@ export function WinterBackground() {
       };
     });
 
+    // Інтерактивний стан салюту та пориву вітру
+    let boost = 0;
+    const burstParticles: BurstParticle[] = [];
+    const burstPalette = ['#ffffff', '#e0f2fe', '#67e8f9', '#d8b4fe', '#f0abfc'];
+
+    const onTreeBurst = (e: Event) => {
+      const ce = e as CustomEvent<{ x: number; y: number }>;
+      const ox = ce.detail?.x ?? width * 0.85;
+      const oy = ce.detail?.y ?? height * 0.72;
+      boost = 1.0;
+
+      for (let i = 0; i < 28; i++) {
+        const angle = -Math.PI * 0.95 + Math.random() * Math.PI * 0.9 + (Math.random() - 0.5) * 0.3;
+        const speed = 75 + Math.random() * 175;
+        burstParticles.push({
+          x: ox + (Math.random() - 0.5) * 28,
+          y: oy + (Math.random() - 0.5) * 24,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 35,
+          size: i % 3 === 0 ? 12 + Math.random() * 8 : 3 + Math.random() * 3.5,
+          life: 0,
+          maxLife: 1.4 + Math.random() * 1.1,
+          color: burstPalette[i % burstPalette.length],
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 3.5,
+          isStar: i % 3 === 0,
+        });
+      }
+    };
+    window.addEventListener('winter-tree-burst', onTreeBurst);
+
     const renderFrame = (timeSec: number, dt: number) => {
+      if (boost > 0) {
+        boost = Math.max(0, boost - dt * 0.36);
+      }
+
       if (gl && program && !contextLost) {
         gl.useProgram(program);
         gl.uniform2f(uResLoc, glCanvas.width, glCanvas.height);
-        gl.uniform1f(uTimeLoc, timeSec);
+        gl.uniform1f(uTimeLoc, timeSec + boost * 1.2);
+        gl.uniform1f(uBoostLoc, boost);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
 
       if (ctx) {
         ctx.clearRect(0, 0, width, height);
-        const globalWindX = 12 * Math.sin(timeSec * 0.16) + 8 * Math.cos(timeSec * 0.08 + 1.0);
+        const globalWindX = (12 * Math.sin(timeSec * 0.16) + 8 * Math.cos(timeSec * 0.08 + 1.0)) * (1 + boost * 1.8);
+
         for (const cr of crystals) {
           const swayX = Math.sin(timeSec * cr.swayFreq + cr.phase) * cr.swayAmp;
-          cr.x += (cr.speedX + globalWindX + swayX) * dt;
-          cr.y += cr.speedY * dt;
-          cr.rot += cr.rotSpeed * dt;
+          cr.x += (cr.speedX * (1 + boost * 0.9) + globalWindX + swayX) * dt;
+          cr.y += cr.speedY * (1 + boost * 0.45) * dt;
+          cr.rot += cr.rotSpeed * (1 + boost * 1.2) * dt;
 
           if (cr.y > height + cr.size) {
             cr.y = -cr.size - Math.random() * 40;
@@ -501,10 +558,42 @@ export function WinterBackground() {
 
           const sprite = cr.blurred ? softSprites[cr.variant] : crispSprites[cr.variant];
           ctx.save();
-          ctx.globalAlpha = cr.opacity;
+          ctx.globalAlpha = Math.min(1, cr.opacity + boost * 0.18);
           ctx.translate(cr.x, cr.y);
           ctx.rotate(cr.rot);
           ctx.drawImage(sprite, -cr.size / 2, -cr.size / 2, cr.size, cr.size);
+          ctx.restore();
+        }
+
+        // Частинки салюту від кліку по ялинці
+        for (let i = burstParticles.length - 1; i >= 0; i--) {
+          const p = burstParticles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            burstParticles.splice(i, 1);
+            continue;
+          }
+          p.vy += 120 * dt; // легка гравітація
+          p.vx *= 0.985;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.rotSpeed * dt;
+
+          const alpha = Math.pow(1 - p.life / p.maxLife, 1.3);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          if (p.isStar) {
+            ctx.drawImage(crispSprites[i % 3], -p.size / 2, -p.size / 2, p.size, p.size);
+          } else {
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
         ctx.globalAlpha = 1;
@@ -521,6 +610,7 @@ export function WinterBackground() {
       renderFrame(14.0, 0);
       return () => {
         window.removeEventListener('resize', handleResize);
+        window.removeEventListener('winter-tree-burst', onTreeBurst);
         glCanvas.removeEventListener('webglcontextlost', onContextLost);
         glCanvas.removeEventListener('webglcontextrestored', onContextRestored);
         if (gl) {
@@ -549,6 +639,7 @@ export function WinterBackground() {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('winter-tree-burst', onTreeBurst);
       glCanvas.removeEventListener('webglcontextlost', onContextLost);
       glCanvas.removeEventListener('webglcontextrestored', onContextRestored);
       if (gl) {
@@ -593,6 +684,9 @@ export function WinterBackground() {
         .winter-tree-aura {
           animation: winter-aura-breathe 4.6s ease-in-out infinite;
         }
+        .winter-tree-btn:active {
+          transform: translateX(-50%) scale(0.97);
+        }
         @media (prefers-reduced-motion: reduce) {
           .winter-ornament-sway,
           .winter-ornament-sway-alt,
@@ -615,7 +709,7 @@ export function WinterBackground() {
 }
 
 /* ============================================================================
- *  3D-СНІГОВИЙ НАМЕТ + ЯЛИНКА, ЖОРСТКО ПРИВ'ЯЗАНІ ДО ФУТЕРА
+ *  3D-СНІГОВИЙ НАМЕТ + ІНТЕРАКТИВНА ЯЛИНКА (із плавною появою)
  * ========================================================================== */
 
 export function WinterSnowBank({
@@ -623,27 +717,36 @@ export function WinterSnowBank({
 }: {
   treePlacement?: TreePlacement;
 }) {
-  // Координати синхронізовані в одному aspect-[21/9] контейнері:
-  // auth -> геройський пагорб на 80%; calendar/admin -> правий край 91%
+  const [treeLoaded, setTreeLoaded] = useState(false);
+  const [bankLoaded, setBankLoaded] = useState(false);
+
   const isAuth = treePlacement === 'auth';
   const showTree = treePlacement !== 'none';
 
+  const handleTreeClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    emitTreeBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.42);
+  };
+
   return (
     <div
-      aria-hidden="true"
       className="pointer-events-none select-none absolute inset-x-0 z-10 overflow-visible"
       style={{
         bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)',
       }}
     >
       <div className="relative w-full aspect-[21/9]">
-        {/* Неонова ялинка — прикріплена точно в схил намету */}
+        {/* Інтерактивна неонова ялинка */}
         {showTree && (
-          <div
+          <button
+            type="button"
+            onClick={handleTreeClick}
+            title="Натисни для снігового салюту"
+            aria-label="Запустити святковий сніговий салют"
             className={
               isAuth
-                ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-0'
-                : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-0'
+                ? 'winter-tree-btn pointer-events-auto cursor-pointer hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-0 bg-transparent border-0 p-0 focus:outline-none transition-transform duration-200 hover:scale-[1.03]'
+                : 'winter-tree-btn pointer-events-auto cursor-pointer hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-0 bg-transparent border-0 p-0 focus:outline-none transition-transform duration-200 hover:scale-[1.03]'
             }
             style={{
               left: isAuth ? '80%' : '91%',
@@ -651,7 +754,6 @@ export function WinterSnowBank({
               width: isAuth ? '17.5%' : '16%',
             }}
           >
-            {/* М'яке живе сяйво позаду ялинки */}
             <div
               className="winter-tree-aura absolute inset-[6%_10%_12%_10%] rounded-full blur-[28px]"
               style={{
@@ -659,7 +761,6 @@ export function WinterSnowBank({
                   'radial-gradient(ellipse 52% 58% at 50% 56%, rgba(103, 232, 249, 0.36) 0%, rgba(168, 85, 247, 0.2) 56%, transparent 78%)',
               }}
             />
-            {/* Рефлекс світла прямо на снігу під стовбуром */}
             <div
               className="absolute left-1/2 -translate-x-1/2 bottom-[2%] w-[78%] h-[12%] rounded-full blur-[12px]"
               style={{
@@ -667,67 +768,73 @@ export function WinterSnowBank({
                   'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(224, 242, 254, 0.72) 0%, rgba(103, 232, 249, 0.32) 45%, transparent 78%)',
               }}
             />
+            {/* Після конвертації у WebP заміни шлях на /winter/tree.webp */}
             <img
-              src="/winter/tree.png"
+              src="/winter/tree.webp"
               alt=""
+              loading="eager"
+              decoding="async"
               draggable={false}
-              className="relative z-10 w-full h-full object-contain object-bottom block select-none"
+              onLoad={() => setTreeLoaded(true)}
+              className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+                treeLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
             />
-            {/* Делікатне мерехтіння іскор поверх ілюстрації */}
-            {TREE_SPARKLES.map((sp, i) => (
-              <span
-                key={i}
-                className="winter-dot-twinkle absolute z-20 rounded-full"
-                style={{
-                  left: sp.left,
-                  top: sp.top,
-                  width: sp.size,
-                  height: sp.size,
-                  backgroundColor: sp.color,
-                  animationDelay: sp.delay,
-                  boxShadow: `0 0 8px ${sp.color}`,
-                }}
-              />
-            ))}
-          </div>
+            {treeLoaded &&
+              TREE_SPARKLES.map((sp, i) => (
+                <span
+                  key={i}
+                  className="winter-dot-twinkle absolute z-20 rounded-full"
+                  style={{
+                    left: sp.left,
+                    top: sp.top,
+                    width: sp.size,
+                    height: sp.size,
+                    backgroundColor: sp.color,
+                    animationDelay: sp.delay,
+                    boxShadow: `0 0 8px ${sp.color}`,
+                  }}
+                />
+              ))}
+          </button>
         )}
 
-        {/* Скульптурний 3D-намет снігу (трохи вище нижнього краю стовбура, щоб він природно сидів у снігу) */}
+        {/* Після конвертації у WebP заміни шлях на /winter/snowbank.webp */}
         <img
-          src="/winter/snowbank.png"
+          src="/winter/snowbank.webp"
           alt=""
+          loading="eager"
+          decoding="async"
           draggable={false}
-          className="relative z-10 w-full h-full object-contain object-bottom block select-none"
+          onLoad={() => setBankLoaded(true)}
+          className={`relative z-10 w-full h-full object-contain object-bottom block select-none pointer-events-none transition-opacity duration-700 ${
+            bankLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
           style={{
             filter: 'drop-shadow(0 -6px 18px rgba(125, 211, 252, 0.22))',
           }}
         />
 
-        {/* Легкі іскринки на гребенях снігу */}
-        {SNOW_SPARKLES.map((s, idx) => (
-          <span
-            key={idx}
-            className="winter-dot-twinkle absolute z-20 rounded-full bg-white"
-            style={{
-              left: s.left,
-              bottom: s.bottom,
-              width: s.size,
-              height: s.size,
-              animationDelay: s.delay,
-              boxShadow: '0 0 7px rgba(224, 242, 254, 0.98)',
-            }}
-          />
-        ))}
+        {bankLoaded &&
+          SNOW_SPARKLES.map((s, idx) => (
+            <span
+              key={idx}
+              className="winter-dot-twinkle absolute z-20 rounded-full bg-white pointer-events-none"
+              style={{
+                left: s.left,
+                bottom: s.bottom,
+                width: s.size,
+                height: s.size,
+                animationDelay: s.delay,
+                boxShadow: '0 0 7px rgba(224, 242, 254, 0.98)',
+              }}
+            />
+          ))}
       </div>
     </div>
   );
 }
 
-/**
- * Залишено порожнім для сумісності з VacationBooking.tsx / AdminDashboard.tsx:
- * сама ялинка тепер рендериться всередині WinterSnowBank прямо на футері,
- * тому друга (плаваюча) ялинка більше ніде не дублюється.
- */
 export function GlowingWinterTree(_props?: { placement?: 'calendar' | 'admin' | 'auth' }) {
   return null;
 }
@@ -1331,9 +1438,6 @@ export function FrostedCardOverlay({
   );
 }
 
-/**
- * Автоматичний місток для Тімлідської (без правок в AdminDashboard.tsx).
- */
 export function SnowCapOverlay({
   variant,
 }: {
