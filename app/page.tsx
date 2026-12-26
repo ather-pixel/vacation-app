@@ -3,7 +3,6 @@
 import {
   WinterBackground,
   WinterSnowBank,
-  GlowingWinterTree,
   FrostedCardOverlay,
 } from '../components/WinterTheme';
 import { useWinterSeason } from '../lib/winterSeason';
@@ -335,9 +334,8 @@ export default function Home() {
     return (
       <main className="relative min-h-screen bg-[#0B0F19] flex flex-col justify-between overflow-x-clip">
         {isWinter && <WinterBackground />}
-        {isWinter && <GlowingWinterTree placement="auth" />}
 
-        <div className="relative z-10 w-full flex-1 flex items-center justify-center p-4 pt-8 pb-36 sm:pb-40">
+        <div className="relative z-20 w-full flex-1 flex items-center justify-center p-4 pt-8 pb-40 sm:pb-44 lg:pb-52">
           <div className="relative w-full max-w-md p-8 bg-[#101726]/95 border border-[#1E2A45] rounded-3xl shadow-2xl">
             {isWinter && <FrostedCardOverlay variant="auth" />}
 
@@ -448,9 +446,11 @@ export default function Home() {
           </div>
         </div>
 
-        <footer className="relative z-30 w-full self-stretch mt-auto bg-[#070b14] border-t border-cyan-950/60 py-3 px-4 text-center text-xs">
-          {isWinter && <WinterSnowBank />}
-          <span className="text-cyan-400 font-semibold">{buildName}</span>
+        <footer className="relative z-[12] w-full self-stretch mt-auto">
+          {isWinter && <WinterSnowBank treePlacement="auth" />}
+          <div className="relative z-30 w-full bg-[#070b14] border-t border-cyan-950/60 py-3 px-4 text-center text-xs">
+            <span className="text-cyan-400 font-semibold">{buildName}</span>
+          </div>
         </footer>
       </main>
     );
@@ -460,7 +460,7 @@ export default function Home() {
     <main className="relative min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col justify-between overflow-x-clip">
       {isWinter && <WinterBackground />}
 
-      <div className="relative z-10">
+      <div className="relative z-20">
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
           <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
             <div className="flex items-center">
@@ -583,7 +583,7 @@ export default function Home() {
           )}
         </header>
 
-        <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-28 sm:pb-32 space-y-6">
+        <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-36 sm:pb-44 lg:pb-52 xl:pb-56 space-y-6">
           {isLead && (
             <div className="flex gap-2 border-b border-[#1E2A45] pb-4">
               <button
@@ -634,9 +634,15 @@ export default function Home() {
         </div>
       </div>
 
-      <footer className="relative z-30 w-full self-stretch mt-auto bg-[#070b14] border-t border-cyan-950/60 py-3 px-4 text-center text-xs">
-        {isWinter && <WinterSnowBank />}
-        <span className="text-cyan-400 font-semibold">{buildName}</span>
+      <footer className="relative z-[12] w-full self-stretch mt-auto">
+        {isWinter && (
+          <WinterSnowBank
+            treePlacement={activeTab === 'admin' && isLead ? 'admin' : 'calendar'}
+          />
+        )}
+        <div className="relative z-30 w-full bg-[#070b14] border-t border-cyan-950/60 py-3 px-4 text-center text-xs">
+          <span className="text-cyan-400 font-semibold">{buildName}</span>
+        </div>
       </footer>
     </main>
   );
