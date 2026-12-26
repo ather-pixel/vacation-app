@@ -13,6 +13,7 @@ export interface VacationRequest {
   is_second_person?: boolean;
   uses_advance?: boolean;
   lead_comment?: string;
+  locked_by_lead?: boolean;
 }
 
 const MAX_CAP = 24;

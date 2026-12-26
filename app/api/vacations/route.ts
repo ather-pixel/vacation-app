@@ -272,6 +272,13 @@ export async function POST(request: Request) {
               error: 'Ви можете скасовувати лише власні відпустки.',
             };
           }
+          if (targetReq.locked_by_lead) {
+            return {
+              ok: false as const,
+              status: 403,
+              error: 'Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.',
+            };
+          }
           if (isRequestLocked(targetReq.start_date, targetReq.end_date)) {
             return {
               ok: false as const,
@@ -305,7 +312,35 @@ export async function POST(request: Request) {
         const reqId = String(body?.id || '').trim();
         const comment = String(body?.comment || 'Відхилено Тімлідом').trim().slice(0, 200);
         currentData.requests = currentData.requests.map((r) =>
-          r.id === reqId ? { ...r, status: 'rejected' as const, lead_comment: comment } : r
+          r.id === reqId
+            ? { ...r, status: 'rejected' as const, lead_comment: comment, locked_by_lead: false }
+            : r
+        );
+        await kv.set(KV_KEY, currentData);
+      }
+
+      // 4.1. Блокування / розблокування скасування погодженої відпустки (тільки Тімлід)
+      else if (action === 'toggle_lock_request') {
+        if (!isLead) {
+          return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
+        }
+        const reqId = String(body?.id || '').trim();
+        const locked = Boolean(body?.locked);
+        const targetReq = currentData.requests.find((r) => r.id === reqId);
+
+        if (!targetReq) {
+          return { ok: false as const, status: 404, error: 'Заявку не знайдено.' };
+        }
+        if (targetReq.status !== 'approved') {
+          return {
+            ok: false as const,
+            status: 400,
+            error: 'Заблокувати скасування можна лише для погодженої відпустки.',
+          };
+        }
+
+        currentData.requests = currentData.requests.map((r) =>
+          r.id === reqId ? { ...r, locked_by_lead: locked } : r
         );
         await kv.set(KV_KEY, currentData);
       }

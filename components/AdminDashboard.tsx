@@ -26,6 +26,7 @@ interface AdminDashboardProps {
   onDeleteUser: (email: string) => void;
   onUpdateUserHireDate: (email: string, newHireDate: string) => void;
   onResetUserPassword: (email: string, newPassword: string) => Promise<boolean>;
+  onToggleLockRequest: (id: string, locked: boolean) => Promise<boolean>;
 }
 
 export default function AdminDashboard({
@@ -43,6 +44,7 @@ export default function AdminDashboard({
   onDeleteUser,
   onUpdateUserHireDate,
   onResetUserPassword,
+  onToggleLockRequest,
 }: AdminDashboardProps) {
   const [newLeadEmail, setNewLeadEmail] = useState('');
   const [newAllowedEmail, setNewAllowedEmail] = useState('');
@@ -52,6 +54,8 @@ export default function AdminDashboard({
   const [resetTargetEmail, setResetTargetEmail] = useState<string | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState('');
   const [isResettingPassword, setIsResettingPassword] = useState(false);
+
+  const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
 
   const handleGrant = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +83,15 @@ export default function AdminDashboard({
       alert(`Пароль для ${email} успішно оновлено! Старі сесії користувача завершено.`);
       setResetTargetEmail(null);
       setResetPasswordValue('');
+    }
+  };
+
+  const handleToggleLock = async (id: string, locked: boolean) => {
+    setTogglingLockId(id);
+    try {
+      await onToggleLockRequest(id, locked);
+    } finally {
+      setTogglingLockId(null);
     }
   };
 
@@ -440,6 +453,7 @@ export default function AdminDashboard({
                           <th className="p-3">Період</th>
                           <th className="p-3">Днів</th>
                           <th className="p-3">Тип</th>
+                          <th className="p-3">Без скасування</th>
                           <th className="p-3">Дії</th>
                         </tr>
                       </thead>
@@ -455,18 +469,50 @@ export default function AdminDashboard({
                             </td>
                             <td className="p-3 font-bold text-cyan-400">{req.days_count} дн.</td>
                             <td className="p-3">
-                              <span className="px-2 py-0.5 bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 rounded text-xs font-bold">
-                                Схвалено
-                              </span>
+                              {req.locked_by_lead ? (
+                                <span className="px-2 py-0.5 bg-amber-950/60 text-amber-300 border border-amber-800/60 rounded text-xs font-bold whitespace-nowrap">
+                                  🔒 Зафіксовано
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 rounded text-xs font-bold whitespace-nowrap">
+                                  Схвалено
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              <label
+                                className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer select-none whitespace-nowrap transition ${
+                                  req.locked_by_lead
+                                    ? 'bg-amber-950/50 border-amber-700/70 text-amber-300'
+                                    : 'bg-[#0B0F19] border-[#1E2A45] text-slate-400 hover:border-cyan-500/60 hover:text-slate-200'
+                                } ${togglingLockId === req.id ? 'opacity-50 pointer-events-none' : ''}`}
+                                title={
+                                  req.locked_by_lead
+                                    ? 'Зніміть галочку, щоб знову дозволити співробітнику скасувати відпустку'
+                                    : 'Поставте галочку, щоб заборонити співробітнику скасовувати цю відпустку'
+                                }
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(req.locked_by_lead)}
+                                  disabled={togglingLockId === req.id}
+                                  onChange={(e) => handleToggleLock(req.id, e.target.checked)}
+                                  className="w-4 h-4 accent-amber-400 rounded cursor-pointer"
+                                />
+                                <span>{req.locked_by_lead ? 'Заблоковано' : 'Заблокувати'}</span>
+                              </label>
                             </td>
                             <td className="p-3">
                               <button
                                 onClick={() => {
-                                  if (confirm(`Скасувати погоджену відпустку для ${req.user_name}?`)) {
+                                  const msg = req.locked_by_lead
+                                    ? `Ця відпустка заблокована від скасування колегою. Все одно видалити її для ${req.user_name}?`
+                                    : `Скасувати погоджену відпустку для ${req.user_name}?`;
+                                  if (confirm(msg)) {
                                     onDeleteRequest(req.id);
                                   }
                                 }}
-                                className="px-3 py-1 bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
+                                className="px-3 py-1 bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition whitespace-nowrap"
                               >
                                 Скасувати / Видалити
                               </button>

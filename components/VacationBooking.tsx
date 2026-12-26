@@ -353,7 +353,9 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
               <div className="space-y-2">
                 {activeMyRequests.map((req) => {
-                  const isCancelLocked = isRequestLocked(req.start_date, req.end_date);
+                  const isLockedByLead = Boolean(req.locked_by_lead);
+                  const isLockedByDeadline = isRequestLocked(req.start_date, req.end_date);
+                  const isCancelLocked = isLockedByLead || isLockedByDeadline;
 
                   return (
                     <div key={req.id} className="p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2">
@@ -372,12 +374,20 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
                       <div className="flex justify-between items-center pt-1.5 border-t border-[#1E2A45]/60">
                         <span className="text-slate-400 text-[11px] font-medium">{req.days_count} дн.</span>
                         {isCancelLocked ? (
-                          <span className="text-[10px] text-slate-500 font-semibold">
-                            🔒 Скасування закрито
+                          <span
+                            className={`text-[10px] font-semibold whitespace-nowrap ${
+                              isLockedByLead ? 'text-amber-400' : 'text-slate-500'
+                            }`}
+                          >
+                            {isLockedByLead ? '🔒 Зафіксовано Тімлідом' : '🔒 Скасування закрито'}
                           </span>
                         ) : (
                           <button
                             onClick={() => {
+                              if (req.locked_by_lead) {
+                                setErrorMessage('Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.');
+                                return;
+                              }
                               if (isRequestLocked(req.start_date, req.end_date)) {
                                 setErrorMessage('Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).');
                                 return;

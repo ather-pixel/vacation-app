@@ -25,7 +25,7 @@ export default function Home() {
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [fullNameInput, setFullNameInput] = useState('');
-  const [hireDateInput, setHireDateInput] = useState('2024-05-08');
+  const [hireDateInput, setHireDateInput] = useState('');
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
@@ -199,6 +199,10 @@ export default function Home() {
 
   const handleResetUserPassword = async (email: string, newPassword: string) => {
     return sendMutation({ action: 'reset_user_password', email, newPassword });
+  };
+
+  const handleToggleLockRequest = async (id: string, locked: boolean) => {
+    return sendMutation({ action: 'toggle_lock_request', id, locked });
   };
 
   const handleLogout = async () => {
@@ -604,6 +608,7 @@ export default function Home() {
               onDeleteUser={handleDeleteUser}
               onUpdateUserHireDate={handleUpdateUserHireDate}
               onResetUserPassword={handleResetUserPassword}
+              onToggleLockRequest={handleToggleLockRequest}
             />
           )}
         </div>
