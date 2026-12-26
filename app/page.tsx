@@ -663,7 +663,7 @@ export default function Home() {
             </div>
           )}
 
-          <div key={activeTab === 'booking' || !isLead ? 'booking' : 'admin'} className="winter-tab-enter">
+          <div className="transition-opacity duration-200">
             {activeTab === 'booking' || !isLead ? (
               <VacationBooking
                 user={user}
