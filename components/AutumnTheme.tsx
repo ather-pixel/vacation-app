@@ -264,7 +264,7 @@ function createLeafSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasElement 
     g.lineTo(11, -1);
     g.stroke();
   } else if (variant === 1) {
-    // Мідно-рудий дубовий листок
+    // Мідно-рудий дубовий листок)
     grad.addColorStop(0, 'rgba(253, 186, 116, 0.95)');
     grad.addColorStop(0.55, 'rgba(234, 88, 12, 0.90)');
     grad.addColorStop(1, 'rgba(154, 52, 18, 0.70)');
