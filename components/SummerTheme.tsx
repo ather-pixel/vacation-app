@@ -485,24 +485,40 @@ export function SummerShoreBank({
       style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
     >
       <div className="relative w-full aspect-[21/9]">
+        <img
+          src="/seasons/q3-shore.webp"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onLoad={() => setShoreLoaded(true)}
+          className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+            shoreLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+          style={{
+            filter: 'drop-shadow(0 -6px 18px rgba(94, 234, 212, 0.16))',
+          }}
+        />
+
+        {/* Пальма на правому піщаному березі перед морем */}
         {showPalm && (
           <div
             className={
               isAuth
-                ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-0'
-                : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-0'
+                ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-20'
+                : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-20'
             }
             style={{
-              left: isAuth ? '80%' : '91%',
-              bottom: isAuth ? '23.8%' : '20.0%',
-              width: isAuth ? '18.5%' : '17%',
+              left: isAuth ? '86%' : '92.5%',
+              bottom: '5%',
+              width: isAuth ? '17.5%' : '16%',
             }}
           >
             <div
               className="summer-palm-aura absolute inset-[6%_10%_14%_10%] rounded-full blur-[30px]"
               style={{
                 background:
-                  'radial-gradient(ellipse 56% 62% at 50% 52%, rgba(251, 191, 36, 0.24) 0%, rgba(94, 234, 212, 0.16) 56%, transparent 80%)',
+                  'radial-gradient(ellipse 56% 62% at 50% 52%, rgba(251, 191, 36, 0.18) 0%, rgba(94, 234, 212, 0.12) 56%, transparent 80%)',
               }}
             />
             <img
@@ -515,6 +531,10 @@ export function SummerShoreBank({
               className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
                 palmLoaded ? 'opacity-100' : 'opacity-0'
               }`}
+              style={{
+                WebkitMaskImage: 'linear-gradient(to top, transparent 5%, black 15%)',
+                maskImage: 'linear-gradient(to top, transparent 5%, black 15%)',
+              }}
             />
             {palmLoaded &&
               PALM_GLINTS.map((sp, i) => (
@@ -534,21 +554,6 @@ export function SummerShoreBank({
               ))}
           </div>
         )}
-
-        <img
-          src="/seasons/q3-shore.webp"
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          onLoad={() => setShoreLoaded(true)}
-          className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
-            shoreLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            filter: 'drop-shadow(0 -6px 18px rgba(94, 234, 212, 0.16))',
-          }}
-        />
 
         {shoreLoaded &&
           SUMMER_SPARKLES.map((s, idx) => (

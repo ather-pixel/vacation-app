@@ -9,6 +9,7 @@ import { SpringBackground, SpringHillBank } from '../components/SpringTheme';
 import { SummerBackground, SummerShoreBank } from '../components/SummerTheme';
 import { AutumnBackground, AutumnHillBank } from '../components/AutumnTheme';
 import {
+  SeasonAccessProvider,
   useSeasonTheme,
   SeasonPreference,
   SeasonQuarter,
@@ -24,12 +25,23 @@ interface RegisteredUser {
   hireDate: string;
 }
 
+const SEASON_META: Record<
+  SeasonQuarter,
+  { icon: string; label: string; title: string }
+> = {
+  q1: { icon: '❄️', label: 'Зима', title: 'Зима (грудень–лютий)' },
+  q2: { icon: '🌸', label: 'Весна', title: 'Весна (березень–травень)' },
+  q3: { icon: '🌊', label: 'Літо', title: 'Літо (червень–серпень)' },
+  q4: { icon: '🍂', label: 'Осінь', title: 'Осінь (вересень–листопад)' },
+};
+
 const SEASON_OPTIONS: { value: SeasonPreference; label: string; title: string }[] = [
-  { value: 'auto', label: 'Авто', title: 'Автоматично за поточним кварталом' },
-  { value: 'q1', label: '❄️', title: 'Q1 — Зима' },
-  { value: 'q2', label: '🌸', title: 'Q2 — Весна' },
-  { value: 'q3', label: '🌊', title: 'Q3 — Літо' },
-  { value: 'q4', label: '🍂', title: 'Q4 — Осінь' },
+  { value: 'auto', label: 'Авто', title: 'Автоматично за поточною порою року' },
+  { value: 'q1', label: '❄️', title: 'Зима (грудень–лютий)' },
+  { value: 'q2', label: '🌸', title: 'Весна (березень–травень)' },
+  { value: 'q3', label: '🌊', title: 'Літо (червень–серпень)' },
+  { value: 'q4', label: '🍂', title: 'Осінь (вересень–листопад)' },
+  { value: 'off', label: 'Оф', title: 'Вимкнути сезонне оформлення' },
 ];
 
 const SEASON_STYLE: Record<
@@ -62,18 +74,25 @@ const SEASON_STYLE: Record<
   },
 };
 
+const OFF_STYLE = {
+  mainBg: 'bg-[#0B0F19]',
+  bar: 'bg-[#070b14] border-cyan-950/60',
+  text: 'text-cyan-400',
+  activePill: 'bg-slate-700/40 text-slate-200 border-slate-500/50',
+};
+
 function SeasonSwitcher({
   preference,
-  quarter,
+  season,
   onChange,
   className = '',
 }: {
   preference: SeasonPreference;
-  quarter: SeasonQuarter;
+  season: SeasonQuarter | null;
   onChange: (next: SeasonPreference) => void;
   className?: string;
 }) {
-  const activeStyle = SEASON_STYLE[quarter].activePill;
+  const activeStyle = season ? SEASON_STYLE[season].activePill : OFF_STYLE.activePill;
 
   return (
     <div
@@ -104,23 +123,60 @@ function SeasonSwitcher({
   );
 }
 
-function SeasonBackground({ quarter }: { quarter: SeasonQuarter }) {
-  if (quarter === 'q1') return <WinterBackground />;
-  if (quarter === 'q2') return <SpringBackground />;
-  if (quarter === 'q3') return <SummerBackground />;
+function SeasonToggleButton({
+  autoSeason,
+  isEnabled,
+  onToggle,
+  className = '',
+}: {
+  autoSeason: SeasonQuarter;
+  isEnabled: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  const meta = SEASON_META[autoSeason];
+  const activePill = SEASON_STYLE[autoSeason].activePill;
+
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={
+        isEnabled
+          ? `Вимкнути оформлення (${meta.label})`
+          : `Увімкнути оформлення (${meta.label})`
+      }
+      aria-pressed={isEnabled}
+      className={`px-3 py-1 rounded-full text-xs font-bold border transition backdrop-blur-md ${
+        isEnabled
+          ? `${activePill} hover:brightness-110`
+          : 'bg-[#0B0F19]/90 text-slate-400 border-[#1E2A45] hover:text-slate-200'
+      } ${className}`}
+    >
+      {meta.icon} {isEnabled ? meta.label : 'Оф'}
+    </button>
+  );
+}
+
+function SeasonBackground({ season }: { season: SeasonQuarter | null }) {
+  if (!season) return null;
+  if (season === 'q1') return <WinterBackground />;
+  if (season === 'q2') return <SpringBackground />;
+  if (season === 'q3') return <SummerBackground />;
   return <AutumnBackground />;
 }
 
 function SeasonFooterBank({
-  quarter,
+  season,
   treePlacement,
 }: {
-  quarter: SeasonQuarter;
+  season: SeasonQuarter | null;
   treePlacement: 'calendar' | 'admin' | 'auth' | 'none';
 }) {
-  if (quarter === 'q1') return <WinterSnowBank treePlacement={treePlacement} />;
-  if (quarter === 'q2') return <SpringHillBank treePlacement={treePlacement} />;
-  if (quarter === 'q3') return <SummerShoreBank treePlacement={treePlacement} />;
+  if (!season) return null;
+  if (season === 'q1') return <WinterSnowBank treePlacement={treePlacement} />;
+  if (season === 'q2') return <SpringHillBank treePlacement={treePlacement} />;
+  if (season === 'q3') return <SummerShoreBank treePlacement={treePlacement} />;
   return <AutumnHillBank treePlacement={treePlacement} />;
 }
 
@@ -144,8 +200,6 @@ function BrandTitle({ className = 'text-base sm:text-lg' }: { className?: string
 }
 
 export default function Home() {
-  const { quarter, preference, setSeasonPref, isWinter } = useSeasonTheme();
-  const seasonStyle = SEASON_STYLE[quarter];
   const [isLoaded, setIsLoaded] = useState(false);
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [leadEmails, setLeadEmails] = useState<string[]>([]);
@@ -155,6 +209,18 @@ export default function Home() {
   const [user, setUser] = useState<RegisteredUser | null>(null);
   const [isLead, setIsLead] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+
+  const canChooseSeason = Boolean(user && isLead);
+  const {
+    season,
+    autoSeason,
+    preference,
+    setSeasonPref,
+    toggleSeasonEnabled,
+    isEnabled,
+    isWinter,
+  } = useSeasonTheme(canChooseSeason);
+  const seasonStyle = season ? SEASON_STYLE[season] : OFF_STYLE;
 
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -467,12 +533,12 @@ export default function Home() {
       <main
         className={`relative min-h-screen ${seasonStyle.mainBg} flex flex-col justify-between overflow-x-clip`}
       >
-        <SeasonBackground quarter={quarter} />
+        <SeasonBackground season={season} />
 
-        <SeasonSwitcher
-          preference={preference}
-          quarter={quarter}
-          onChange={setSeasonPref}
+        <SeasonToggleButton
+          autoSeason={autoSeason}
+          isEnabled={isEnabled}
+          onToggle={toggleSeasonEnabled}
           className="fixed top-4 right-4 z-40"
         />
 
@@ -590,7 +656,7 @@ export default function Home() {
         </div>
 
         <footer className="relative z-[12] w-full self-stretch mt-auto">
-          <SeasonFooterBank quarter={quarter} treePlacement="auth" />
+          <SeasonFooterBank season={season} treePlacement="auth" />
           <div className={`relative z-30 w-full border-t py-3 px-4 text-center text-xs ${seasonStyle.bar}`}>
             <span className={`${seasonStyle.text} font-semibold`}>{buildName}</span>
           </div>
@@ -600,209 +666,220 @@ export default function Home() {
   }
 
   return (
-    <main
-      className={`relative min-h-screen ${seasonStyle.mainBg} text-slate-100 flex flex-col justify-between overflow-x-clip`}
-    >
-      <SeasonBackground quarter={quarter} />
+    <SeasonAccessProvider canChooseSeason={canChooseSeason}>
+      <main
+        className={`relative min-h-screen ${seasonStyle.mainBg} text-slate-100 flex flex-col justify-between overflow-x-clip`}
+      >
+        <SeasonBackground season={season} />
 
-      <div className="relative z-20">
-        <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
-          <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-            <BrandTitle />
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <span className="text-xs font-bold text-slate-200">
-                {user.fullName} ({user.email})
-              </span>
-              <SeasonSwitcher
-                preference={preference}
-                quarter={quarter}
-                onChange={setSeasonPref}
-                className="shrink-0"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSecurityPanel((prev) => !prev);
-                  setSecurityError(null);
-                  setSecuritySuccess(null);
-                }}
-                className={`px-3 py-1 rounded-full text-xs font-bold border transition shrink-0 ${
-                  showSecurityPanel
-                    ? 'bg-cyan-500 text-slate-950 border-cyan-400'
-                    : 'bg-[#0B0F19] hover:bg-slate-800 text-cyan-300 border-[#1E2A45]'
-                }`}
-              >
-                🔑 Безпека
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="px-3 py-1 bg-rose-950 hover:bg-rose-900 text-rose-300 rounded-full text-xs font-bold border border-rose-800 transition shrink-0"
-              >
-                Вийти
-              </button>
-            </div>
-          </div>
-
-          {showSecurityPanel && (
-            <div className="border-t border-[#1E2A45] bg-[#0B0F19]/95">
-              <div className="max-w-[1500px] mx-auto px-4 py-4 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
-                <form onSubmit={handleChangeOwnPassword} className="flex flex-wrap items-end gap-3 flex-1">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                      Поточний пароль
-                    </label>
-                    <input
-                      type="password"
-                      value={currentPassInput}
-                      onChange={(e) => setCurrentPassInput(e.target.value)}
-                      placeholder="••••••"
-                      className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                      Новий пароль (мін. 8, літери + цифри)
-                    </label>
-                    <input
-                      type="password"
-                      value={newPassInput}
-                      onChange={(e) => setNewPassInput(e.target.value)}
-                      placeholder="Новий пароль"
-                      className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-52"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                      Підтвердіть новий пароль
-                    </label>
-                    <input
-                      type="password"
-                      value={confirmPassInput}
-                      onChange={(e) => setConfirmPassInput(e.target.value)}
-                      placeholder="Повторіть пароль"
-                      className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
-                      required
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={isUpdatingPassword}
-                    className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold text-xs rounded-xl transition"
-                  >
-                    {isUpdatingPassword ? 'Збереження...' : 'Змінити пароль'}
-                  </button>
-                </form>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleLogoutAllDevices}
-                    className="px-3.5 py-1.5 bg-amber-950/60 hover:bg-amber-900/70 text-amber-300 border border-amber-800/70 rounded-xl text-xs font-bold transition"
-                  >
-                    🚪 Вийти з усіх пристроїв
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowSecurityPanel(false)}
-                    className="px-3 py-1.5 bg-[#101726] hover:bg-slate-800 text-slate-400 border border-[#1E2A45] rounded-xl text-xs font-semibold transition"
-                  >
-                    Закрити
-                  </button>
-                </div>
+        <div className="relative z-20">
+          <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
+            <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+              <BrandTitle />
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <span className="text-xs font-bold text-slate-200">
+                  {user.fullName} ({user.email})
+                </span>
+                {isLead ? (
+                  <SeasonSwitcher
+                    preference={preference}
+                    season={season}
+                    onChange={setSeasonPref}
+                    className="shrink-0"
+                  />
+                ) : (
+                  <SeasonToggleButton
+                    autoSeason={autoSeason}
+                    isEnabled={isEnabled}
+                    onToggle={toggleSeasonEnabled}
+                    className="shrink-0"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSecurityPanel((prev) => !prev);
+                    setSecurityError(null);
+                    setSecuritySuccess(null);
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-bold border transition shrink-0 ${
+                    showSecurityPanel
+                      ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                      : 'bg-[#0B0F19] hover:bg-slate-800 text-cyan-300 border-[#1E2A45]'
+                  }`}
+                >
+                  🔑 Безпека
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-3 py-1 bg-rose-950 hover:bg-rose-900 text-rose-300 rounded-full text-xs font-bold border border-rose-800 transition shrink-0"
+                >
+                  Вийти
+                </button>
               </div>
+            </div>
 
-              {(securityError || securitySuccess) && (
-                <div className="max-w-[1500px] mx-auto px-4 pb-3">
-                  {securityError && (
-                    <div className="p-2.5 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">
-                      {securityError}
+            {showSecurityPanel && (
+              <div className="border-t border-[#1E2A45] bg-[#0B0F19]/95">
+                <div className="max-w-[1500px] mx-auto px-4 py-4 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+                  <form onSubmit={handleChangeOwnPassword} className="flex flex-wrap items-end gap-3 flex-1">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        Поточний пароль
+                      </label>
+                      <input
+                        type="password"
+                        value={currentPassInput}
+                        onChange={(e) => setCurrentPassInput(e.target.value)}
+                        placeholder="••••••"
+                        className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
+                        required
+                      />
                     </div>
-                  )}
-                  {securitySuccess && (
-                    <div className="p-2.5 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl">
-                      {securitySuccess}
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        Новий пароль (мін. 8, літери + цифри)
+                      </label>
+                      <input
+                        type="password"
+                        value={newPassInput}
+                        onChange={(e) => setNewPassInput(e.target.value)}
+                        placeholder="Новий пароль"
+                        className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-52"
+                        required
+                      />
                     </div>
-                  )}
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        Підтвердіть новий пароль
+                      </label>
+                      <input
+                        type="password"
+                        value={confirmPassInput}
+                        onChange={(e) => setConfirmPassInput(e.target.value)}
+                        placeholder="Повторіть пароль"
+                        className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
+                        required
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isUpdatingPassword}
+                      className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold text-xs rounded-xl transition"
+                    >
+                      {isUpdatingPassword ? 'Збереження...' : 'Змінити пароль'}
+                    </button>
+                  </form>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleLogoutAllDevices}
+                      className="px-3.5 py-1.5 bg-amber-950/60 hover:bg-amber-900/70 text-amber-300 border border-amber-800/70 rounded-xl text-xs font-bold transition"
+                    >
+                      🚪 Вийти з усіх пристроїв
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSecurityPanel(false)}
+                      className="px-3 py-1.5 bg-[#101726] hover:bg-slate-800 text-slate-400 border border-[#1E2A45] rounded-xl text-xs font-semibold transition"
+                    >
+                      Закрити
+                    </button>
+                  </div>
                 </div>
+
+                {(securityError || securitySuccess) && (
+                  <div className="max-w-[1500px] mx-auto px-4 pb-3">
+                    {securityError && (
+                      <div className="p-2.5 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">
+                        {securityError}
+                      </div>
+                    )}
+                    {securitySuccess && (
+                      <div className="p-2.5 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl">
+                        {securitySuccess}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </header>
+
+          <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-36 sm:pb-44 lg:pb-52 xl:pb-56 space-y-6">
+            {isLead && (
+              <div className="flex flex-wrap gap-2 border-b border-[#1E2A45] pb-4">
+                <button
+                  onClick={() => setActiveTab('booking')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+                    activeTab === 'booking' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  👁️ Календар відпусток
+                </button>
+                <button
+                  onClick={() => setActiveTab('admin')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-2 ${
+                    activeTab === 'admin' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <span>⚙️ До Тімлідської (Погодження)</span>
+                  {pendingCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                        activeTab === 'admin' ? 'bg-slate-950 text-cyan-300' : 'bg-cyan-500/20 text-cyan-300'
+                      }`}
+                    >
+                      {pendingCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
+
+            <div className="transition-opacity duration-200">
+              {activeTab === 'booking' || !isLead ? (
+                <VacationBooking
+                  user={user}
+                  requests={requests}
+                  onAddRequest={handleAddRequest}
+                  onCancelRequest={handleCancelOrDeleteRequest}
+                />
+              ) : (
+                <AdminDashboard
+                  requests={requests}
+                  registeredUsers={registeredUsers}
+                  leadEmails={leadEmails}
+                  allowedEmails={allowedEmails}
+                  onApprove={handleApprove}
+                  onReject={handleReject}
+                  onDeleteRequest={handleCancelOrDeleteRequest}
+                  onGrantLeadRole={handleGrantLeadRole}
+                  onRemoveLeadRole={handleRemoveLeadRole}
+                  onAddAllowedEmail={handleAddAllowedEmail}
+                  onRemoveAllowedEmail={handleRemoveAllowedEmail}
+                  onDeleteUser={handleDeleteUser}
+                  onUpdateUserHireDate={handleUpdateUserHireDate}
+                  onResetUserPassword={handleResetUserPassword}
+                  onToggleLockRequest={handleToggleLockRequest}
+                />
               )}
             </div>
-          )}
-        </header>
-
-        <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-36 sm:pb-44 lg:pb-52 xl:pb-56 space-y-6">
-          {isLead && (
-            <div className="flex flex-wrap gap-2 border-b border-[#1E2A45] pb-4">
-              <button
-                onClick={() => setActiveTab('booking')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-                  activeTab === 'booking' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                👁️ Календар відпусток
-              </button>
-              <button
-                onClick={() => setActiveTab('admin')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-2 ${
-                  activeTab === 'admin' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <span>⚙️ До Тімлідської (Погодження)</span>
-                {pendingCount > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                      activeTab === 'admin' ? 'bg-slate-950 text-cyan-300' : 'bg-cyan-500/20 text-cyan-300'
-                    }`}
-                  >
-                    {pendingCount}
-                  </span>
-                )}
-              </button>
-            </div>
-          )}
-
-          <div className="transition-opacity duration-200">
-            {activeTab === 'booking' || !isLead ? (
-              <VacationBooking
-                user={user}
-                requests={requests}
-                onAddRequest={handleAddRequest}
-                onCancelRequest={handleCancelOrDeleteRequest}
-              />
-            ) : (
-              <AdminDashboard
-                requests={requests}
-                registeredUsers={registeredUsers}
-                leadEmails={leadEmails}
-                allowedEmails={allowedEmails}
-                onApprove={handleApprove}
-                onReject={handleReject}
-                onDeleteRequest={handleCancelOrDeleteRequest}
-                onGrantLeadRole={handleGrantLeadRole}
-                onRemoveLeadRole={handleRemoveLeadRole}
-                onAddAllowedEmail={handleAddAllowedEmail}
-                onRemoveAllowedEmail={handleRemoveAllowedEmail}
-                onDeleteUser={handleDeleteUser}
-                onUpdateUserHireDate={handleUpdateUserHireDate}
-                onResetUserPassword={handleResetUserPassword}
-                onToggleLockRequest={handleToggleLockRequest}
-              />
-            )}
           </div>
         </div>
-      </div>
 
-      <footer className="relative z-[12] w-full self-stretch mt-auto">
-        <SeasonFooterBank
-          quarter={quarter}
-          treePlacement={activeTab === 'admin' && isLead ? 'admin' : 'calendar'}
-        />
-        <div className={`relative z-30 w-full border-t py-3 px-4 text-center text-xs ${seasonStyle.bar}`}>
-          <span className={`${seasonStyle.text} font-semibold`}>{buildName}</span>
-        </div>
-      </footer>
-    </main>
+        <footer className="relative z-[12] w-full self-stretch mt-auto">
+          <SeasonFooterBank
+            season={season}
+            treePlacement={activeTab === 'admin' && isLead ? 'admin' : 'calendar'}
+          />
+          <div className={`relative z-30 w-full border-t py-3 px-4 text-center text-xs ${seasonStyle.bar}`}>
+            <span className={`${seasonStyle.text} font-semibold`}>{buildName}</span>
+          </div>
+        </footer>
+      </main>
+    </SeasonAccessProvider>
   );
 }

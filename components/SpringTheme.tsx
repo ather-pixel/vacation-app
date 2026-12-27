@@ -493,16 +493,34 @@ export function SpringHillBank({
         style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
       >
         <div className="relative w-full aspect-[21/9]">
+          {/* Пагорб (translate-y-[33%] компенсує порожню смугу знизу у q2-hill.webp;
+              якщо пізніше обріжеш нижню третину файлу вручну — просто прибери цей клас) */}
+          <img
+            src="/seasons/q2-hill.webp"
+            alt=""
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            onLoad={() => setBankLoaded(true)}
+            className={`relative z-10 w-full h-full object-contain object-bottom block select-none translate-y-[33%] transition-opacity duration-700 ${
+              bankLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+            style={{
+              filter: 'drop-shadow(0 -6px 18px rgba(167, 243, 208, 0.18))',
+            }}
+          />
+
+          {/* Сакура на передньому плані поверх правого схилу */}
           {showTree && (
             <div
               className={
                 isAuth
-                  ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-0'
-                  : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-0'
+                  ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-20'
+                  : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-20'
               }
               style={{
                 left: isAuth ? '80%' : '91%',
-                bottom: isAuth ? '23.5%' : '19.8%',
+                bottom: isAuth ? '8%' : '7%',
                 width: isAuth ? '19%' : '17.5%',
               }}
             >
@@ -510,7 +528,7 @@ export function SpringHillBank({
                 className="absolute inset-[8%_8%_14%_8%] rounded-full blur-[30px]"
                 style={{
                   background:
-                    'radial-gradient(ellipse 55% 60% at 50% 54%, rgba(251, 207, 232, 0.28) 0%, rgba(167, 243, 208, 0.16) 55%, transparent 80%)',
+                    'radial-gradient(ellipse 55% 60% at 50% 54%, rgba(251, 207, 232, 0.22) 0%, rgba(167, 243, 208, 0.12) 55%, transparent 80%)',
                 }}
               />
               <img
@@ -543,21 +561,6 @@ export function SpringHillBank({
             </div>
           )}
 
-          <img
-            src="/seasons/q2-hill.webp"
-            alt=""
-            loading="eager"
-            decoding="async"
-            draggable={false}
-            onLoad={() => setBankLoaded(true)}
-            className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
-              bankLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-            style={{
-              filter: 'drop-shadow(0 -6px 18px rgba(167, 243, 208, 0.18))',
-            }}
-          />
-
           {bankLoaded &&
             SPRING_SPARKLES.map((s, idx) => (
               <span
@@ -565,7 +568,7 @@ export function SpringHillBank({
                 className="spring-dot-twinkle absolute z-20 rounded-full"
                 style={{
                   left: s.left,
-                  bottom: s.bottom,
+                  bottom: `calc(${s.bottom} - 7%)`,
                   width: s.size,
                   height: s.size,
                   backgroundColor: s.color,

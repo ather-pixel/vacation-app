@@ -617,24 +617,40 @@ export function AutumnHillBank({
       style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
     >
       <div className="relative w-full aspect-[21/9]">
+        <img
+          src="/seasons/q4-hill.webp"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onLoad={() => setHillLoaded(true)}
+          className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+            hillLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+          style={{
+            filter: 'drop-shadow(0 -6px 18px rgba(251, 146, 60, 0.16))',
+          }}
+        />
+
+        {/* Клен поверх осіннього схилу */}
         {showTree && (
           <div
             className={
               isAuth
-                ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-0'
-                : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-0'
+                ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-20'
+                : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-20'
             }
             style={{
-              left: isAuth ? '80%' : '91%',
-              bottom: isAuth ? '23.6%' : '19.8%',
-              width: isAuth ? '19%' : '17.5%',
+              left: isAuth ? '82%' : '91%',
+              bottom: '9%',
+              width: isAuth ? '18.5%' : '17%',
             }}
           >
             <div
               className="autumn-tree-aura absolute inset-[6%_8%_14%_8%] rounded-full blur-[30px]"
               style={{
                 background:
-                  'radial-gradient(ellipse 56% 62% at 50% 52%, rgba(251, 146, 60, 0.28) 0%, rgba(185, 28, 28, 0.16) 56%, transparent 80%)',
+                  'radial-gradient(ellipse 56% 62% at 50% 52%, rgba(251, 146, 60, 0.20) 0%, rgba(185, 28, 28, 0.12) 56%, transparent 80%)',
               }}
             />
             <img
@@ -647,6 +663,10 @@ export function AutumnHillBank({
               className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
                 treeLoaded ? 'opacity-100' : 'opacity-0'
               }`}
+              style={{
+                WebkitMaskImage: 'linear-gradient(to top, transparent 6%, black 18%)',
+                maskImage: 'linear-gradient(to top, transparent 6%, black 18%)',
+              }}
             />
             {treeLoaded &&
               TREE_GLINTS.map((sp, i) => (
@@ -666,21 +686,6 @@ export function AutumnHillBank({
               ))}
           </div>
         )}
-
-        <img
-          src="/seasons/q4-hill.webp"
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          onLoad={() => setHillLoaded(true)}
-          className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
-            hillLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            filter: 'drop-shadow(0 -6px 18px rgba(251, 146, 60, 0.16))',
-          }}
-        />
 
         {hillLoaded &&
           AUTUMN_SPARKLES.map((s, idx) => (
