@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import './seasons-trees.css';
 
 interface Petal {
@@ -467,7 +466,6 @@ export function SpringHillBank({
 }: {
   treePlacement?: TreePlacement;
 }) {
-  const [mounted, setMounted] = useState(false);
   const [treeLoaded, setTreeLoaded] = useState(false);
   const [bankLoaded, setBankLoaded] = useState(false);
   const treeImgRef = useRef<HTMLImageElement | null>(null);
@@ -476,14 +474,10 @@ export function SpringHillBank({
   const showTree = treePlacement !== 'none';
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (mounted && treeImgRef.current?.complete && treeImgRef.current.naturalWidth > 0) {
+    if (treeImgRef.current?.complete && treeImgRef.current.naturalWidth > 0) {
       setTreeLoaded(true);
     }
-  }, [mounted, treePlacement]);
+  }, [treePlacement]);
 
   return (
     <>
@@ -507,54 +501,11 @@ export function SpringHillBank({
         style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
       >
         <div className="relative w-full aspect-[21/9]">
-          {/* Пагорб (translate-y-[33%] компенсує порожню смугу знизу у q2-hill.webp) */}
-          <img
-            src="/seasons/q2-hill.webp"
-            alt=""
-            loading="eager"
-            decoding="async"
-            draggable={false}
-            onLoad={() => setBankLoaded(true)}
-            className={`relative z-10 w-full h-full object-contain object-bottom block select-none translate-y-[33%] transition-opacity duration-700 ${
-              bankLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-            style={{
-              filter: 'drop-shadow(0 -6px 18px rgba(167, 243, 208, 0.18))',
-            }}
-          />
-
-          {bankLoaded &&
-            SPRING_SPARKLES.map((s, idx) => (
-              <span
-                key={idx}
-                className="spring-dot-twinkle absolute z-20 rounded-full"
-                style={{
-                  left: s.left,
-                  bottom: `calc(${s.bottom} - 7%)`,
-                  width: s.size,
-                  height: s.size,
-                  backgroundColor: s.color,
-                  animationDelay: s.delay,
-                  boxShadow: `0 0 7px ${s.color}`,
-                }}
-              />
-            ))}
-        </div>
-      </div>
-
-      {/* Сакура поверх неба (z-1), але під пагорбом (z-10) і картками UI */}
-      {mounted &&
-        showTree &&
-        createPortal(
-          <div
-            aria-hidden="true"
-            className={`season-tree-backdrop ${
-              isAuth ? 'hidden lg:block' : 'hidden xl:block'
-            }`}
-          >
+          {/* Сакура закріплена на пагорбі (z-0), позаду трави (z-10) і карток (z-20) */}
+          {showTree && (
             <div
               className={`season-tree-slot season-tree-slot--spring ${
-                isAuth ? 'season-tree-slot--spring-auth' : ''
+                isAuth ? 'season-tree-slot--spring-auth hidden lg:block' : 'hidden xl:block'
               }`}
             >
               <div
@@ -597,9 +548,44 @@ export function SpringHillBank({
                   />
                 ))}
             </div>
-          </div>,
-          document.body
-        )}
+          )}
+
+          {/* overflow-hidden обрізає зміщений униз край q2-hill.webp рівно по лінії футера */}
+          <div className="absolute inset-0 z-10 overflow-hidden">
+            <img
+              src="/seasons/q2-hill.webp"
+              alt=""
+              loading="eager"
+              decoding="async"
+              draggable={false}
+              onLoad={() => setBankLoaded(true)}
+              className={`w-full h-full object-contain object-bottom block select-none translate-y-[33%] transition-opacity duration-700 ${
+                bankLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                filter: 'drop-shadow(0 -6px 18px rgba(167, 243, 208, 0.18))',
+              }}
+            />
+          </div>
+
+          {bankLoaded &&
+            SPRING_SPARKLES.map((s, idx) => (
+              <span
+                key={idx}
+                className="spring-dot-twinkle absolute z-20 rounded-full"
+                style={{
+                  left: s.left,
+                  bottom: `calc(${s.bottom} - 7%)`,
+                  width: s.size,
+                  height: s.size,
+                  backgroundColor: s.color,
+                  animationDelay: s.delay,
+                  boxShadow: `0 0 7px ${s.color}`,
+                }}
+              />
+            ))}
+        </div>
+      </div>
     </>
   );
 }

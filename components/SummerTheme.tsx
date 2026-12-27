@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import './seasons-trees.css';
 
 interface EmberSpark {
   x: number;
@@ -475,9 +476,16 @@ export function SummerShoreBank({
 }) {
   const [palmLoaded, setPalmLoaded] = useState(false);
   const [shoreLoaded, setShoreLoaded] = useState(false);
+  const palmImgRef = useRef<HTMLImageElement | null>(null);
 
   const isAuth = treePlacement === 'auth';
   const showPalm = treePlacement !== 'none';
+
+  useEffect(() => {
+    if (palmImgRef.current?.complete && palmImgRef.current.naturalWidth > 0) {
+      setPalmLoaded(true);
+    }
+  }, [treePlacement]);
 
   return (
     <div
@@ -485,34 +493,12 @@ export function SummerShoreBank({
       style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
     >
       <div className="relative w-full aspect-[21/9]">
-        <img
-          src="/seasons/q3-shore.webp"
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          onLoad={() => setShoreLoaded(true)}
-          className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
-            shoreLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            filter: 'drop-shadow(0 -6px 18px rgba(94, 234, 212, 0.16))',
-          }}
-        />
-
-        {/* Пальма на правому піщаному березі перед морем */}
+        {/* Пара пальм закріплена всередині берега (z-0), позаду піску (z-10) і карток UI */}
         {showPalm && (
           <div
-            className={
-              isAuth
-                ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-20'
-                : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-20'
-            }
-            style={{
-              left: isAuth ? '86%' : '92.5%',
-              bottom: '5%',
-              width: isAuth ? '17.5%' : '16%',
-            }}
+            className={`season-tree-slot season-tree-slot--summer ${
+              isAuth ? 'season-tree-slot--summer-auth hidden lg:block' : 'hidden xl:block'
+            }`}
           >
             <div
               className="summer-palm-aura absolute inset-[6%_10%_14%_10%] rounded-full blur-[30px]"
@@ -522,6 +508,7 @@ export function SummerShoreBank({
               }}
             />
             <img
+              ref={palmImgRef}
               src="/seasons/q3-palm.webp"
               alt=""
               loading="eager"
@@ -532,8 +519,8 @@ export function SummerShoreBank({
                 palmLoaded ? 'opacity-100' : 'opacity-0'
               }`}
               style={{
-                WebkitMaskImage: 'linear-gradient(to top, transparent 5%, black 15%)',
-                maskImage: 'linear-gradient(to top, transparent 5%, black 15%)',
+                WebkitMaskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
+                maskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
               }}
             />
             {palmLoaded &&
@@ -554,6 +541,24 @@ export function SummerShoreBank({
               ))}
           </div>
         )}
+
+        {/* overflow-hidden не дає нижньому краю берега вилізти за межі футера */}
+        <div className="absolute inset-0 z-10 overflow-hidden">
+          <img
+            src="/seasons/q3-shore.webp"
+            alt=""
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            onLoad={() => setShoreLoaded(true)}
+            className={`w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+              shoreLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+            style={{
+              filter: 'drop-shadow(0 -6px 18px rgba(94, 234, 212, 0.16))',
+            }}
+          />
+        </div>
 
         {shoreLoaded &&
           SUMMER_SPARKLES.map((s, idx) => (

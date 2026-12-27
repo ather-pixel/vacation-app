@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import './seasons-trees.css';
 
 interface AutumnLeaf {
@@ -607,7 +606,6 @@ export function AutumnHillBank({
 }: {
   treePlacement?: TreePlacement;
 }) {
-  const [mounted, setMounted] = useState(false);
   const [treeLoaded, setTreeLoaded] = useState(false);
   const [hillLoaded, setHillLoaded] = useState(false);
   const treeImgRef = useRef<HTMLImageElement | null>(null);
@@ -616,22 +614,68 @@ export function AutumnHillBank({
   const showTree = treePlacement !== 'none';
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (mounted && treeImgRef.current?.complete && treeImgRef.current.naturalWidth > 0) {
+    if (treeImgRef.current?.complete && treeImgRef.current.naturalWidth > 0) {
       setTreeLoaded(true);
     }
-  }, [mounted, treePlacement]);
+  }, [treePlacement]);
 
   return (
-    <>
-      <div
-        className="pointer-events-none select-none absolute inset-x-0 z-10 overflow-visible"
-        style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
-      >
-        <div className="relative w-full aspect-[21/9]">
+    <div
+      className="pointer-events-none select-none absolute inset-x-0 z-10 overflow-visible"
+      style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
+    >
+      <div className="relative w-full aspect-[21/9]">
+        {/* Дуб закріплений усередині пагорба (z-0), тому не відривається від футера при скролі */}
+        {showTree && (
+          <div
+            className={`season-tree-slot season-tree-slot--autumn ${
+              isAuth ? 'season-tree-slot--autumn-auth hidden lg:block' : 'hidden xl:block'
+            }`}
+          >
+            <div
+              className="autumn-tree-aura absolute inset-[6%_8%_14%_8%] rounded-full blur-[30px]"
+              style={{
+                background:
+                  'radial-gradient(ellipse 56% 62% at 50% 52%, rgba(251, 146, 60, 0.20) 0%, rgba(185, 28, 28, 0.12) 56%, transparent 80%)',
+              }}
+            />
+            <img
+              ref={treeImgRef}
+              src="/seasons/q4-tree.webp"
+              alt=""
+              loading="eager"
+              decoding="async"
+              draggable={false}
+              onLoad={() => setTreeLoaded(true)}
+              className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+                treeLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                WebkitMaskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
+                maskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
+              }}
+            />
+            {treeLoaded &&
+              TREE_GLINTS.map((sp, i) => (
+                <span
+                  key={i}
+                  className="autumn-dot-twinkle absolute z-20 rounded-full"
+                  style={{
+                    left: sp.left,
+                    top: sp.top,
+                    width: sp.size,
+                    height: sp.size,
+                    backgroundColor: sp.color,
+                    animationDelay: sp.delay,
+                    boxShadow: `0 0 8px ${sp.color}`,
+                  }}
+                />
+              ))}
+          </div>
+        )}
+
+        {/* Обгортка з overflow-hidden не дає пагорбу вилізти нижче футера */}
+        <div className="absolute inset-0 z-10 overflow-hidden">
           <img
             src="/seasons/q4-hill.webp"
             alt=""
@@ -639,91 +683,32 @@ export function AutumnHillBank({
             decoding="async"
             draggable={false}
             onLoad={() => setHillLoaded(true)}
-            className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+            className={`w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
               hillLoaded ? 'opacity-100' : 'opacity-0'
             }`}
             style={{
               filter: 'drop-shadow(0 -6px 18px rgba(251, 146, 60, 0.16))',
             }}
           />
-
-          {hillLoaded &&
-            AUTUMN_SPARKLES.map((s, idx) => (
-              <span
-                key={idx}
-                className="autumn-dot-twinkle absolute z-20 rounded-full"
-                style={{
-                  left: s.left,
-                  bottom: s.bottom,
-                  width: s.size,
-                  height: s.size,
-                  backgroundColor: s.color,
-                  animationDelay: s.delay,
-                  boxShadow: `0 0 7px ${s.color}`,
-                }}
-              />
-            ))}
         </div>
-      </div>
 
-      {/* Клен поверх неба (z-1), але під пагорбом (z-10) і картками UI */}
-      {mounted &&
-        showTree &&
-        createPortal(
-          <div
-            aria-hidden="true"
-            className={`season-tree-backdrop ${
-              isAuth ? 'hidden lg:block' : 'hidden xl:block'
-            }`}
-          >
-            <div
-              className={`season-tree-slot season-tree-slot--autumn ${
-                isAuth ? 'season-tree-slot--autumn-auth' : ''
-              }`}
-            >
-              <div
-                className="autumn-tree-aura absolute inset-[6%_8%_14%_8%] rounded-full blur-[30px]"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 56% 62% at 50% 52%, rgba(251, 146, 60, 0.20) 0%, rgba(185, 28, 28, 0.12) 56%, transparent 80%)',
-                }}
-              />
-              <img
-                ref={treeImgRef}
-                src="/seasons/q4-tree.webp"
-                alt=""
-                loading="eager"
-                decoding="async"
-                draggable={false}
-                onLoad={() => setTreeLoaded(true)}
-                className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
-                  treeLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
-                style={{
-                  WebkitMaskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
-                  maskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
-                }}
-              />
-              {treeLoaded &&
-                TREE_GLINTS.map((sp, i) => (
-                  <span
-                    key={i}
-                    className="autumn-dot-twinkle absolute z-20 rounded-full"
-                    style={{
-                      left: sp.left,
-                      top: sp.top,
-                      width: sp.size,
-                      height: sp.size,
-                      backgroundColor: sp.color,
-                      animationDelay: sp.delay,
-                      boxShadow: `0 0 8px ${sp.color}`,
-                    }}
-                  />
-                ))}
-            </div>
-          </div>,
-          document.body
-        )}
-    </>
+        {hillLoaded &&
+          AUTUMN_SPARKLES.map((s, idx) => (
+            <span
+              key={idx}
+              className="autumn-dot-twinkle absolute z-20 rounded-full"
+              style={{
+                left: s.left,
+                bottom: s.bottom,
+                width: s.size,
+                height: s.size,
+                backgroundColor: s.color,
+                animationDelay: s.delay,
+                boxShadow: `0 0 7px ${s.color}`,
+              }}
+            />
+          ))}
+      </div>
+    </div>
   );
 }
