@@ -10,35 +10,36 @@
   pointer-events: none;
 }
 
-/* === ВЕСНА: Сакура (закріплена на пагорбі, тягнеться на висоту екрана) === */
+/* === ВЕСНА: Сакура (глибше за пагорбом, щоб коріння не стирчало над схилом) === */
 .season-tree-slot--spring {
   height: clamp(720px, 106vh, 1300px);
-  right: -3vw;
-  bottom: 3%;
+  right: 0;
+  bottom: -6%;
   filter: brightness(0.9) contrast(1.04) saturate(0.95);
   animation: season-tree-sway 9s ease-in-out infinite;
 }
 
 .season-tree-slot--spring.season-tree-slot--spring-auth {
   height: clamp(700px, 102vh, 1240px);
-  right: 2vw;
-  bottom: 3%;
+  right: 3vw;
+  bottom: -6%;
 }
 
-/* === ЛІТО: Пара пальм (закріплені на березі, нахилена заповнює правий край) === */
-.season-tree-slot--summer {
-  height: clamp(720px, 110vh, 1360px);
-  right: -3vw;
-  bottom: 3%;
+/* === ЛІТО: Пара пальм (ПЕРЕД морем на піску, але під UI і під смужкою футера) === */
+.season-tree-slot.season-tree-slot--summer {
+  z-index: 15;
+  height: clamp(700px, 108vh, 1320px);
+  right: -2vw;
+  bottom: 6%;
   transform-origin: 65% 100%;
   filter: brightness(0.92) contrast(1.05) saturate(1.02);
   animation: season-tree-sway 10s ease-in-out infinite;
 }
 
-.season-tree-slot--summer.season-tree-slot--summer-auth {
-  height: clamp(700px, 104vh, 1280px);
-  right: 1vw;
-  bottom: 3%;
+.season-tree-slot.season-tree-slot--summer-auth {
+  height: clamp(680px, 102vh, 1240px);
+  right: 2vw;
+  bottom: 6%;
 }
 
 /* === ОСІНЬ: Дуб (закріплений на пагорбі, верхня третина йде вище вікна) === */
@@ -52,6 +53,21 @@
 
 .season-tree-slot--autumn.season-tree-slot--autumn-auth {
   height: clamp(880px, 136vh, 1650px);
+  right: 2vw;
+  bottom: 4%;
+}
+
+/* === ЗИМА: Ялинка (позаду снігового намету, повний масштаб) === */
+.season-tree-slot--winter {
+  height: clamp(720px, 108vh, 1340px);
+  right: -2vw;
+  bottom: 4%;
+  filter: brightness(0.95) contrast(1.05);
+  animation: season-tree-sway 12s ease-in-out infinite;
+}
+
+.season-tree-slot--winter.season-tree-slot--winter-auth {
+  height: clamp(690px, 102vh, 1260px);
   right: 2vw;
   bottom: 4%;
 }
@@ -84,6 +100,14 @@
   }
   .season-tree-slot--autumn.season-tree-slot--autumn-auth {
     height: 130vh;
+    right: 0;
+  }
+  .season-tree-slot--winter {
+    height: 102vh;
+    right: -4vw;
+  }
+  .season-tree-slot--winter.season-tree-slot--winter-auth {
+    height: 98vh;
     right: 0;
   }
 }

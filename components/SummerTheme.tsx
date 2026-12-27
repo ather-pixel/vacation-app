@@ -493,7 +493,7 @@ export function SummerShoreBank({
       style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
     >
       <div className="relative w-full aspect-[21/9]">
-        {/* Пара пальм закріплена всередині берега (z-0), позаду піску (z-10) і карток UI */}
+        {/* Пара пальм перед морем на піску (z-index: 15 у seasons-trees.css), але під UI */}
         {showPalm && (
           <div
             className={`season-tree-slot season-tree-slot--summer ${
@@ -505,6 +505,14 @@ export function SummerShoreBank({
               style={{
                 background:
                   'radial-gradient(ellipse 56% 62% at 50% 52%, rgba(251, 191, 36, 0.18) 0%, rgba(94, 234, 212, 0.12) 56%, transparent 80%)',
+              }}
+            />
+            {/* М'яка тінь на піску під основою стовбурів */}
+            <div
+              className="pointer-events-none absolute left-[38%] right-[12%] bottom-[1%] h-[6%] rounded-full blur-[14px] z-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(6, 12, 24, 0.55) 0%, transparent 75%)',
               }}
             />
             <img
@@ -519,8 +527,8 @@ export function SummerShoreBank({
                 palmLoaded ? 'opacity-100' : 'opacity-0'
               }`}
               style={{
-                WebkitMaskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
-                maskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
+                WebkitMaskImage: 'linear-gradient(to top, transparent 2%, black 12%)',
+                maskImage: 'linear-gradient(to top, transparent 2%, black 12%)',
               }}
             />
             {palmLoaded &&
