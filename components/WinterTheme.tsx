@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './seasons-trees.css';
 
-/* ============================================================================
- *  ТИПИ
- * ========================================================================== */
+/* Реекспорт типів та компонентів оверлеїв */
+export type { FrostedVariant, SeasonKey } from './SeasonCardOverlay';
+export { SeasonCardOverlay } from './SeasonCardOverlay';
+
+import { SeasonCardOverlay, type FrostedVariant } from './SeasonCardOverlay';
 
 interface CrystalFlake {
   x: number;
@@ -76,8 +78,8 @@ function emitTreeBurst(x: number, y: number) {
 }
 
 /* ============================================================================
- *  WEBGL / GLSL ШЕЙДЕР ШОВКОВИСТОЇ ЗАВІРЮХИ
- * ========================================================================== */
+-  WEBGL / GLSL ШЕЙДЕР ШОВКОВИСТОЇ ЗАВІРЮХИ
+- ========================================================================== */
 
 const BLIZZARD_VERT = `
 attribute vec2 a_pos;
@@ -668,8 +670,8 @@ export function WinterBackground() {
 }
 
 /* ============================================================================
- *  3D-СНІГОВИЙ НАМЕТ + ІНТЕРАКТИВНА ЯЛИНКА (WebP + плавна поява + салют)
- * ========================================================================== */
+-  3D-СНІГОВИЙ НАМЕТ + ІНТЕРАКТИВНА ЯЛИНКА
+- ========================================================================== */
 
 export function WinterSnowBank({
   treePlacement = 'calendar',
@@ -680,6 +682,7 @@ export function WinterSnowBank({
   const [bankLoaded, setBankLoaded] = useState(false);
   const [burstActive, setBurstActive] = useState(false);
   const treeImgRef = useRef<HTMLImageElement | null>(null);
+  const bankImgRef = useRef<HTMLImageElement | null>(null);
 
   const isAuth = treePlacement === 'auth';
   const showTree = treePlacement !== 'none';
@@ -687,6 +690,9 @@ export function WinterSnowBank({
   useEffect(() => {
     if (treeImgRef.current?.complete && treeImgRef.current.naturalWidth > 0) {
       setTreeLoaded(true);
+    }
+    if (bankImgRef.current?.complete && bankImgRef.current.naturalWidth > 0) {
+      setBankLoaded(true);
     }
   }, [treePlacement]);
 
@@ -774,6 +780,7 @@ export function WinterSnowBank({
         {/* overflow-hidden не дає нижньому краю намету вилізти за межі футера */}
         <div className="absolute inset-0 z-10 overflow-hidden">
           <img
+            ref={bankImgRef}
             src="/seasons/q1-snowbank.webp"
             alt=""
             loading="eager"
@@ -809,10 +816,9 @@ export function WinterSnowBank({
   );
 }
 
-export type { FrostedVariant, SeasonKey } from './SeasonCardOverlay';
-export { SeasonCardOverlay } from './SeasonCardOverlay';
-
-import { SeasonCardOverlay, type FrostedVariant } from './SeasonCardOverlay';
+/* ============================================================================
+-  РЕЕКСПОРТИ ІНТЕРФЕЙСУ ТА ЗАГЛУШКА
+- ========================================================================== */
 
 export function FrostedCardOverlay({
   variant,

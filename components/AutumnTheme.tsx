@@ -19,6 +19,9 @@ interface AutumnLeaf {
   rotSpeed: number;
   tilt: number;
   tiltSpeed: number;
+  fromTree: boolean;
+  age: number;
+  maxAge: number;
 }
 
 interface GoldenMote {
@@ -31,6 +34,14 @@ interface GoldenMote {
   freq: number;
   swayAmp: number;
   hue: 'gold' | 'copper';
+}
+
+interface TreeZone {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  groundY: number;
 }
 
 export type TreePlacement = 'calendar' | 'admin' | 'auth' | 'none';
@@ -53,8 +64,8 @@ const TREE_GLINTS = [
 ];
 
 /* ============================================================================
- *  WEBGL / GLSL ШЕЙДЕР ОСІННЬОГО СЕРПАНКУ (МІДЬ, ЗОЛОТО, БОРДО)
- * ========================================================================== */
+-  WEBGL / GLSL ШЕЙДЕР ОСІННЬОГО СЕРПАНКУ (МІДЬ, ЗОЛОТО, БОРДО)
+- ========================================================================== */
 
 const AUTUMN_VERT = `
 attribute vec2 a_pos;
@@ -263,7 +274,7 @@ function createLeafSprite(variant: 0 | 1 | 2, soft: boolean): HTMLCanvasElement 
     g.lineTo(11, -1);
     g.stroke();
   } else if (variant === 1) {
-    // Мідно-рудий дубовий листок)
+    // Мідно-рудий дубовий листок
     grad.addColorStop(0, 'rgba(253, 186, 116, 0.95)');
     grad.addColorStop(0.55, 'rgba(234, 88, 12, 0.90)');
     grad.addColorStop(1, 'rgba(154, 52, 18, 0.70)');
@@ -411,29 +422,86 @@ export function AutumnBackground() {
     };
     resize();
 
+    // Визначаємо координати крони дуба праворуч; якщо дерево приховане — беремо праву сторону екрана
+    const getTreeZone = (): TreeZone => {
+      const el = document.querySelector('.season-tree-slot--autumn') as HTMLElement | null;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const rawYMin = Math.max(-20, rect.top + rect.height * 0.14);
+        const rawYMax = Math.min(height - 30, rect.top + rect.height * 0.62);
+        if (rect.width > 40 && rect.height > 40 && rawYMax > rawYMin + 20) {
+          return {
+            xMin: rect.left + rect.width * 0.08,
+            xMax: rect.right - rect.width * 0.04,
+            yMin: rawYMin,
+            yMax: rawYMax,
+            groundY: Math.min(height + 24, rect.bottom + 8),
+          };
+        }
+      }
+      return {
+        xMin: width * 0.58,
+        xMax: width * 0.98,
+        yMin: -30,
+        yMax: Math.max(20, height * 0.35),
+        groundY: height + 24,
+      };
+    };
+
+    const spawnLeaf = (lf: AutumnLeaf, zone: TreeZone, scatterOnInit: boolean) => {
+      if (lf.fromTree) {
+        lf.x = zone.xMin + Math.random() * Math.max(1, zone.xMax - zone.xMin);
+        lf.y = zone.yMin + Math.random() * Math.max(1, zone.yMax - zone.yMin);
+        if (scatterOnInit) {
+          const progress = Math.random();
+          lf.x -= progress * Math.min(220, width * 0.16);
+          lf.y += progress * Math.max(0, zone.groundY - lf.y) * 0.78;
+        }
+        // Плавно відривається від дерева вліво і вниз
+        lf.speedX = -(10 + Math.random() * 18);
+        lf.speedY = 18 + Math.random() * 24;
+      } else {
+        // Легке фонове листя у правій половині неба
+        lf.x = width * (0.48 + Math.random() * 0.54);
+        lf.y = scatterOnInit ? Math.random() * height : -lf.size - Math.random() * 40;
+        lf.speedX = -(6 + Math.random() * 14);
+        lf.speedY = 14 + Math.random() * 20;
+      }
+      lf.maxAge = 5.5 + Math.random() * 4.5;
+      lf.age = scatterOnInit ? lf.maxAge * (0.2 + Math.random() * 0.55) : 0;
+      lf.rot = Math.random() * Math.PI * 2;
+      lf.tilt = Math.random() * Math.PI * 2;
+    };
+
     const isMobileInit = width < 768;
-    const leafCount = isMobileInit ? 9 : 16;
+    const leafCount = isMobileInit ? 12 : 24;
     const moteCount = isMobileInit ? 7 : 12;
+    const initZone = getTreeZone();
 
     const leaves: AutumnLeaf[] = Array.from({ length: leafCount }, (_, i) => {
       const blurred = i % 3 === 1;
-      return {
-        x: Math.random() * width,
-        y: Math.random() * height,
+      const leaf: AutumnLeaf = {
+        x: 0,
+        y: 0,
         size: blurred ? 18 + Math.random() * 14 : 15 + Math.random() * 14,
         variant: (i % 3) as 0 | 1 | 2,
         blurred,
-        speedX: 12 + Math.random() * 20,
-        speedY: 16 + Math.random() * 22,
+        speedX: -12,
+        speedY: 20,
         swayFreq: 0.45 + Math.random() * 0.65,
-        swayAmp: 16 + Math.random() * 26,
+        swayAmp: 14 + Math.random() * 22,
         phase: Math.random() * Math.PI * 2,
-        opacity: blurred ? 0.25 + Math.random() * 0.16 : 0.42 + Math.random() * 0.32,
-        rot: Math.random() * Math.PI * 2,
+        opacity: blurred ? 0.26 + Math.random() * 0.16 : 0.44 + Math.random() * 0.32,
+        rot: 0,
         rotSpeed: (Math.random() - 0.5) * 1.25,
-        tilt: Math.random() * Math.PI * 2,
+        tilt: 0,
         tiltSpeed: 0.8 + Math.random() * 1.2,
+        fromTree: i % 4 !== 0, // ~75% листя сиплеться прямо з дуба
+        age: 0,
+        maxAge: 7,
       };
+      spawnLeaf(leaf, initZone, true);
+      return leaf;
     });
 
     const motes: GoldenMote[] = Array.from({ length: moteCount }, (_, i) => ({
@@ -458,26 +526,37 @@ export function AutumnBackground() {
 
       if (ctx) {
         ctx.clearRect(0, 0, width, height);
-        const globalWindX = 10 * Math.sin(timeSec * 0.18) + 6 * Math.cos(timeSec * 0.09 + 1.4);
+        const treeZone = getTreeZone();
+        const globalWindX = 6 * Math.sin(timeSec * 0.18) + 4 * Math.cos(timeSec * 0.09 + 1.4);
 
         for (const lf of leaves) {
+          lf.age += dt;
           const sway = Math.sin(timeSec * lf.swayFreq + lf.phase) * lf.swayAmp;
           lf.x += (lf.speedX + globalWindX + sway * 0.55) * dt;
           lf.y += lf.speedY * dt;
           lf.rot += lf.rotSpeed * dt;
           lf.tilt += lf.tiltSpeed * dt;
 
-          if (lf.y > height + lf.size) {
-            lf.y = -lf.size - Math.random() * 30;
-            lf.x = Math.random() * width;
+          const maxGround = lf.fromTree ? treeZone.groundY : height + lf.size;
+          if (
+            lf.age >= lf.maxAge ||
+            lf.y > maxGround ||
+            lf.x < -lf.size - 30 ||
+            lf.x > width + lf.size + 30
+          ) {
+            spawnLeaf(lf, treeZone, false);
           }
-          if (lf.x > width + lf.size + 20) lf.x = -lf.size;
-          else if (lf.x < -lf.size - 20) lf.x = width + lf.size;
+
+          const fadeIn = Math.min(1, lf.age / 0.7);
+          const fadeOutAge = Math.min(1, Math.max(0, (lf.maxAge - lf.age) / 1.1));
+          const fadeOutGround = Math.min(1, Math.max(0, (maxGround - lf.y) / 75));
+          const alpha = lf.opacity * fadeIn * fadeOutAge * fadeOutGround;
+          if (alpha <= 0.01) continue;
 
           const scaleX = 0.42 + 0.58 * Math.abs(Math.cos(lf.tilt));
           const sprite = lf.blurred ? softLeaves[lf.variant] : crispLeaves[lf.variant];
           ctx.save();
-          ctx.globalAlpha = lf.opacity;
+          ctx.globalAlpha = alpha;
           ctx.translate(lf.x, lf.y);
           ctx.rotate(lf.rot);
           ctx.scale(scaleX, 1);
@@ -598,8 +677,8 @@ export function AutumnBackground() {
 }
 
 /* ============================================================================
- *  ОСІННІЙ СХИЛ + КЛЕНОВЕ ДЕРЕВО (WebP + плавна поява)
- * ========================================================================== */
+-  ОСІННІЙ СХИЛ + КЛЕНОВЕ ДЕРЕВО (WebP + плавна поява)
+- ========================================================================== */
 
 export function AutumnHillBank({
   treePlacement = 'calendar',
