@@ -809,34 +809,27 @@ export function WinterSnowBank({
   );
 }
 
-export type FrostedVariant =
-  | 'balanceLeft'
-  | 'balanceRight'
-  | 'calendar'
-  | 'form'
-  | 'myRequests'
-  | 'leads'
-  | 'whitelist'
-  | 'employees'
-  | 'requests'
-  | 'auth';
+export type { FrostedVariant, SeasonKey } from './SeasonCardOverlay';
+export { SeasonCardOverlay } from './SeasonCardOverlay';
+
+import { SeasonCardOverlay, type FrostedVariant } from './SeasonCardOverlay';
 
 export function FrostedCardOverlay({
-  variant: _variant,
-  hangBottom: _hangBottom = false,
+  variant,
+  hangBottom = false,
 }: {
   variant: FrostedVariant;
   hangBottom?: boolean;
 }) {
-  return null;
+  return <SeasonCardOverlay season="winter" variant={variant} hangBottom={hangBottom} />;
 }
 
 export function SnowCapOverlay({
-  variant: _variant,
+  variant,
 }: {
   variant: 'leads' | 'whitelist' | 'employees' | 'requests';
 }) {
-  return null;
+  return <SeasonCardOverlay season="winter" variant={variant} />;
 }
 
 export function GlowingWinterTree(_props?: { placement?: 'calendar' | 'admin' | 'auth' }) {
