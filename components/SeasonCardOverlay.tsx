@@ -1,21 +1,71 @@
 'use client';
 
 import React, { useId } from 'react';
-import type { SeasonQuarter } from '../lib/seasonTheme';
 
-export type SeasonCardVariant =
+export type SeasonKey = 'winter' | 'spring' | 'summer' | 'autumn';
+export type SeasonCardSeason = SeasonKey | 'q1' | 'q2' | 'q3' | 'q4';
+
+export type FrostedVariant =
   | 'auth'
   | 'balanceLeft'
   | 'balanceRight'
   | 'calendar'
   | 'form'
   | 'myRequests'
-  | 'overflowRequests';
+  | 'overflowRequests'
+  | 'leads'
+  | 'whitelist'
+  | 'employees'
+  | 'requests';
+
+export type SeasonCardVariant = FrostedVariant;
 
 interface SeasonCardOverlayProps {
-  season: SeasonQuarter;
-  variant: SeasonCardVariant;
+  season: SeasonCardSeason;
+  variant: FrostedVariant;
   hangBottom?: boolean;
+}
+
+function normalizeSeason(season: SeasonCardSeason): SeasonKey {
+  if (season === 'q1' || season === 'winter') return 'winter';
+  if (season === 'q2' || season === 'spring') return 'spring';
+  if (season === 'q3' || season === 'summer') return 'summer';
+  return 'autumn';
+}
+
+function IcicleCluster({
+  width = 48,
+  height = 20,
+  className = '',
+  style,
+}: {
+  width?: number;
+  height?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 48 20"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      style={style}
+    >
+      <path
+        d="M4 0 L9 0 L6.5 14 Z M13 0 L19 0 L16 19 Z M23 0 L28 0 L25.5 11 Z M32 0 L39 0 L35.5 16 Z M41 0 L45 0 L43 9 Z"
+        fill="#e0f2fe"
+        fillOpacity="0.82"
+      />
+      <path
+        d="M15 0 L16.4 0 L16 16 Z M34.5 0 L36 0 L35.5 13 Z"
+        fill="#7dd3fc"
+        fillOpacity="0.7"
+      />
+    </svg>
+  );
 }
 
 function SakuraBlossom({
@@ -125,15 +175,159 @@ export function SeasonCardOverlay({
 }: SeasonCardOverlayProps) {
   const rawId = useId();
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
-
-  if (season === 'q1') return null;
+  const resolved = normalizeSeason(season);
 
   const isAuth = variant === 'auth';
-  const isWide = variant === 'calendar' || variant === 'overflowRequests';
+  const isWide =
+    variant === 'calendar' ||
+    variant === 'overflowRequests' ||
+    variant === 'employees' ||
+    variant === 'requests';
   const isCompact = variant === 'balanceLeft' || variant === 'balanceRight';
   const radiusClass = isAuth ? 'rounded-3xl' : 'rounded-2xl';
 
-  if (season === 'q2') {
+  if (resolved === 'winter') {
+    const snowShadowId = `${uid}-snow-shadow`;
+    const snowTopId = `${uid}-snow-top`;
+
+    return (
+      <>
+        <style>{`
+          @keyframes sc-winter-twinkle {
+            0%, 100% { opacity: 0.32; transform: scale(0.84); }
+            50% { opacity: 1; transform: scale(1.2); }
+          }
+          .sc-winter-twinkle { animation: sc-winter-twinkle 3.4s ease-in-out infinite; }
+          @media (prefers-reduced-motion: reduce) {
+            .sc-winter-twinkle { animation: none !important; }
+          }
+        `}</style>
+
+        {/* Крижаний відблиск та верхня підсвітка по всій ширині картки */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute inset-0 overflow-hidden ${radiusClass} z-0`}
+        >
+          <div
+            className="absolute inset-x-0 top-0 h-16"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(125, 211, 252, 0.14) 0%, rgba(186, 230, 253, 0.05) 55%, transparent 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-x-0 top-0 h-[1.5px]"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(125,211,252,0.22) 0%, rgba(224,242,254,0.88) 34%, rgba(165,243,252,0.72) 68%, rgba(125,211,252,0.24) 100%)',
+            }}
+          />
+          {hangBottom && (
+            <div
+              className="absolute inset-x-0 bottom-0 h-8"
+              style={{
+                background:
+                  'linear-gradient(0deg, rgba(125, 211, 252, 0.13) 0%, transparent 100%)',
+              }}
+            />
+          )}
+        </div>
+
+        {/* Снігова шапка на 100% ширини верхньої грані картки */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-x-0 -top-[6px] z-20"
+        >
+          <svg
+            viewBox="0 0 1200 32"
+            preserveAspectRatio="none"
+            className={`w-full block ${isCompact ? 'h-[12px]' : 'h-[15px]'}`}
+          >
+            <defs>
+              <linearGradient id={snowShadowId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.72" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id={snowTopId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+                <stop offset="65%" stopColor="#e0f2fe" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.72" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0,12 Q55,30 130,13 T280,17 Q370,29 460,12 T640,18 Q740,31 850,13 T1030,17 Q1125,28 1200,13 L1200,0 L0,0 Z"
+              fill={`url(#${snowShadowId})`}
+            />
+            <path
+              d="M0,8 Q60,21 140,8 T300,11 Q410,22 510,8 T710,12 Q830,22 950,9 T1100,14 Q1155,19 1200,9 L1200,0 L0,0 Z"
+              fill={`url(#${snowTopId})`}
+            />
+          </svg>
+
+          {!isCompact && (
+            <>
+              <IcicleCluster
+                width={42}
+                height={18}
+                className="absolute top-[7px] left-5 drop-shadow-[0_2px_6px_rgba(125,211,252,0.45)]"
+              />
+              <IcicleCluster
+                width={38}
+                height={16}
+                className="absolute top-[7px] right-6 drop-shadow-[0_2px_6px_rgba(125,211,252,0.42)]"
+              />
+            </>
+          )}
+          {isWide && (
+            <>
+              <IcicleCluster
+                width={34}
+                height={14}
+                className="absolute top-[8px] left-[33%] drop-shadow-[0_2px_5px_rgba(125,211,252,0.36)]"
+              />
+              <IcicleCluster
+                width={36}
+                height={15}
+                className="absolute top-[8px] right-[30%] drop-shadow-[0_2px_5px_rgba(125,211,252,0.38)]"
+              />
+              <span
+                className="sc-winter-twinkle absolute top-[4px] left-[53%] w-1.5 h-1.5 rounded-full bg-white"
+                style={{ boxShadow: '0 0 8px #e0f2fe' }}
+              />
+            </>
+          )}
+          <span
+            className="sc-winter-twinkle absolute top-[3px] left-[16%] w-1.5 h-1.5 rounded-full bg-sky-100"
+            style={{ animationDelay: '0.9s', boxShadow: '0 0 7px #bae6fd' }}
+          />
+          <span
+            className="sc-winter-twinkle absolute top-[4px] right-[15%] w-1.5 h-1.5 rounded-full bg-cyan-100"
+            style={{ animationDelay: '1.8s', boxShadow: '0 0 7px #67e8f9' }}
+          />
+        </div>
+
+        {hangBottom && !isCompact && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-x-0 -bottom-[11px] z-20"
+          >
+            <IcicleCluster
+              width={32}
+              height={12}
+              className="absolute top-0 left-8 opacity-75 drop-shadow-[0_2px_5px_rgba(125,211,252,0.32)]"
+            />
+            <IcicleCluster
+              width={30}
+              height={11}
+              className="absolute top-0 right-10 opacity-75 drop-shadow-[0_2px_5px_rgba(125,211,252,0.3)]"
+            />
+          </div>
+        )}
+      </>
+    );
+  }
+
+  if (resolved === 'spring') {
     const mossDeepId = `${uid}-moss-deep`;
     const mossTopId = `${uid}-moss-top`;
 
@@ -212,7 +406,6 @@ export function SeasonCardOverlay({
             />
           </svg>
 
-          {/* Квіти сакури й пелюстки — у фіксованих пропорціях, без розтягування */}
           <SakuraBlossom
             size={isCompact ? 15 : 18}
             className="absolute -top-[4px] left-4 drop-shadow-[0_2px_6px_rgba(244,114,182,0.45)]"
@@ -252,7 +445,7 @@ export function SeasonCardOverlay({
     );
   }
 
-  if (season === 'q3') {
+  if (resolved === 'summer') {
     const waveBackId = `${uid}-wave-back`;
     const waveFrontId = `${uid}-wave-front`;
 
@@ -356,7 +549,7 @@ export function SeasonCardOverlay({
     );
   }
 
-  // Осінь (q4)
+  // Осінь (autumn / q4)
   return (
     <>
       <style>{`
