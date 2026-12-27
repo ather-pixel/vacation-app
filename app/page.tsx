@@ -5,7 +5,14 @@ import {
   WinterSnowBank,
   FrostedCardOverlay,
 } from '../components/WinterTheme';
-import { useWinterSeasonToggle } from '../lib/winterSeason';
+import { SpringBackground, SpringHillBank } from '../components/SpringTheme';
+import { SummerBackground, SummerShoreBank } from '../components/SummerTheme';
+import { AutumnBackground, AutumnHillBank } from '../components/AutumnTheme';
+import {
+  useSeasonTheme,
+  SeasonPreference,
+  SeasonQuarter,
+} from '../lib/seasonTheme';
 import React, { useState, useEffect, useMemo } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
@@ -15,6 +22,106 @@ interface RegisteredUser {
   email: string;
   fullName: string;
   hireDate: string;
+}
+
+const SEASON_OPTIONS: { value: SeasonPreference; label: string; title: string }[] = [
+  { value: 'auto', label: 'Авто', title: 'Автоматично за поточним кварталом' },
+  { value: 'q1', label: '❄️', title: 'Q1 — Зима' },
+  { value: 'q2', label: '🌸', title: 'Q2 — Весна' },
+  { value: 'q3', label: '🌊', title: 'Q3 — Літо' },
+  { value: 'q4', label: '🍂', title: 'Q4 — Осінь' },
+];
+
+const SEASON_STYLE: Record<
+  SeasonQuarter,
+  { mainBg: string; bar: string; text: string; activePill: string }
+> = {
+  q1: {
+    mainBg: 'bg-[#0B0F19]',
+    bar: 'bg-[#070b14] border-cyan-950/60',
+    text: 'text-cyan-400',
+    activePill: 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50',
+  },
+  q2: {
+    mainBg: 'bg-[#0B1218]',
+    bar: 'bg-[#060c10] border-emerald-950/60',
+    text: 'text-emerald-300',
+    activePill: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50',
+  },
+  q3: {
+    mainBg: 'bg-[#0C101D]',
+    bar: 'bg-[#070a14] border-teal-950/60',
+    text: 'text-teal-300',
+    activePill: 'bg-teal-500/25 text-teal-200 border-teal-400/50',
+  },
+  q4: {
+    mainBg: 'bg-[#120E10]',
+    bar: 'bg-[#0c080a] border-amber-950/60',
+    text: 'text-amber-300',
+    activePill: 'bg-amber-500/25 text-amber-200 border-amber-400/50',
+  },
+};
+
+function SeasonSwitcher({
+  preference,
+  quarter,
+  onChange,
+  className = '',
+}: {
+  preference: SeasonPreference;
+  quarter: SeasonQuarter;
+  onChange: (next: SeasonPreference) => void;
+  className?: string;
+}) {
+  const activeStyle = SEASON_STYLE[quarter].activePill;
+
+  return (
+    <div
+      className={`inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[#0B0F19]/90 border border-[#1E2A45] backdrop-blur-md ${className}`}
+      role="group"
+      aria-label="Вибір сезону"
+    >
+      {SEASON_OPTIONS.map((opt) => {
+        const active = preference === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            title={opt.title}
+            aria-pressed={active}
+            onClick={() => onChange(opt.value)}
+            className={`px-2 py-1 rounded-full text-[11px] font-bold transition ${
+              active
+                ? `${activeStyle} border`
+                : 'text-slate-400 border border-transparent hover:text-slate-200'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SeasonBackground({ quarter }: { quarter: SeasonQuarter }) {
+  if (quarter === 'q1') return <WinterBackground />;
+  if (quarter === 'q2') return <SpringBackground />;
+  if (quarter === 'q3') return <SummerBackground />;
+  return <AutumnBackground />;
+}
+
+function SeasonFooterBank({
+  quarter,
+  treePlacement,
+}: {
+  quarter: SeasonQuarter;
+  treePlacement: 'calendar' | 'admin' | 'auth' | 'none';
+}) {
+  if (quarter === 'q1') return <WinterSnowBank treePlacement={treePlacement} />;
+  if (quarter === 'q2') return <SpringHillBank treePlacement={treePlacement} />;
+  if (quarter === 'q3') return <SummerShoreBank treePlacement={treePlacement} />;
+  return <AutumnHillBank treePlacement={treePlacement} />;
 }
 
 function BrandTitle({ className = 'text-base sm:text-lg' }: { className?: string }) {
@@ -37,7 +144,8 @@ function BrandTitle({ className = 'text-base sm:text-lg' }: { className?: string
 }
 
 export default function Home() {
-  const { isWinter, toggleWinter } = useWinterSeasonToggle();
+  const { quarter, preference, setSeasonPref, isWinter } = useSeasonTheme();
+  const seasonStyle = SEASON_STYLE[quarter];
   const [isLoaded, setIsLoaded] = useState(false);
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [leadEmails, setLeadEmails] = useState<string[]>([]);
@@ -356,21 +464,17 @@ export default function Home() {
 
   if (!user) {
     return (
-      <main className="relative min-h-screen bg-[#0B0F19] flex flex-col justify-between overflow-x-clip">
-        {isWinter && <WinterBackground />}
+      <main
+        className={`relative min-h-screen ${seasonStyle.mainBg} flex flex-col justify-between overflow-x-clip`}
+      >
+        <SeasonBackground quarter={quarter} />
 
-        <button
-          type="button"
-          onClick={toggleWinter}
-          title={isWinter ? 'Вимкнути зимову тему' : 'Увімкнути зимову тему'}
-          className={`fixed top-4 right-4 z-40 px-3 py-1.5 rounded-full text-xs font-bold border transition backdrop-blur-md ${
-            isWinter
-              ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 hover:bg-cyan-500/30'
-              : 'bg-[#101726]/85 text-slate-300 border-[#1E2A45] hover:text-cyan-300'
-          }`}
-        >
-          ❄️ {isWinter ? 'Зима' : 'Оф'}
-        </button>
+        <SeasonSwitcher
+          preference={preference}
+          quarter={quarter}
+          onChange={setSeasonPref}
+          className="fixed top-4 right-4 z-40"
+        />
 
         <div className="relative z-20 w-full flex-1 flex items-center justify-center p-4 pt-8 pb-40 sm:pb-44 lg:pb-52">
           <div className="relative w-full max-w-md p-8 bg-[#101726]/95 border border-[#1E2A45] rounded-3xl shadow-2xl">
@@ -486,9 +590,9 @@ export default function Home() {
         </div>
 
         <footer className="relative z-[12] w-full self-stretch mt-auto">
-          {isWinter && <WinterSnowBank treePlacement="auth" />}
-          <div className="relative z-30 w-full bg-[#070b14] border-t border-cyan-950/60 py-3 px-4 text-center text-xs">
-            <span className="text-cyan-400 font-semibold">{buildName}</span>
+          <SeasonFooterBank quarter={quarter} treePlacement="auth" />
+          <div className={`relative z-30 w-full border-t py-3 px-4 text-center text-xs ${seasonStyle.bar}`}>
+            <span className={`${seasonStyle.text} font-semibold`}>{buildName}</span>
           </div>
         </footer>
       </main>
@@ -496,8 +600,10 @@ export default function Home() {
   }
 
   return (
-    <main className="relative min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col justify-between overflow-x-clip">
-      {isWinter && <WinterBackground />}
+    <main
+      className={`relative min-h-screen ${seasonStyle.mainBg} text-slate-100 flex flex-col justify-between overflow-x-clip`}
+    >
+      <SeasonBackground quarter={quarter} />
 
       <div className="relative z-20">
         <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
@@ -507,18 +613,12 @@ export default function Home() {
               <span className="text-xs font-bold text-slate-200">
                 {user.fullName} ({user.email})
               </span>
-              <button
-                type="button"
-                onClick={toggleWinter}
-                title={isWinter ? 'Вимкнути зимову тему' : 'Увімкнути зимову тему'}
-                className={`px-3 py-1 rounded-full text-xs font-bold border transition shrink-0 ${
-                  isWinter
-                    ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 hover:bg-cyan-500/30'
-                    : 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:text-cyan-300'
-                }`}
-              >
-                ❄️ {isWinter ? 'Зима' : 'Оф'}
-              </button>
+              <SeasonSwitcher
+                preference={preference}
+                quarter={quarter}
+                onChange={setSeasonPref}
+                className="shrink-0"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -695,13 +795,12 @@ export default function Home() {
       </div>
 
       <footer className="relative z-[12] w-full self-stretch mt-auto">
-        {isWinter && (
-          <WinterSnowBank
-            treePlacement={activeTab === 'admin' && isLead ? 'admin' : 'calendar'}
-          />
-        )}
-        <div className="relative z-30 w-full bg-[#070b14] border-t border-cyan-950/60 py-3 px-4 text-center text-xs">
-          <span className="text-cyan-400 font-semibold">{buildName}</span>
+        <SeasonFooterBank
+          quarter={quarter}
+          treePlacement={activeTab === 'admin' && isLead ? 'admin' : 'calendar'}
+        />
+        <div className={`relative z-30 w-full border-t py-3 px-4 text-center text-xs ${seasonStyle.bar}`}>
+          <span className={`${seasonStyle.text} font-semibold`}>{buildName}</span>
         </div>
       </footer>
     </main>

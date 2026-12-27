@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { VacationRequest } from '../lib/vacationRules';
-import { useWinterSeason } from '../lib/winterSeason';
+import { useWinterSeason } from '../lib/seasonTheme';
 import { GlowingWinterTree, SnowCapOverlay } from './WinterTheme';
 
 const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';

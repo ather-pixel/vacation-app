@@ -9,7 +9,7 @@ import {
   isRequestLocked,
   VacationRequest,
 } from '../lib/vacationRules';
-import { useWinterSeason } from '../lib/winterSeason';
+import { useWinterSeason } from '../lib/seasonTheme';
 import { FrostedCardOverlay, GlowingWinterTree } from './WinterTheme';
 
 interface VacationBookingProps {
