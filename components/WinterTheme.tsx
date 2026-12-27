@@ -738,7 +738,7 @@ export function WinterSnowBank({
             />
             <img
               ref={treeImgRef}
-              src="/winter/tree.webp"
+              src="/seasons/q1-tree.webp"
               alt=""
               loading="eager"
               decoding="async"
@@ -772,9 +772,9 @@ export function WinterSnowBank({
         )}
 
         {/* overflow-hidden не дає нижньому краю намету вилізти за межі футера */}
-        <div className="relative z-10 w-full h-full overflow-hidden">
+        <div className="absolute inset-0 z-10 overflow-hidden">
           <img
-            src="/winter/snowbank.webp"
+            src="/seasons/q1-snowbank.webp"
             alt=""
             loading="eager"
             decoding="async"
@@ -807,4 +807,38 @@ export function WinterSnowBank({
       </div>
     </div>
   );
+}
+
+export type FrostedVariant =
+  | 'balanceLeft'
+  | 'balanceRight'
+  | 'calendar'
+  | 'form'
+  | 'myRequests'
+  | 'leads'
+  | 'whitelist'
+  | 'employees'
+  | 'requests'
+  | 'auth';
+
+export function FrostedCardOverlay({
+  variant: _variant,
+  hangBottom: _hangBottom = false,
+}: {
+  variant: FrostedVariant;
+  hangBottom?: boolean;
+}) {
+  return null;
+}
+
+export function SnowCapOverlay({
+  variant: _variant,
+}: {
+  variant: 'leads' | 'whitelist' | 'employees' | 'requests';
+}) {
+  return null;
+}
+
+export function GlowingWinterTree(_props?: { placement?: 'calendar' | 'admin' | 'auth' }) {
+  return null;
 }
