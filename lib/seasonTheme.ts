@@ -59,3 +59,11 @@ export function useSeasonTheme() {
     isWinter: activeQuarter === 'q1',
   };
 }
+
+/**
+ * Зворотна сумісність для AdminDashboard та VacationBooking.
+ */
+export function useWinterSeason(): boolean {
+  const { isWinter } = useSeasonTheme();
+  return isWinter;
+}
