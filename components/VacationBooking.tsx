@@ -9,18 +9,31 @@ import {
   isRequestLocked,
   VacationRequest,
 } from '../lib/vacationRules';
-import { useWinterSeason } from '../lib/seasonTheme';
+import { useWinterSeason, type SeasonQuarter } from '../lib/seasonTheme';
 import { FrostedCardOverlay, GlowingWinterTree } from './WinterTheme';
+import { SeasonCardOverlay } from './SeasonCardOverlay';
 
 interface VacationBookingProps {
   user: { email: string; fullName: string; hireDate: string };
   requests: VacationRequest[];
   onAddRequest: (req: Omit<VacationRequest, 'id' | 'status'>) => void;
   onCancelRequest: (id: string) => void;
+  season?: SeasonQuarter | null;
 }
 
-export default function VacationBooking({ user, requests, onAddRequest, onCancelRequest }: VacationBookingProps) {
-  const isWinter = useWinterSeason();
+export default function VacationBooking({
+  user,
+  requests,
+  onAddRequest,
+  onCancelRequest,
+  season,
+}: VacationBookingProps) {
+  const isWinterFallback = useWinterSeason();
+  const activeSeason: SeasonQuarter | null =
+    season !== undefined ? season : isWinterFallback ? 'q1' : null;
+  const isWinter = activeSeason === 'q1';
+  const nonWinterSeason = activeSeason && activeSeason !== 'q1' ? activeSeason : null;
+
   const [selectedYear, setSelectedYear] = useState(2027);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -157,12 +170,74 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
   };
 
   const activeMyRequests = myRequests.filter((r) => r.status !== 'rejected');
+  const sidebarRequests = activeMyRequests.slice(0, 3);
+  const overflowRequests = activeMyRequests.slice(3);
+
+  const renderRequestItem = (req: VacationRequest, wrapperClassName = '') => {
+    const isLockedByLead = Boolean(req.locked_by_lead);
+    const isLockedByDeadline = isRequestLocked(req.start_date, req.end_date);
+    const isCancelLocked = isLockedByLead || isLockedByDeadline;
+
+    return (
+      <div
+        key={req.id}
+        className={`p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2 ${wrapperClassName}`}
+      >
+        <div className="flex justify-between items-center gap-2">
+          <span className="font-bold text-slate-200 whitespace-nowrap text-[11px]">
+            {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
+              req.status === 'approved'
+                ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                : 'bg-amber-950 text-amber-400 border border-amber-800'
+            }`}
+          >
+            {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
+          </span>
+        </div>
+        <div className="flex justify-between items-center pt-1.5 border-t border-[#1E2A45]/60">
+          <span className="text-slate-400 text-[11px] font-medium">{req.days_count} дн.</span>
+          {isCancelLocked ? (
+            <span
+              className={`text-[10px] font-semibold whitespace-nowrap ${
+                isLockedByLead ? 'text-amber-400' : 'text-slate-500'
+              }`}
+            >
+              {isLockedByLead ? '🔒 Зафіксовано Тімлідом' : '🔒 Скасування закрито'}
+            </span>
+          ) : (
+            <button
+              onClick={() => {
+                if (req.locked_by_lead) {
+                  setErrorMessage('Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.');
+                  return;
+                }
+                if (isRequestLocked(req.start_date, req.end_date)) {
+                  setErrorMessage('Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).');
+                  return;
+                }
+                if (confirm('Ви впевнені, що хочете скасувати та видалити цю відпустку?')) {
+                  onCancelRequest(req.id);
+                }
+              }}
+              className="px-2.5 py-1 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 rounded-lg font-semibold text-[10px] transition"
+            >
+              Скасувати відпустку
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
           {isWinter && <FrostedCardOverlay variant="balanceLeft" />}
+          {nonWinterSeason && <SeasonCardOverlay season={nonWinterSeason} variant="balanceLeft" />}
           <div className="relative z-10">
             <div className="text-2xl font-black text-indigo-400 mb-0.5">
               {balances.remainingAnnual} <span className="text-sm font-normal text-slate-400">/ {balances.annualCap} дн.</span>
@@ -176,6 +251,7 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
 
         <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
           {isWinter && <FrostedCardOverlay variant="balanceRight" />}
+          {nonWinterSeason && <SeasonCardOverlay season={nonWinterSeason} variant="balanceRight" />}
           <div className="relative z-10">
             {selectedMonthInfo ? (
               <>
@@ -199,111 +275,143 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
         </div>
       </div>
 
-      <div className="flex flex-col xl:flex-row gap-4 xl:items-stretch">
-        <div className="relative z-10 flex-1 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
-          {isWinter && <FrostedCardOverlay variant="calendar" />}
-          <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
-            <div className="flex items-center gap-3">
-              <h3 className="text-base font-extrabold text-white">Календар відпусток</h3>
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="px-3 py-1 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs font-bold text-cyan-400 outline-none focus:border-cyan-400"
-              >
-                <option value={2027}>2027 рік</option>
-                <option value={2028}>2028 рік</option>
-                <option value={2029}>2029 рік</option>
-              </select>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
-                1-7 дні: макс. 1 (за погодженням)
-              </span>
-              <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
-                8-31 дні: макс. 2 (2-га за погодженням)
-              </span>
-              <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
-                Зайнято
-              </span>
-            </div>
-          </div>
-
-          <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {months.map((mName, mIdx) => {
-              const isLocked = isMonthLocked(selectedYear, mIdx + 1);
-              const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
-
-              const rawFirstDay = new Date(selectedYear, mIdx, 1).getDay();
-              const firstDayOffset = rawFirstDay === 0 ? 6 : rawFirstDay - 1;
-
-              return (
-                <div
-                  key={mIdx}
-                  className={`p-2.5 border rounded-xl transition ${
-                    isLocked ? 'bg-[#0B0F19]/40 border-[#1E2A45]/50 opacity-60' : 'bg-[#0B0F19] border-[#1E2A45]'
-                  }`}
+      {/* xl:items-start прибирає порожню "діру" під календарем, а з 4-ї відпустки картки йдуть ланцюжком у ліву колонку */}
+      <div className="flex flex-col xl:flex-row gap-4 xl:items-start">
+        <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
+          <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
+            {isWinter && <FrostedCardOverlay variant="calendar" />}
+            {nonWinterSeason && <SeasonCardOverlay season={nonWinterSeason} variant="calendar" />}
+            <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
+              <div className="flex items-center gap-3">
+                <h3 className="text-base font-extrabold text-white">Календар відпусток</h3>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  className="px-3 py-1 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs font-bold text-cyan-400 outline-none focus:border-cyan-400"
                 >
-                  <div className="flex justify-between items-center mb-1.5 px-0.5">
-                    <span className="text-xs font-bold text-slate-200">{mName}</span>
-                    {isLocked ? (
-                      <span className="text-[9px] font-bold text-rose-400">Закрито</span>
-                    ) : (
-                      <span className="text-[9px] font-mono text-slate-500">до {(mIdx + 1) * 2} дн.</span>
-                    )}
+                  <option value={2027}>2027 рік</option>
+                  <option value={2028}>2028 рік</option>
+                  <option value={2029}>2029 рік</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
+                  1-7 дні: макс. 1 (за погодженням)
+                </span>
+                <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
+                  8-31 дні: макс. 2 (2-га за погодженням)
+                </span>
+                <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
+                  Зайнято
+                </span>
+              </div>
+            </div>
+
+            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {months.map((mName, mIdx) => {
+                const isLocked = isMonthLocked(selectedYear, mIdx + 1);
+                const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
+
+                const rawFirstDay = new Date(selectedYear, mIdx, 1).getDay();
+                const firstDayOffset = rawFirstDay === 0 ? 6 : rawFirstDay - 1;
+
+                return (
+                  <div
+                    key={mIdx}
+                    className={`p-2.5 border rounded-xl transition ${
+                      isLocked ? 'bg-[#0B0F19]/40 border-[#1E2A45]/50 opacity-60' : 'bg-[#0B0F19] border-[#1E2A45]'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center mb-1.5 px-0.5">
+                      <span className="text-xs font-bold text-slate-200">{mName}</span>
+                      {isLocked ? (
+                        <span className="text-[9px] font-bold text-rose-400">Закрито</span>
+                      ) : (
+                        <span className="text-[9px] font-mono text-slate-500">до {(mIdx + 1) * 2} дн.</span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-0.5 text-[9px] text-slate-500 text-center font-bold mb-1">
+                      <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-0.5 text-[10px] text-center">
+                      {Array.from({ length: firstDayOffset }, (_, emptyIdx) => (
+                        <div key={`empty-${emptyIdx}`} className="py-0.5" />
+                      ))}
+
+                      {Array.from({ length: daysInMonth }, (_, i) => {
+                        const dayNum = i + 1;
+                        const dateObj = new Date(selectedYear, mIdx, dayNum);
+                        const formattedStr = `${selectedYear}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+
+                        const isStart = startDate === formattedStr;
+                        const isEnd = endDate === formattedStr;
+                        const isSelected = isStart || isEnd;
+
+                        let isInRange = false;
+                        if (startDate && endDate) {
+                          const tCur = new Date(formattedStr).getTime();
+                          const tStart = new Date(startDate).getTime();
+                          const tEnd = new Date(endDate).getTime();
+                          const minT = Math.min(tStart, tEnd);
+                          const maxT = Math.max(tStart, tEnd);
+                          isInRange = tCur > minT && tCur < maxT;
+                        }
+
+                        const colorClass = getDayStatusColor(dateObj, requests, isSelected, isInRange);
+
+                        return (
+                          <div
+                            key={i}
+                            className={`py-0.5 rounded border transition cursor-pointer ${colorClass}`}
+                            onClick={() => handleDateClick(formattedStr, isLocked)}
+                          >
+                            {dayNum}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-
-                  <div className="grid grid-cols-7 gap-0.5 text-[9px] text-slate-500 text-center font-bold mb-1">
-                    <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-0.5 text-[10px] text-center">
-                    {Array.from({ length: firstDayOffset }, (_, emptyIdx) => (
-                      <div key={`empty-${emptyIdx}`} className="py-0.5" />
-                    ))}
-
-                    {Array.from({ length: daysInMonth }, (_, i) => {
-                      const dayNum = i + 1;
-                      const dateObj = new Date(selectedYear, mIdx, dayNum);
-                      const formattedStr = `${selectedYear}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-
-                      const isStart = startDate === formattedStr;
-                      const isEnd = endDate === formattedStr;
-                      const isSelected = isStart || isEnd;
-
-                      let isInRange = false;
-                      if (startDate && endDate) {
-                        const tCur = new Date(formattedStr).getTime();
-                        const tStart = new Date(startDate).getTime();
-                        const tEnd = new Date(endDate).getTime();
-                        const minT = Math.min(tStart, tEnd);
-                        const maxT = Math.max(tStart, tEnd);
-                        isInRange = tCur > minT && tCur < maxT;
-                      }
-
-                      const colorClass = getDayStatusColor(dateObj, requests, isSelected, isInRange);
-
-                      return (
-                        <div
-                          key={i}
-                          className={`py-0.5 rounded border transition cursor-pointer ${colorClass}`}
-                          onClick={() => handleDateClick(formattedStr, isLocked)}
-                        >
-                          {dayNum}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
+
+          {/* На широких екранах (xl+) відпустки з 4-ї і далі перетікають сюди рядами ланцюжком */}
+          {overflowRequests.length > 0 && (
+            <div className="hidden xl:block relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
+              {isWinter && <FrostedCardOverlay variant="calendar" />}
+              {nonWinterSeason && (
+                <SeasonCardOverlay season={nonWinterSeason} variant="overflowRequests" hangBottom />
+              )}
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                  Інші заплановані відпустки
+                </h4>
+                <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
+                  +{overflowRequests.length}
+                </span>
+              </div>
+              <div className="relative z-10 grid grid-cols-2 2xl:grid-cols-3 gap-2.5">
+                {overflowRequests.map((req) => renderRequestItem(req))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="w-full xl:w-[340px] flex-shrink-0 flex flex-col gap-4">
           <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
             {isWinter && (
               <FrostedCardOverlay variant="form" hangBottom={activeMyRequests.length === 0} />
+            )}
+            {nonWinterSeason && (
+              <SeasonCardOverlay
+                season={nonWinterSeason}
+                variant="form"
+                hangBottom={activeMyRequests.length === 0}
+              />
             )}
             <div className="relative z-10">
               <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
@@ -366,61 +474,13 @@ export default function VacationBooking({ user, requests, onAddRequest, onCancel
           {activeMyRequests.length > 0 && (
             <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
               {isWinter && <FrostedCardOverlay variant="myRequests" hangBottom />}
+              {nonWinterSeason && (
+                <SeasonCardOverlay season={nonWinterSeason} variant="myRequests" hangBottom />
+              )}
               <h4 className="relative z-10 text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
               <div className="relative z-10 space-y-2">
-                {activeMyRequests.map((req) => {
-                  const isLockedByLead = Boolean(req.locked_by_lead);
-                  const isLockedByDeadline = isRequestLocked(req.start_date, req.end_date);
-                  const isCancelLocked = isLockedByLead || isLockedByDeadline;
-
-                  return (
-                    <div key={req.id} className="p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2">
-                      <div className="flex justify-between items-center gap-2">
-                        <span className="font-bold text-slate-200 whitespace-nowrap text-[11px]">
-                          {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
-                          req.status === 'approved'
-                            ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                            : 'bg-amber-950 text-amber-400 border border-amber-800'
-                        }`}>
-                          {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center pt-1.5 border-t border-[#1E2A45]/60">
-                        <span className="text-slate-400 text-[11px] font-medium">{req.days_count} дн.</span>
-                        {isCancelLocked ? (
-                          <span
-                            className={`text-[10px] font-semibold whitespace-nowrap ${
-                              isLockedByLead ? 'text-amber-400' : 'text-slate-500'
-                            }`}
-                          >
-                            {isLockedByLead ? '🔒 Зафіксовано Тімлідом' : '🔒 Скасування закрито'}
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              if (req.locked_by_lead) {
-                                setErrorMessage('Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.');
-                                return;
-                              }
-                              if (isRequestLocked(req.start_date, req.end_date)) {
-                                setErrorMessage('Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).');
-                                return;
-                              }
-                              if (confirm('Ви впевнені, що хочете скасувати та видалити цю відпустку?')) {
-                                onCancelRequest(req.id);
-                              }
-                            }}
-                            className="px-2.5 py-1 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 rounded-lg font-semibold text-[10px] transition"
-                          >
-                            Скасувати відпустку
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                {sidebarRequests.map((req) => renderRequestItem(req))}
+                {overflowRequests.map((req) => renderRequestItem(req, 'xl:hidden'))}
               </div>
             </div>
           )}

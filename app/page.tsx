@@ -8,6 +8,7 @@ import {
 import { SpringBackground, SpringHillBank } from '../components/SpringTheme';
 import { SummerBackground, SummerShoreBank } from '../components/SummerTheme';
 import { AutumnBackground, AutumnHillBank } from '../components/AutumnTheme';
+import { SeasonCardOverlay } from '../components/SeasonCardOverlay';
 import {
   SeasonAccessProvider,
   useSeasonTheme,
@@ -56,7 +57,7 @@ const SEASON_STYLE: Record<
   },
   q2: {
     mainBg: 'bg-[#0B1218]',
-    bar: 'bg-[#060c10] border-emerald-950/60',
+    bar: 'bg-[#060c10] border-emerald-950/35',
     text: 'text-emerald-300',
     activePill: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50',
   },
@@ -545,6 +546,7 @@ export default function Home() {
         <div className="relative z-20 w-full flex-1 flex items-center justify-center p-4 pt-8 pb-40 sm:pb-44 lg:pb-52">
           <div className="relative w-full max-w-md p-8 bg-[#101726]/95 border border-[#1E2A45] rounded-3xl shadow-2xl">
             {isWinter && <FrostedCardOverlay variant="auth" />}
+            {season && season !== 'q1' && <SeasonCardOverlay season={season} variant="auth" />}
 
             <div className="relative z-10 space-y-6">
               <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
@@ -846,6 +848,7 @@ export default function Home() {
                   requests={requests}
                   onAddRequest={handleAddRequest}
                   onCancelRequest={handleCancelOrDeleteRequest}
+                  season={season}
                 />
               ) : (
                 <AdminDashboard

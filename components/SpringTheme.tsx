@@ -50,8 +50,8 @@ const TREE_BLOOMS = [
 ];
 
 /* ============================================================================
- *  WEBGL / GLSL ШЕЙДЕР ВЕСНЯНОГО РАНКОВОГО ТУМАНУ
- * ========================================================================== */
+-  WEBGL / GLSL ШЕЙДЕР ВЕСНЯНОГО РАНКОВОГО ТУМАНУ
+- ========================================================================== */
 
 const SPRING_VERT = `
 attribute vec2 a_pos;
@@ -469,6 +469,7 @@ export function SpringHillBank({
   const [treeLoaded, setTreeLoaded] = useState(false);
   const [bankLoaded, setBankLoaded] = useState(false);
   const treeImgRef = useRef<HTMLImageElement | null>(null);
+  const bankImgRef = useRef<HTMLImageElement | null>(null);
 
   const isAuth = treePlacement === 'auth';
   const showTree = treePlacement !== 'none';
@@ -476,6 +477,9 @@ export function SpringHillBank({
   useEffect(() => {
     if (treeImgRef.current?.complete && treeImgRef.current.naturalWidth > 0) {
       setTreeLoaded(true);
+    }
+    if (bankImgRef.current?.complete && bankImgRef.current.naturalWidth > 0) {
+      setBankLoaded(true);
     }
   }, [treePlacement]);
 
@@ -496,9 +500,10 @@ export function SpringHillBank({
         }
       `}</style>
 
+      {/* Жорстко прив'язаний до верхнього краю футера (2px захід під z-30 прибирає щілину при будь-якому масштабі) */}
       <div
         className="pointer-events-none select-none absolute inset-x-0 z-10 overflow-visible"
-        style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
+        style={{ bottom: 'calc(100% - 2px)' }}
       >
         <div className="relative w-full aspect-[21/9]">
           {/* Сакура закріплена на пагорбі (z-0), позаду трави (z-10) і карток (z-20) */}
@@ -550,9 +555,10 @@ export function SpringHillBank({
             </div>
           )}
 
-          {/* overflow-hidden обрізає зміщений униз край q2-hill.webp рівно по лінії футера */}
+          {/* overflow-hidden обрізає зміщений униз край q2-hill.webp, а градієнт плавно зводить траву в #060c10 футера */}
           <div className="absolute inset-0 z-10 overflow-hidden">
             <img
+              ref={bankImgRef}
               src="/seasons/q2-hill.webp"
               alt=""
               loading="eager"
@@ -565,6 +571,11 @@ export function SpringHillBank({
               style={{
                 filter: 'drop-shadow(0 -6px 18px rgba(167, 243, 208, 0.18))',
               }}
+            />
+            <div
+              className={`pointer-events-none absolute inset-x-0 bottom-0 h-[14%] min-h-[44px] max-h-[96px] bg-gradient-to-t from-[#060c10] via-[#060c10]/60 to-transparent transition-opacity duration-700 ${
+                bankLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
             />
           </div>
 
