@@ -1,0 +1,76 @@
+.season-tree-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.season-tree-slot {
+  position: absolute;
+  aspect-ratio: 3 / 4;
+  transform-origin: bottom right;
+  will-change: transform;
+  max-width: none;
+  max-height: none;
+}
+
+/* === ВЕСНА: Сакура (у висоту всього вікна) === */
+.season-tree-slot--spring {
+  height: clamp(720px, 106vh, 1300px);
+  right: -3vw;
+  bottom: 5vh;
+  filter: brightness(0.9) contrast(1.04) saturate(0.95);
+  animation: season-tree-sway 9s ease-in-out infinite;
+}
+
+.season-tree-slot--spring.season-tree-slot--spring-auth {
+  height: clamp(700px, 102vh, 1240px);
+  right: 2vw;
+  bottom: 5vh;
+}
+
+/* === ОСІНЬ: Дуб (верхня третина крони виходить за верхній край вікна) === */
+.season-tree-slot--autumn {
+  height: clamp(920px, 142vh, 1750px);
+  right: -2vw;
+  bottom: 4vh;
+  filter: brightness(0.88) contrast(1.06) saturate(1.02);
+  animation: season-tree-sway 11s ease-in-out infinite;
+}
+
+.season-tree-slot--autumn.season-tree-slot--autumn-auth {
+  height: clamp(880px, 136vh, 1650px);
+  right: 2vw;
+  bottom: 4vh;
+}
+
+@keyframes season-tree-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(-0.45deg); }
+}
+
+@media (max-width: 1440px) {
+  .season-tree-slot--spring {
+    height: 102vh;
+    right: -6vw;
+  }
+  .season-tree-slot--spring.season-tree-slot--spring-auth {
+    height: 98vh;
+    right: 0;
+  }
+  .season-tree-slot--autumn {
+    height: 135vh;
+    right: -5vw;
+  }
+  .season-tree-slot--autumn.season-tree-slot--autumn-auth {
+    height: 130vh;
+    right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season-tree-slot {
+    animation: none;
+  }
+}

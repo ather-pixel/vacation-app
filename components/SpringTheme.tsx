@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import './seasons-trees.css';
 
 interface Petal {
   x: number;
@@ -465,11 +467,23 @@ export function SpringHillBank({
 }: {
   treePlacement?: TreePlacement;
 }) {
+  const [mounted, setMounted] = useState(false);
   const [treeLoaded, setTreeLoaded] = useState(false);
   const [bankLoaded, setBankLoaded] = useState(false);
+  const treeImgRef = useRef<HTMLImageElement | null>(null);
 
   const isAuth = treePlacement === 'auth';
   const showTree = treePlacement !== 'none';
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (mounted && treeImgRef.current?.complete && treeImgRef.current.naturalWidth > 0) {
+      setTreeLoaded(true);
+    }
+  }, [mounted, treePlacement]);
 
   return (
     <>
@@ -493,8 +507,7 @@ export function SpringHillBank({
         style={{ bottom: 'clamp(0px, calc(42px - 2.2vw), 42px)' }}
       >
         <div className="relative w-full aspect-[21/9]">
-          {/* Пагорб (translate-y-[33%] компенсує порожню смугу знизу у q2-hill.webp;
-              якщо пізніше обріжеш нижню третину файлу вручну — просто прибери цей клас) */}
+          {/* Пагорб (translate-y-[33%] компенсує порожню смугу знизу у q2-hill.webp) */}
           <img
             src="/seasons/q2-hill.webp"
             alt=""
@@ -509,57 +522,6 @@ export function SpringHillBank({
               filter: 'drop-shadow(0 -6px 18px rgba(167, 243, 208, 0.18))',
             }}
           />
-
-          {/* Сакура на передньому плані поверх правого схилу */}
-          {showTree && (
-            <div
-              className={
-                isAuth
-                  ? 'hidden lg:block absolute -translate-x-1/2 aspect-[3/4] z-20'
-                  : 'hidden xl:block absolute -translate-x-1/2 aspect-[3/4] z-20'
-              }
-              style={{
-                left: isAuth ? '80%' : '91%',
-                bottom: isAuth ? '8%' : '7%',
-                width: isAuth ? '19%' : '17.5%',
-              }}
-            >
-              <div
-                className="absolute inset-[8%_8%_14%_8%] rounded-full blur-[30px]"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 55% 60% at 50% 54%, rgba(251, 207, 232, 0.22) 0%, rgba(167, 243, 208, 0.12) 55%, transparent 80%)',
-                }}
-              />
-              <img
-                src="/seasons/q2-tree.webp"
-                alt=""
-                loading="eager"
-                decoding="async"
-                draggable={false}
-                onLoad={() => setTreeLoaded(true)}
-                className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
-                  treeLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
-              />
-              {treeLoaded &&
-                TREE_BLOOMS.map((sp, i) => (
-                  <span
-                    key={i}
-                    className="spring-dot-twinkle absolute z-20 rounded-full"
-                    style={{
-                      left: sp.left,
-                      top: sp.top,
-                      width: sp.size,
-                      height: sp.size,
-                      backgroundColor: sp.color,
-                      animationDelay: sp.delay,
-                      boxShadow: `0 0 8px ${sp.color}`,
-                    }}
-                  />
-                ))}
-            </div>
-          )}
 
           {bankLoaded &&
             SPRING_SPARKLES.map((s, idx) => (
@@ -579,6 +541,65 @@ export function SpringHillBank({
             ))}
         </div>
       </div>
+
+      {/* Сакура поверх неба (z-1), але під пагорбом (z-10) і картками UI */}
+      {mounted &&
+        showTree &&
+        createPortal(
+          <div
+            aria-hidden="true"
+            className={`season-tree-backdrop ${
+              isAuth ? 'hidden lg:block' : 'hidden xl:block'
+            }`}
+          >
+            <div
+              className={`season-tree-slot season-tree-slot--spring ${
+                isAuth ? 'season-tree-slot--spring-auth' : ''
+              }`}
+            >
+              <div
+                className="absolute inset-[8%_8%_14%_8%] rounded-full blur-[30px]"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 55% 60% at 50% 54%, rgba(251, 207, 232, 0.22) 0%, rgba(167, 243, 208, 0.12) 55%, transparent 80%)',
+                }}
+              />
+              <img
+                ref={treeImgRef}
+                src="/seasons/q2-tree.webp"
+                alt=""
+                loading="eager"
+                decoding="async"
+                draggable={false}
+                onLoad={() => setTreeLoaded(true)}
+                className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+                  treeLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+                style={{
+                  WebkitMaskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
+                  maskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
+                }}
+              />
+              {treeLoaded &&
+                TREE_BLOOMS.map((sp, i) => (
+                  <span
+                    key={i}
+                    className="spring-dot-twinkle absolute z-20 rounded-full"
+                    style={{
+                      left: sp.left,
+                      top: sp.top,
+                      width: sp.size,
+                      height: sp.size,
+                      backgroundColor: sp.color,
+                      animationDelay: sp.delay,
+                      boxShadow: `0 0 8px ${sp.color}`,
+                    }}
+                  />
+                ))}
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
