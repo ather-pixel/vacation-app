@@ -34,42 +34,52 @@ function normalizeSeason(season: SeasonCardSeason): SeasonKey {
 type Corner = 'tl' | 'tr' | 'bl' | 'br';
 
 /* ============================================================================
- *  ШЛЯХИ ДО СЕЗОННИХ АСЕТІВ (старі + нові .webp у парі)
+ *  ШЛЯХИ ДО СЕЗОННИХ АСЕТІВ (усі 20 файлів: 4 старі + 16 нових .webp)
  * ========================================================================== */
 
-type SpringCornerAsset = 'tl' | 'tr' | '2' | '15' | '16';
-type SpringStripAsset = '1' | '14';
-type SummerAsset = '3' | '12';
-type AutumnTopAsset = 'patina' | '4' | '13';
+type SpringCornerAsset = 'tl' | 'tr' | '2' | '8' | '10' | '15' | '16';
+type SpringStripAsset = '1' | '5' | '14';
+type SummerCornerAsset = '3' | '12';
+type SummerTopAsset = '6' | '9';
+type AutumnTopAsset = 'patina' | '4' | '7' | '13';
 type AutumnCornerAsset = 'oak' | '11';
 
 const SPRING_CORNER_SRC: Record<SpringCornerAsset, string> = {
   tl: '/spring/moss-tl.webp',
   tr: '/spring/moss-tr.webp',
-  '2': '/spring/2.webp',   // темний мох із плющем (орієнтація: правий верх)
-  '15': '/spring/15.webp', // яскравий мох із пелюстками (орієнтація: лівий верх)
-  '16': '/spring/16.webp', // світлий мох із папороттю та плющем (орієнтація: правий верх)
+  '2': '/spring/2.webp',   // темний мох із плющем (правий верх)
+  '8': '/spring/8.webp',   // яскравий мох із папороттю та білими квітами (лівий верх)
+  '10': '/spring/10.webp', // темний мох із двома рожевими пелюстками (правий верх)
+  '15': '/spring/15.webp', // яскравий мох із рожевими пелюстками (лівий верх)
+  '16': '/spring/16.webp', // світлий мох із папороттю та плющем (правий верх)
 };
 
 const SPRING_STRIP_SRC: Record<SpringStripAsset, string> = {
-  '1': '/spring/1.webp',   // темна смужка з конюшиною та білими квітами
+  '1': '/spring/1.webp',   // темна смужка з конюшиною та білими квітами (по центру кадру)
+  '5': '/spring/5.webp',   // густа конюшина з росою (лежить у верхній третині кадру)
   '14': '/spring/14.webp', // світла смужка з росою та рожевими квітами
 };
 
-const SUMMER_SRC: Record<SummerAsset, string> = {
+const SUMMER_CORNER_SRC: Record<SummerCornerAsset, string> = {
   '3': '/summer/3.webp',   // бірюзова каустика з тінню пальми (лівий верх)
   '12': '/summer/12.webp', // золота каустика з променями та боке (правий верх)
+};
+
+const SUMMER_TOP_SRC: Record<SummerTopAsset, string> = {
+  '6': '/summer/6.webp',   // верхня бірюзова каустика з бульбашками
+  '9': '/summer/9.webp',   // верхній градієнт каустики: бірюза → золото
 };
 
 const AUTUMN_TOP_SRC: Record<AutumnTopAsset, string> = {
   patina: '/autumn/patina-top.webp',
   '4': '/autumn/4.webp',   // мідно-золоті іскри та пил зверху
+  '7': '/autumn/7.webp',   // мереживні скелети осіннього листя та іскри зверху
   '13': '/autumn/13.webp', // мідно-іржавий обпалений край зверху
 };
 
 const AUTUMN_CORNER_SRC: Record<AutumnCornerAsset, string> = {
   oak: '/autumn/oak-leaves.webp',
-  '11': '/autumn/11.webp', // гілка з жолудем і ягодами (орієнтація: правий верх)
+  '11': '/autumn/11.webp', // гілка з жолудем і ягодами (правий верх)
 };
 
 // Фільтр, що дотискає майже чорні артефакти стиснення WebP у чистий #000 під mix-blend-screen
@@ -108,10 +118,9 @@ interface MossStripConfig {
   offsetX?: string;
   /**
    * % зміщення по вертикалі від власної висоти картинки:
-   * - для top від'ємне (піднімає вгору на рамку)
-   * - для bottom додатне (опускає вниз на рамку)
-   * Якщо у 14.webp не обрізав порожній низ і смужка сидить високо —
-   * підкоригуй shiftY у межах -32...-44.
+   * - для 1.webp (по центру кадру): top ≈ -48, bottom ≈ 48
+   * - для 14.webp (трохи вище центру): top ≈ -36
+   * - для 5.webp (у верхній третині, низ порожній): top ≈ -13
    */
   shiftY?: number;
   widthClass: string;
@@ -132,11 +141,11 @@ const SPRING_LAYOUTS: Record<
   balanceLeft: {
     patches: [
       {
-        asset: '15',
+        asset: '8',
         corner: 'tl',
-        widthClass: 'w-[152px] sm:w-[178px]',
+        widthClass: 'w-[154px] sm:w-[180px]',
         shiftX: 8,
-        shiftY: 12,
+        shiftY: 10,
       },
     ],
     background:
@@ -147,12 +156,11 @@ const SPRING_LAYOUTS: Record<
   balanceRight: {
     patches: [
       {
-        asset: '16',
+        asset: '10',
         corner: 'tr',
-        widthClass: 'w-[162px] sm:w-[192px]',
-        shiftX: 8,
-        shiftY: 12,
-        filter: 'hue-rotate(-5deg) saturate(1.04)',
+        widthClass: 'w-[168px] sm:w-[198px]',
+        shiftX: 16,
+        shiftY: 16,
       },
     ],
     background:
@@ -184,6 +192,14 @@ const SPRING_LAYOUTS: Record<
       },
     ],
     strips: [
+      {
+        asset: '5',
+        edge: 'top',
+        align: 'center',
+        shiftY: -13,
+        widthClass: 'w-[210px] sm:w-[255px]',
+        opacity: 0.94,
+      },
       {
         asset: '1',
         edge: 'bottom',
@@ -257,11 +273,13 @@ const SPRING_LAYOUTS: Record<
   overflowRequests: {
     patches: [
       {
-        asset: 'tr',
+        asset: '10',
         corner: 'tl',
         flipX: true,
-        widthClass: 'w-[148px] sm:w-[174px]',
-        filter: 'brightness(0.92)',
+        widthClass: 'w-[162px] sm:w-[190px]',
+        shiftX: 16,
+        shiftY: 16,
+        filter: 'brightness(0.95)',
       },
       {
         asset: '16',
@@ -316,13 +334,13 @@ const SPRING_LAYOUTS: Record<
   whitelist: {
     patches: [
       {
-        asset: '15',
+        asset: '8',
         corner: 'tr',
         flipX: true,
-        widthClass: 'w-[156px] sm:w-[184px]',
+        widthClass: 'w-[158px] sm:w-[186px]',
         shiftX: 8,
-        shiftY: 12,
-        filter: 'hue-rotate(-6deg) brightness(0.95)',
+        shiftY: 10,
+        filter: 'hue-rotate(-4deg) brightness(0.95)',
       },
       {
         asset: '2',
@@ -352,10 +370,12 @@ const SPRING_LAYOUTS: Record<
         filter: 'brightness(0.95)',
       },
       {
-        asset: 'tr',
+        asset: '10',
         corner: 'tr',
-        widthClass: 'w-[158px] sm:w-[188px]',
-        filter: 'hue-rotate(9deg) saturate(0.90)',
+        widthClass: 'w-[168px] sm:w-[200px]',
+        shiftX: 16,
+        shiftY: 16,
+        filter: 'hue-rotate(6deg) saturate(0.94)',
       },
       {
         asset: 'tl',
@@ -371,11 +391,12 @@ const SPRING_LAYOUTS: Record<
     ],
     strips: [
       {
-        asset: '1',
+        asset: '5',
         edge: 'top',
         align: 'center',
-        shiftY: -48,
-        widthClass: 'w-[220px] sm:w-[270px]',
+        shiftY: -13,
+        widthClass: 'w-[225px] sm:w-[280px]',
+        flipX: true,
         opacity: 0.94,
       },
     ],
@@ -424,14 +445,19 @@ const SPRING_LAYOUTS: Record<
   },
   auth: {
     patches: [
-      { asset: 'tl', corner: 'tl', widthClass: 'w-[172px] sm:w-[204px]' },
       {
-        asset: '16',
-        corner: 'tr',
-        widthClass: 'w-[162px] sm:w-[192px]',
+        asset: '8',
+        corner: 'tl',
+        widthClass: 'w-[168px] sm:w-[198px]',
         shiftX: 8,
-        shiftY: 12,
-        filter: 'hue-rotate(-4deg)',
+        shiftY: 10,
+      },
+      {
+        asset: '10',
+        corner: 'tr',
+        widthClass: 'w-[170px] sm:w-[202px]',
+        shiftX: 16,
+        shiftY: 16,
       },
     ],
     strips: [
@@ -491,11 +517,11 @@ function getStripStyle(strip: MossStripConfig): React.CSSProperties {
 }
 
 /* ============================================================================
- *  НАЛАШТУВАННЯ ЛІТНІХ КАУСТИКІВ (/summer/3.webp і /summer/12.webp)
+ *  НАЛАШТУВАННЯ ЛІТНІХ КАУСТИКІВ (/summer/3, 6, 9, 12.webp)
  * ========================================================================== */
 
 interface CausticPatchConfig {
-  asset: SummerAsset; // '3' = бірюза з пальмою (TL), '12' = золото з променями (TR)
+  asset: SummerCornerAsset; // '3' = бірюза з пальмою (TL), '12' = золото з променями (TR)
   corner: Corner;
   widthClass: string;
   flipX?: boolean;
@@ -504,10 +530,20 @@ interface CausticPatchConfig {
   filter?: string;
 }
 
+interface SummerTopConfig {
+  asset: SummerTopAsset; // '6' = бірюзова смуга, '9' = бірюза → золото
+  heightClass: string;
+  objectPosition: string;
+  flipX?: boolean;
+  opacity: number;
+  filter?: string;
+}
+
 const SUMMER_LAYOUTS: Record<
   FrostedVariant,
   {
-    caustics: CausticPatchConfig[];
+    top?: SummerTopConfig;
+    caustics?: CausticPatchConfig[];
     bar: string;
     boxShadow: string;
   }
@@ -515,7 +551,7 @@ const SUMMER_LAYOUTS: Record<
   balanceLeft: {
     caustics: [
       { asset: '3', corner: 'tl', widthClass: 'w-[180px] sm:w-[220px]', opacity: 0.9 },
-      { asset: '12', corner: 'br', flipY: true, widthClass: 'w-[180px] sm:w-[225px]', opacity: 0.45 },
+      { asset: '12', corner: 'br', flipY: true, widthClass: 'w-[180px] sm:w-[225px]', opacity: 0.38 },
     ],
     bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.18) 65%, transparent 100%)',
     boxShadow:
@@ -536,16 +572,20 @@ const SUMMER_LAYOUTS: Record<
       'inset 0 1px 0 0 rgba(253, 230, 138, 0.36), inset -18px 0 30px -20px rgba(251, 191, 36, 0.24)',
   },
   calendar: {
+    top: {
+      asset: '9',
+      heightClass: 'h-[118px] sm:h-[138px]',
+      objectPosition: 'center top',
+      opacity: 0.9,
+    },
     caustics: [
-      { asset: '3', corner: 'tl', widthClass: 'w-[230px] sm:w-[290px]', opacity: 0.9 },
-      { asset: '12', corner: 'tr', widthClass: 'w-[300px] sm:w-[390px]', opacity: 0.88 },
       {
         asset: '3',
         corner: 'br',
         flipX: true,
         flipY: true,
-        widthClass: 'w-[160px] sm:w-[205px]',
-        opacity: 0.3,
+        widthClass: 'w-[165px] sm:w-[210px]',
+        opacity: 0.26,
         filter: 'hue-rotate(12deg)',
       },
     ],
@@ -554,40 +594,36 @@ const SUMMER_LAYOUTS: Record<
       'inset 0 1px 0 0 rgba(165, 243, 252, 0.44), inset 0 20px 30px -20px rgba(34, 211, 238, 0.22), inset -18px 0 28px -22px rgba(251, 191, 36, 0.22)',
   },
   form: {
-    // Золото зліва зверху + холодний аква-відблиск справа знизу
+    // Холодний аква-контраст поруч із золотим правим краєм календаря
+    top: {
+      asset: '6',
+      heightClass: 'h-[82px] sm:h-[96px]',
+      objectPosition: 'right top',
+      opacity: 0.85,
+    },
     caustics: [
-      {
-        asset: '12',
-        corner: 'tl',
-        flipX: true,
-        widthClass: 'w-[225px] sm:w-[285px]',
-        opacity: 0.84,
-        filter: 'hue-rotate(6deg) saturate(0.95)',
-      },
       {
         asset: '3',
         corner: 'br',
         flipX: true,
         flipY: true,
         widthClass: 'w-[155px] sm:w-[190px]',
-        opacity: 0.5,
+        opacity: 0.44,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(251,191,36,0.72) 0%, rgba(253,230,138,0.18) 55%, rgba(103,232,249,0.18) 100%)',
+    bar: 'linear-gradient(90deg, rgba(103,232,249,0.22) 0%, rgba(56,189,248,0.68) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(253, 230, 138, 0.34), inset 16px 0 28px -20px rgba(251, 191, 36, 0.18), inset 0 -16px 26px -20px rgba(34, 211, 238, 0.20)',
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.34), inset 0 20px 28px -20px rgba(34, 211, 238, 0.20), inset 0 -16px 26px -20px rgba(34, 211, 238, 0.18)',
   },
   myRequests: {
-    caustics: [
-      {
-        asset: '3',
-        corner: 'tr',
-        flipX: true,
-        widthClass: 'w-[170px] sm:w-[205px]',
-        opacity: 0.85,
-        filter: 'hue-rotate(14deg)',
-      },
-    ],
+    top: {
+      asset: '6',
+      heightClass: 'h-[78px] sm:h-[92px]',
+      objectPosition: 'left top',
+      flipX: true,
+      opacity: 0.86,
+      filter: 'hue-rotate(10deg)',
+    },
     bar: 'linear-gradient(90deg, rgba(253,230,138,0.14) 0%, rgba(56,189,248,0.68) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(125, 211, 252, 0.36), inset -16px 0 28px -22px rgba(14, 165, 233, 0.24)',
@@ -617,15 +653,13 @@ const SUMMER_LAYOUTS: Record<
   },
   /* --- Тімлідська (усі 4 картки унікальні) --- */
   leads: {
-    caustics: [
-      {
-        asset: '3',
-        corner: 'tl',
-        widthClass: 'w-[190px] sm:w-[235px]',
-        opacity: 0.92,
-        filter: 'hue-rotate(-14deg)',
-      },
-    ],
+    top: {
+      asset: '6',
+      heightClass: 'h-[82px] sm:h-[94px]',
+      objectPosition: 'center top',
+      opacity: 0.9,
+      filter: 'hue-rotate(-10deg)',
+    },
     bar: 'linear-gradient(90deg, rgba(45,212,191,0.82) 0%, rgba(103,232,249,0.20) 60%, transparent 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(153, 246, 228, 0.40), inset 16px 0 28px -20px rgba(45, 212, 191, 0.24)',
@@ -644,7 +678,7 @@ const SUMMER_LAYOUTS: Record<
         corner: 'bl',
         flipY: true,
         widthClass: 'w-[130px] sm:w-[160px]',
-        opacity: 0.4,
+        opacity: 0.38,
       },
     ],
     bar: 'linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.24) 45%, rgba(245,158,11,0.78) 100%)',
@@ -652,48 +686,42 @@ const SUMMER_LAYOUTS: Record<
       'inset 0 1px 0 0 rgba(253, 230, 138, 0.38), inset -16px 0 28px -20px rgba(245, 158, 11, 0.24)',
   },
   employees: {
+    top: {
+      asset: '9',
+      heightClass: 'h-[116px] sm:h-[134px]',
+      objectPosition: 'center top',
+      flipX: true,
+      opacity: 0.86,
+      filter: 'saturate(0.92)',
+    },
     caustics: [
-      {
-        asset: '3',
-        corner: 'tl',
-        widthClass: 'w-[240px] sm:w-[305px]',
-        opacity: 0.84,
-      },
-      {
-        asset: '12',
-        corner: 'tr',
-        widthClass: 'w-[285px] sm:w-[370px]',
-        opacity: 0.74,
-        filter: 'hue-rotate(10deg) saturate(0.84)',
-      },
       {
         asset: '3',
         corner: 'bl',
         flipY: true,
         widthClass: 'w-[140px] sm:w-[175px]',
-        opacity: 0.28,
+        opacity: 0.24,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(103,232,249,0.75) 0%, rgba(165,243,252,0.24) 45%, rgba(253,230,138,0.52) 100%)',
+    bar: 'linear-gradient(90deg, rgba(253,230,138,0.60) 0%, rgba(165,243,252,0.24) 48%, rgba(103,232,249,0.75) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(165, 243, 252, 0.40), inset 0 18px 28px -20px rgba(34, 211, 238, 0.22)',
   },
   requests: {
+    top: {
+      asset: '6',
+      heightClass: 'h-[98px] sm:h-[114px]',
+      objectPosition: 'right top',
+      opacity: 0.78,
+      filter: 'hue-rotate(14deg)',
+    },
     caustics: [
       {
         asset: '12',
         corner: 'tl',
         flipX: true,
-        widthClass: 'w-[275px] sm:w-[350px]',
-        opacity: 0.84,
-      },
-      {
-        asset: '3',
-        corner: 'tr',
-        flipX: true,
-        widthClass: 'w-[210px] sm:w-[260px]',
+        widthClass: 'w-[265px] sm:w-[335px]',
         opacity: 0.82,
-        filter: 'hue-rotate(18deg)',
       },
     ],
     bar: 'linear-gradient(90deg, rgba(251,191,36,0.74) 0%, rgba(253,230,138,0.20) 40%, rgba(56,189,248,0.72) 100%)',
@@ -701,10 +729,12 @@ const SUMMER_LAYOUTS: Record<
       'inset 0 1px 0 0 rgba(253, 230, 138, 0.34), inset 0 18px 28px -20px rgba(56, 189, 248, 0.22)',
   },
   auth: {
-    caustics: [
-      { asset: '3', corner: 'tl', widthClass: 'w-[190px] sm:w-[230px]', opacity: 0.9 },
-      { asset: '12', corner: 'tr', widthClass: 'w-[250px] sm:w-[320px]', opacity: 0.9 },
-    ],
+    top: {
+      asset: '9',
+      heightClass: 'h-[98px] sm:h-[114px]',
+      objectPosition: 'center top',
+      opacity: 0.94,
+    },
     bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.22) 42%, rgba(253,230,138,0.28) 62%, rgba(251,191,36,0.76) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(165, 243, 252, 0.45), inset 0 20px 30px -20px rgba(34, 211, 238, 0.24), inset -18px 0 28px -22px rgba(251, 191, 36, 0.24)',
@@ -712,7 +742,7 @@ const SUMMER_LAYOUTS: Record<
 };
 
 /* ============================================================================
- *  НАЛАШТУВАННЯ ОСІНЬОЇ ПАТИНИ, ІСКОР, КРАЮ ТА ЛИСТЯ / ЖОЛУДЯ
+ *  НАЛАШТУВАННЯ ОСІННЬОЇ ПАТИНИ, ІСКОР, СКЕЛЕТІВ ЛИСТЯ ТА ЖОЛУДЯ
  * ========================================================================== */
 
 interface LeafPatchConfig {
@@ -786,10 +816,10 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
   },
   calendar: {
     top: {
-      asset: '13',
-      heightClass: 'h-[96px] sm:h-[112px]',
+      asset: '7',
+      heightClass: 'h-[116px] sm:h-[136px]',
       objectPosition: 'center top',
-      opacity: 0.9,
+      opacity: 0.94,
     },
     leaves: [
       {
@@ -840,11 +870,11 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
   },
   myRequests: {
     top: {
-      asset: 'patina',
-      heightClass: 'h-[72px]',
+      asset: '7',
+      heightClass: 'h-[88px]',
       objectPosition: 'left top',
       flipX: true,
-      opacity: 0.68,
+      opacity: 0.86,
       filter: 'hue-rotate(-6deg)',
     },
     leaves: [
@@ -863,8 +893,8 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
   },
   overflowRequests: {
     top: {
-      asset: '4',
-      heightClass: 'h-[92px] sm:h-[104px]',
+      asset: '13',
+      heightClass: 'h-[96px] sm:h-[110px]',
       objectPosition: 'center top',
       opacity: 0.9,
       filter: 'saturate(1.06)',
@@ -934,10 +964,12 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
   },
   employees: {
     top: {
-      asset: 'patina',
-      heightClass: 'h-[90px] sm:h-[98px]',
-      objectPosition: 'left top',
-      opacity: 0.86,
+      asset: '7',
+      heightClass: 'h-[112px] sm:h-[130px]',
+      objectPosition: 'center top',
+      flipX: true,
+      opacity: 0.92,
+      filter: 'brightness(0.95)',
     },
     leaves: [
       {
@@ -1577,7 +1609,7 @@ export function SeasonCardOverlay({
   }
 
   /* ------------------------------------------------------------------
-   * ВЕСНА (spring / q2) — moss-tl / moss-tr + 1, 2, 14, 15, 16
+   * ВЕСНА (spring / q2) — moss-tl / moss-tr + 1, 2, 5, 8, 10, 14, 15, 16
    * ------------------------------------------------------------------ */
   if (resolved === 'spring') {
     const layout = SPRING_LAYOUTS[variant];
@@ -1656,7 +1688,7 @@ export function SeasonCardOverlay({
   }
 
   /* ------------------------------------------------------------------
-   * ЛІТО (summer / q3) — бірюзовий /summer/3.webp і золотий /summer/12.webp
+   * ЛІТО (summer / q3) — /summer/3, 6, 9, 12.webp
    * ------------------------------------------------------------------ */
   if (resolved === 'summer') {
     const layout = SUMMER_LAYOUTS[variant];
@@ -1674,7 +1706,30 @@ export function SeasonCardOverlay({
           className="absolute inset-x-0 top-0 h-[1.5px] z-10"
           style={{ background: layout.bar }}
         />
-        {layout.caustics.map((c, idx) => {
+
+        {layout.top && (
+          <img
+            src={SUMMER_TOP_SRC[layout.top.asset]}
+            alt=""
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            className={`pointer-events-none select-none absolute inset-x-0 top-0 w-full ${layout.top.heightClass} object-cover mix-blend-screen`}
+            style={{
+              margin: 0,
+              objectPosition: layout.top.objectPosition,
+              opacity: layout.top.opacity,
+              transform: layout.top.flipX ? 'scaleX(-1)' : undefined,
+              filter: combineFilters(DARK_WEBP_CLEAN, layout.top.filter),
+              maskImage:
+                'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0) 100%)',
+              WebkitMaskImage:
+                'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0) 100%)',
+            }}
+          />
+        )}
+
+        {layout.caustics?.map((c, idx) => {
           const scaleX = c.flipX ? -1 : 1;
           const scaleY = c.flipY ? -1 : 1;
           const imgTransform =
@@ -1693,7 +1748,7 @@ export function SeasonCardOverlay({
               }}
             >
               <img
-                src={SUMMER_SRC[c.asset]}
+                src={SUMMER_CORNER_SRC[c.asset]}
                 alt=""
                 loading="eager"
                 decoding="async"
@@ -1712,7 +1767,7 @@ export function SeasonCardOverlay({
   }
 
   /* ------------------------------------------------------------------
-   * ОСІНЬ (autumn / q4) — patina-top / 4 / 13 + oak-leaves / 11
+   * ОСІНЬ (autumn / q4) — patina-top / 4 / 7 / 13 + oak-leaves / 11
    * ------------------------------------------------------------------ */
   const autumn = AUTUMN_LAYOUTS[variant];
   const isNewTopOverlay = autumn.top.asset !== 'patina';
@@ -1747,9 +1802,9 @@ export function SeasonCardOverlay({
               ? combineFilters(DARK_WEBP_CLEAN, autumn.top.filter)
               : autumn.top.filter,
             maskImage:
-              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
+              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 58%, rgba(0,0,0,0) 100%)',
             WebkitMaskImage:
-              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
+              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 58%, rgba(0,0,0,0) 100%)',
           }}
         />
       </div>
