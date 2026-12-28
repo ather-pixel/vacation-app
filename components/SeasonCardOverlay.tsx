@@ -353,22 +353,28 @@ function FrostCornerPattern({ flip = false }: { flip?: boolean }) {
   );
 }
 
+/* ============================================================================
+-  СЕЗОННІ ОВЕРЛЕЇ КАРТОК
+- ========================================================================== */
+
 export function SeasonCardOverlay({
   season,
   variant,
   hangBottom = false,
 }: SeasonCardOverlayProps) {
   const resolved = normalizeSeason(season);
+  const isWide =
+    variant === 'calendar' ||
+    variant === 'overflowRequests' ||
+    variant === 'employees' ||
+    variant === 'requests';
+  const isCompact = variant === 'balanceLeft' || variant === 'balanceRight';
+  const radiusClass = variant === 'auth' ? 'rounded-3xl' : 'rounded-2xl';
 
-  // Зима: точне відновлення за старим WinterTheme.tsx
+  /* ------------------------------------------------------------------
+   * ЗИМА (winter / q1) — 1-в-1 зі старого WinterTheme.tsx
+   * ------------------------------------------------------------------ */
   if (resolved === 'winter') {
-    const isWide =
-      variant === 'calendar' ||
-      variant === 'overflowRequests' ||
-      variant === 'employees' ||
-      variant === 'requests';
-    const radiusClass = variant === 'auth' ? 'rounded-3xl' : 'rounded-2xl';
-
     return (
       <>
         <div
@@ -584,30 +590,167 @@ export function SeasonCardOverlay({
     );
   }
 
-  // Весна / Літо / Осінь: лише делікатна рамка-підсвітка без фейкових векторних «зубчиків»,
-  // щоб збірка проходила, а рендери можна було підставити окремо.
-  const radiusClass = variant === 'auth' ? 'rounded-3xl' : 'rounded-2xl';
-  const accentStyle =
-    resolved === 'spring'
-      ? {
+  /* ------------------------------------------------------------------
+   * ВЕСНА (spring / q2) — оксамитовий мох із краплями роси по кутах
+   * ------------------------------------------------------------------ */
+  if (resolved === 'spring') {
+    const mossWidth = isCompact
+      ? 'w-[106px] sm:w-[120px]'
+      : isWide
+        ? 'w-[144px] sm:w-[168px]'
+        : 'w-[124px] sm:w-[142px]';
+
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
+          style={{
+            margin: 0,
+            boxShadow:
+              'inset 0 1px 0 0 rgba(134, 239, 172, 0.32), inset 0 18px 30px -18px rgba(34, 197, 94, 0.22), inset 12px 0 24px -20px rgba(74, 222, 128, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
+            background:
+              'radial-gradient(ellipse 38% 36% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 38% 36% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%)',
+          }}
+        />
+
+        <img
+          src="/spring/moss-tl.png"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute -top-[10px] -left-[10px] ${mossWidth} h-auto z-20 drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)]`}
+          style={{ margin: 0 }}
+        />
+        <img
+          src="/spring/moss-tr.png"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute -top-[10px] -right-[10px] ${mossWidth} h-auto z-20 drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)]`}
+          style={{ margin: 0 }}
+        />
+      </>
+    );
+  }
+
+  /* ------------------------------------------------------------------
+   * ЛІТО (summer / q3) — бірюзові та золотисті водяні каустики
+   * ------------------------------------------------------------------ */
+  if (resolved === 'summer') {
+    const causticWidth = isCompact
+      ? 'w-[140px] sm:w-[165px]'
+      : isWide
+        ? 'w-[220px] sm:w-[270px]'
+        : 'w-[175px] sm:w-[210px]';
+
+    return (
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
+        style={{
+          margin: 0,
           boxShadow:
-            'inset 0 1px 0 0 rgba(167, 243, 208, 0.35), inset 0 18px 28px -20px rgba(52, 211, 153, 0.18)',
-        }
-      : resolved === 'summer'
-        ? {
-            boxShadow:
-              'inset 0 1px 0 0 rgba(153, 246, 228, 0.35), inset 0 18px 28px -20px rgba(45, 212, 191, 0.18)',
-          }
-        : {
-            boxShadow:
-              'inset 0 1px 0 0 rgba(253, 230, 138, 0.35), inset 0 18px 28px -20px rgba(245, 158, 11, 0.18)',
-          };
+            'inset 0 1px 0 0 rgba(165, 243, 252, 0.45), inset 0 20px 30px -20px rgba(34, 211, 238, 0.24), inset -18px 0 28px -22px rgba(251, 191, 36, 0.24)',
+        }}
+      >
+        <div
+          className="absolute inset-x-0 top-0 h-[1.5px] z-10"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.22) 40%, rgba(253,230,138,0.28) 62%, rgba(251,191,36,0.75) 100%)',
+          }}
+        />
+        <img
+          src="/summer/caustic-tl.jpg"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          className={`pointer-events-none select-none absolute top-0 left-0 ${causticWidth} h-auto mix-blend-screen opacity-90`}
+          style={{
+            margin: 0,
+            maskImage: 'radial-gradient(ellipse 92% 90% at 10% 10%, black 42%, transparent 96%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 92% 90% at 10% 10%, black 42%, transparent 96%)',
+          }}
+        />
+        <img
+          src="/summer/caustic-tr.jpg"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          className={`pointer-events-none select-none absolute top-0 right-0 ${causticWidth} h-auto mix-blend-screen opacity-90`}
+          style={{
+            margin: 0,
+            maskImage: 'radial-gradient(ellipse 92% 90% at 90% 10%, black 42%, transparent 96%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 92% 90% at 90% 10%, black 42%, transparent 96%)',
+          }}
+        />
+      </div>
+    );
+  }
+
+  /* ------------------------------------------------------------------
+   * ОСІНЬ (autumn / q4) — мідно-бронзова патина + дубові листки
+   * ------------------------------------------------------------------ */
+  const leafSize = isCompact
+    ? 'w-[58px] sm:w-[66px] -top-[16px] -right-[11px]'
+    : isWide
+      ? 'w-[76px] sm:w-[88px] -top-[22px] -right-[14px]'
+      : 'w-[68px] sm:w-[78px] -top-[20px] -right-[13px]';
 
   return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
-      style={{ margin: 0, ...accentStyle }}
-    />
+    <>
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
+        style={{
+          margin: 0,
+          boxShadow:
+            'inset 0 1px 0 0 rgba(251, 191, 36, 0.36), inset 0 22px 30px -18px rgba(180, 83, 9, 0.32), inset 14px 0 24px -22px rgba(217, 119, 6, 0.22), inset -14px 0 24px -22px rgba(217, 119, 6, 0.22)',
+        }}
+      >
+        <div
+          className="absolute inset-x-0 top-0 h-[1.5px] z-10"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.72) 38%, rgba(217,119,6,0.58) 72%, rgba(180,83,9,0.52) 100%)',
+          }}
+        />
+        <img
+          src="/autumn/patina-top.jpg"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          className={`pointer-events-none select-none absolute inset-x-0 top-0 w-full ${
+            isCompact ? 'h-[66px]' : 'h-[86px] sm:h-[98px]'
+          } object-cover object-top mix-blend-screen opacity-85`}
+          style={{
+            margin: 0,
+            maskImage:
+              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
+            WebkitMaskImage:
+              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
+          }}
+        />
+      </div>
+
+      <img
+        src="/autumn/oak-leaves.png"
+        alt=""
+        loading="eager"
+        decoding="async"
+        draggable={false}
+        aria-hidden="true"
+        className={`pointer-events-none select-none absolute ${leafSize} h-auto z-20 drop-shadow-[0_6px_14px_rgba(0,0,0,0.55)]`}
+        style={{ margin: 0 }}
+      />
+    </>
   );
 }
