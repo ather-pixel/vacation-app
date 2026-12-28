@@ -615,7 +615,7 @@ export function SeasonCardOverlay({
         />
 
         <img
-          src="/spring/moss-tl.png"
+          src="/spring/moss-tl.webp"
           alt=""
           loading="eager"
           decoding="async"
@@ -625,7 +625,7 @@ export function SeasonCardOverlay({
           style={{ margin: 0 }}
         />
         <img
-          src="/spring/moss-tr.png"
+          src="/spring/moss-tr.webp"
           alt=""
           loading="eager"
           decoding="async"
@@ -666,7 +666,7 @@ export function SeasonCardOverlay({
           }}
         />
         <img
-          src="/summer/caustic-tl.jpg"
+          src="/summer/caustic-tl.webp"
           alt=""
           loading="eager"
           decoding="async"
@@ -679,7 +679,7 @@ export function SeasonCardOverlay({
           }}
         />
         <img
-          src="/summer/caustic-tr.jpg"
+          src="/summer/caustic-tr.webp"
           alt=""
           loading="eager"
           decoding="async"
@@ -723,7 +723,7 @@ export function SeasonCardOverlay({
           }}
         />
         <img
-          src="/autumn/patina-top.jpg"
+          src="/autumn/patina-top.webp"
           alt=""
           loading="eager"
           decoding="async"
@@ -742,7 +742,7 @@ export function SeasonCardOverlay({
       </div>
 
       <img
-        src="/autumn/oak-leaves.png"
+        src="/autumn/oak-leaves.webp"
         alt=""
         loading="eager"
         decoding="async"

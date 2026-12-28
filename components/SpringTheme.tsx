@@ -513,45 +513,50 @@ export function SpringHillBank({
                 isAuth ? 'season-tree-slot--spring-auth hidden lg:block' : 'hidden xl:block'
               }`}
             >
-              <div
-                className="absolute inset-[8%_8%_14%_8%] rounded-full blur-[30px]"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 55% 60% at 50% 54%, rgba(251, 207, 232, 0.22) 0%, rgba(167, 243, 208, 0.12) 55%, transparent 80%)',
-                }}
-              />
-              <img
-                ref={treeImgRef}
-                src="/seasons/q2-tree.webp"
-                alt=""
-                loading="eager"
-                decoding="async"
-                draggable={false}
-                onLoad={() => setTreeLoaded(true)}
-                className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
-                  treeLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
-                style={{
-                  WebkitMaskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
-                  maskImage: 'linear-gradient(to top, transparent 0%, black 6%)',
-                }}
-              />
-              {treeLoaded &&
-                TREE_BLOOMS.map((sp, i) => (
-                  <span
-                    key={i}
-                    className="spring-dot-twinkle absolute z-20 rounded-full"
+              {/* overflow-hidden тримає нижню межу дерева на bottom: 0 без скролу під футером */}
+              <div className="relative w-full h-full overflow-hidden">
+                <div className="relative w-full h-full translate-y-[4.3%]">
+                  <div
+                    className="absolute inset-[8%_8%_14%_8%] rounded-full blur-[30px]"
                     style={{
-                      left: sp.left,
-                      top: sp.top,
-                      width: sp.size,
-                      height: sp.size,
-                      backgroundColor: sp.color,
-                      animationDelay: sp.delay,
-                      boxShadow: `0 0 8px ${sp.color}`,
+                      background:
+                        'radial-gradient(ellipse 55% 60% at 50% 54%, rgba(251, 207, 232, 0.22) 0%, rgba(167, 243, 208, 0.12) 55%, transparent 80%)',
                     }}
                   />
-                ))}
+                  <img
+                    ref={treeImgRef}
+                    src="/seasons/q2-tree.webp"
+                    alt=""
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    onLoad={() => setTreeLoaded(true)}
+                    className={`relative z-10 w-full h-full object-contain object-bottom block select-none transition-opacity duration-700 ${
+                      treeLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
+                    style={{
+                      WebkitMaskImage: 'linear-gradient(to top, transparent 0%, black 11%)',
+                      maskImage: 'linear-gradient(to top, transparent 0%, black 11%)',
+                    }}
+                  />
+                  {treeLoaded &&
+                    TREE_BLOOMS.map((sp, i) => (
+                      <span
+                        key={i}
+                        className="spring-dot-twinkle absolute z-20 rounded-full"
+                        style={{
+                          left: sp.left,
+                          top: sp.top,
+                          width: sp.size,
+                          height: sp.size,
+                          backgroundColor: sp.color,
+                          animationDelay: sp.delay,
+                          boxShadow: `0 0 8px ${sp.color}`,
+                        }}
+                      />
+                    ))}
+                </div>
+              </div>
             </div>
           )}
 

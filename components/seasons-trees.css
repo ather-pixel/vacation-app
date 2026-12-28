@@ -10,11 +10,11 @@
   pointer-events: none;
 }
 
-/* === ВЕСНА: Сакура (глибше за пагорбом, щоб коріння не стирчало над схилом) === */
+/* === ВЕСНА: Сакура (глибина компенсується зміщенням всередині overflow-hidden) === */
 .season-tree-slot--spring {
   height: clamp(720px, 106vh, 1300px);
   right: 0;
-  bottom: -6%;
+  bottom: 0;
   filter: brightness(0.9) contrast(1.04) saturate(0.95);
   animation: season-tree-sway 9s ease-in-out infinite;
 }
@@ -22,7 +22,7 @@
 .season-tree-slot--spring.season-tree-slot--spring-auth {
   height: clamp(700px, 102vh, 1240px);
   right: 3vw;
-  bottom: -6%;
+  bottom: 0;
 }
 
 /* === ЛІТО: Пара пальм (ПЕРЕД морем на піску, але під UI і під смужкою футера) === */
@@ -74,7 +74,7 @@
 
 @keyframes season-tree-sway {
   0%, 100% { transform: rotate(0deg); }
-  50%      { transform: rotate(-0.45deg); }
+  50%      { transform: rotate(0.45deg); }
 }
 
 @media (max-width: 1440px) {
