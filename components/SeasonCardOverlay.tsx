@@ -32,6 +32,783 @@ function normalizeSeason(season: SeasonCardSeason): SeasonKey {
 }
 
 /* ============================================================================
+-  НАЛАШТУВАННЯ ВЕСНЯНОГО МОХУ (якщо лінія картки десь ледь виглядає —
+-  збільш MOSS_SHIFT_X або MOSS_SHIFT_Y на 1–3%)
+- ========================================================================== */
+
+type Corner = 'tl' | 'tr' | 'bl' | 'br';
+
+const MOSS_SHIFT_X = 12; // % назовні по горизонталі від власної ширини картинки
+const MOSS_SHIFT_Y = 18; // % назовні по вертикалі від власної висоти картинки
+
+interface MossPatchConfig {
+  asset: 'tl' | 'tr';
+  corner: Corner;
+  widthClass: string;
+  flipX?: boolean;
+  flipY?: boolean;
+  shiftX?: number;
+  shiftY?: number;
+  filter?: string;
+  opacity?: number;
+}
+
+const SPRING_LAYOUTS: Record<
+  FrostedVariant,
+  {
+    patches: MossPatchConfig[];
+    background: string;
+    boxShadow: string;
+  }
+> = {
+  balanceLeft: {
+    patches: [
+      { asset: 'tl', corner: 'tl', widthClass: 'w-[146px] sm:w-[172px]' },
+    ],
+    background:
+      'radial-gradient(ellipse 46% 48% at 0% 0%, rgba(22, 101, 52, 0.30) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset 0 18px 28px -20px rgba(34, 197, 94, 0.22)',
+  },
+  balanceRight: {
+    patches: [
+      {
+        asset: 'tr',
+        corner: 'tr',
+        widthClass: 'w-[146px] sm:w-[172px]',
+        filter: 'hue-rotate(-7deg) saturate(1.04)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 46% 48% at 100% 0%, rgba(21, 128, 61, 0.26) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset 0 18px 28px -20px rgba(74, 222, 128, 0.18)',
+  },
+  calendar: {
+    patches: [
+      { asset: 'tl', corner: 'tl', widthClass: 'w-[192px] sm:w-[232px]' },
+      {
+        asset: 'tl',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[162px] sm:w-[192px]',
+        filter: 'hue-rotate(8deg) brightness(0.93)',
+      },
+      {
+        asset: 'tr',
+        corner: 'bl',
+        flipX: true,
+        flipY: true,
+        widthClass: 'w-[100px] sm:w-[118px]',
+        shiftX: 13,
+        shiftY: 20,
+        filter: 'hue-rotate(-5deg) brightness(0.88)',
+        opacity: 0.9,
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 32% 30% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 30% 26% at 100% 0%, rgba(20, 83, 45, 0.24) 0%, transparent 72%), radial-gradient(ellipse 22% 22% at 0% 100%, rgba(22, 101, 52, 0.16) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.14), inset 0 18px 30px -22px rgba(34, 197, 94, 0.20)',
+  },
+  form: {
+    // Без моху зліва зверху, щоб не злипався з правим верхнім кутом календаря
+    patches: [
+      {
+        asset: 'tl',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[160px] sm:w-[188px]',
+        filter: 'hue-rotate(-8deg) saturate(1.06)',
+      },
+      {
+        asset: 'tr',
+        corner: 'br',
+        flipY: true,
+        widthClass: 'w-[108px] sm:w-[128px]',
+        shiftX: 13,
+        shiftY: 20,
+        filter: 'hue-rotate(6deg) brightness(0.91)',
+        opacity: 0.88,
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 52% 40% at 100% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 40% 34% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
+  },
+  myRequests: {
+    patches: [
+      {
+        asset: 'tr',
+        corner: 'tl',
+        flipX: true,
+        widthClass: 'w-[144px] sm:w-[166px]',
+        filter: 'hue-rotate(6deg) brightness(0.95)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 48% 42% at 0% 0%, rgba(22, 101, 52, 0.24) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset 12px 0 24px -20px rgba(74, 222, 128, 0.16)',
+  },
+  overflowRequests: {
+    patches: [
+      {
+        asset: 'tr',
+        corner: 'tl',
+        flipX: true,
+        widthClass: 'w-[148px] sm:w-[174px]',
+        filter: 'brightness(0.92)',
+      },
+      {
+        asset: 'tr',
+        corner: 'tr',
+        widthClass: 'w-[178px] sm:w-[214px]',
+        filter: 'hue-rotate(-6deg) saturate(1.05)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 28% 36% at 0% 0%, rgba(22, 101, 52, 0.24) 0%, transparent 72%), radial-gradient(ellipse 32% 36% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.15), inset 0 18px 28px -22px rgba(34, 197, 94, 0.20)',
+  },
+  /* --- Тімлідська (усі 4 картки унікальні) --- */
+  leads: {
+    patches: [
+      {
+        asset: 'tr',
+        corner: 'tl',
+        flipX: true,
+        widthClass: 'w-[152px] sm:w-[176px]',
+        filter: 'hue-rotate(5deg)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 46% 48% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset 0 18px 28px -20px rgba(34, 197, 94, 0.20)',
+  },
+  whitelist: {
+    patches: [
+      {
+        asset: 'tl',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[152px] sm:w-[178px]',
+        filter: 'hue-rotate(-8deg) brightness(0.94)',
+      },
+      {
+        asset: 'tl',
+        corner: 'bl',
+        flipY: true,
+        widthClass: 'w-[96px] sm:w-[114px]',
+        shiftX: 13,
+        shiftY: 20,
+        opacity: 0.86,
+        filter: 'hue-rotate(7deg) brightness(0.90)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 46% 44% at 100% 0%, rgba(21, 128, 61, 0.26) 0%, transparent 72%), radial-gradient(ellipse 30% 34% at 0% 100%, rgba(20, 83, 45, 0.16) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
+  },
+  employees: {
+    patches: [
+      {
+        asset: 'tl',
+        corner: 'tl',
+        widthClass: 'w-[180px] sm:w-[216px]',
+        filter: 'brightness(0.94)',
+      },
+      {
+        asset: 'tr',
+        corner: 'tr',
+        widthClass: 'w-[158px] sm:w-[188px]',
+        filter: 'hue-rotate(9deg) saturate(0.90)',
+      },
+      {
+        asset: 'tl',
+        corner: 'br',
+        flipX: true,
+        flipY: true,
+        widthClass: 'w-[102px] sm:w-[120px]',
+        shiftX: 13,
+        shiftY: 20,
+        opacity: 0.84,
+        filter: 'hue-rotate(-5deg) brightness(0.89)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 30% 34% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 26% 30% at 100% 0%, rgba(20, 83, 45, 0.22) 0%, transparent 72%), radial-gradient(ellipse 22% 24% at 100% 100%, rgba(22, 101, 52, 0.15) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.14), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
+  },
+  requests: {
+    patches: [
+      {
+        asset: 'tr',
+        corner: 'tl',
+        flipX: true,
+        widthClass: 'w-[166px] sm:w-[196px]',
+        filter: 'hue-rotate(-7deg)',
+      },
+      {
+        asset: 'tr',
+        corner: 'br',
+        flipY: true,
+        widthClass: 'w-[110px] sm:w-[132px]',
+        shiftX: 13,
+        shiftY: 20,
+        opacity: 0.88,
+        filter: 'brightness(0.92)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 32% 36% at 0% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%), radial-gradient(ellipse 26% 28% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.15), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
+  },
+  auth: {
+    patches: [
+      { asset: 'tl', corner: 'tl', widthClass: 'w-[172px] sm:w-[204px]' },
+      {
+        asset: 'tr',
+        corner: 'tr',
+        widthClass: 'w-[152px] sm:w-[178px]',
+        filter: 'hue-rotate(-6deg)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 40% 34% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 36% 32% at 100% 0%, rgba(22, 101, 52, 0.24) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.18), inset 0 18px 30px -20px rgba(34, 197, 94, 0.22)',
+  },
+};
+
+function getCornerAnchorClass(corner: Corner): string {
+  if (corner === 'tl') return 'top-0 left-0';
+  if (corner === 'tr') return 'top-0 right-0';
+  if (corner === 'bl') return 'bottom-0 left-0';
+  return 'bottom-0 right-0';
+}
+
+function getOutwardTranslate(corner: Corner, sx: number, sy: number): string {
+  const x = corner === 'tl' || corner === 'bl' ? -sx : sx;
+  const y = corner === 'tl' || corner === 'tr' ? -sy : sy;
+  return `translate(${x}%, ${y}%)`;
+}
+
+function getMaskPoint(corner: Corner): string {
+  if (corner === 'tl') return '10% 10%';
+  if (corner === 'tr') return '90% 10%';
+  if (corner === 'bl') return '10% 90%';
+  return '90% 90%';
+}
+
+/* ============================================================================
+-  НАЛАШТУВАННЯ ЛІТНІХ КАУСТИКІВ (різні комбінації для кожної картки)
+- ========================================================================== */
+
+interface CausticPatchConfig {
+  asset: 'tl' | 'tr'; // tl = бірюза, tr = золото з іскрами
+  corner: Corner;
+  widthClass: string;
+  flipX?: boolean;
+  flipY?: boolean;
+  opacity?: number;
+  filter?: string;
+}
+
+const SUMMER_LAYOUTS: Record<
+  FrostedVariant,
+  {
+    caustics: CausticPatchConfig[];
+    bar: string;
+    boxShadow: string;
+  }
+> = {
+  balanceLeft: {
+    caustics: [
+      { asset: 'tl', corner: 'tl', widthClass: 'w-[180px] sm:w-[225px]', opacity: 0.9 },
+      { asset: 'tr', corner: 'br', flipY: true, widthClass: 'w-[115px] sm:w-[140px]', opacity: 0.42 },
+    ],
+    bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.18) 65%, transparent 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.40), inset 0 20px 30px -20px rgba(34, 211, 238, 0.24)',
+  },
+  balanceRight: {
+    caustics: [
+      {
+        asset: 'tr',
+        corner: 'tr',
+        widthClass: 'w-[190px] sm:w-[235px]',
+        opacity: 0.92,
+        filter: 'hue-rotate(-6deg) saturate(1.1)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, transparent 0%, rgba(253,230,138,0.22) 38%, rgba(251,191,36,0.78) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(253, 230, 138, 0.36), inset -18px 0 30px -20px rgba(251, 191, 36, 0.24)',
+  },
+  calendar: {
+    caustics: [
+      { asset: 'tl', corner: 'tl', widthClass: 'w-[240px] sm:w-[300px]', opacity: 0.9 },
+      { asset: 'tr', corner: 'tr', widthClass: 'w-[220px] sm:w-[280px]', opacity: 0.85 },
+      {
+        asset: 'tl',
+        corner: 'br',
+        flipX: true,
+        flipY: true,
+        widthClass: 'w-[165px] sm:w-[210px]',
+        opacity: 0.3,
+        filter: 'hue-rotate(12deg)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.22) 38%, rgba(253,230,138,0.26) 64%, rgba(251,191,36,0.72) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.44), inset 0 20px 30px -20px rgba(34, 211, 238, 0.22), inset -18px 0 28px -22px rgba(251, 191, 36, 0.22)',
+  },
+  form: {
+    // Золото зліва зверху + холодний аква-відблиск справа знизу
+    caustics: [
+      {
+        asset: 'tr',
+        corner: 'tl',
+        flipX: true,
+        widthClass: 'w-[175px] sm:w-[215px]',
+        opacity: 0.82,
+        filter: 'hue-rotate(6deg) saturate(0.95)',
+      },
+      {
+        asset: 'tl',
+        corner: 'br',
+        flipX: true,
+        flipY: true,
+        widthClass: 'w-[160px] sm:w-[195px]',
+        opacity: 0.52,
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(251,191,36,0.72) 0%, rgba(253,230,138,0.18) 55%, rgba(103,232,249,0.18) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(253, 230, 138, 0.34), inset 16px 0 28px -20px rgba(251, 191, 36, 0.18), inset 0 -16px 26px -20px rgba(34, 211, 238, 0.20)',
+  },
+  myRequests: {
+    caustics: [
+      {
+        asset: 'tl',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[168px] sm:w-[205px]',
+        opacity: 0.85,
+        filter: 'hue-rotate(14deg)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(253,230,138,0.14) 0%, rgba(56,189,248,0.68) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(125, 211, 252, 0.36), inset -16px 0 28px -22px rgba(14, 165, 233, 0.24)',
+  },
+  overflowRequests: {
+    caustics: [
+      {
+        asset: 'tr',
+        corner: 'tl',
+        flipX: true,
+        widthClass: 'w-[205px] sm:w-[250px]',
+        opacity: 0.62,
+        filter: 'saturate(0.88)',
+      },
+      {
+        asset: 'tl',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[235px] sm:w-[290px]',
+        opacity: 0.78,
+        filter: 'hue-rotate(-10deg)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(251,191,36,0.58) 0%, rgba(165,243,252,0.22) 50%, rgba(45,212,191,0.72) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(153, 246, 228, 0.36), inset 0 18px 28px -22px rgba(45, 212, 191, 0.22)',
+  },
+  /* --- Тімлідська (усі 4 картки унікальні) --- */
+  leads: {
+    caustics: [
+      {
+        asset: 'tl',
+        corner: 'tl',
+        widthClass: 'w-[195px] sm:w-[240px]',
+        opacity: 0.92,
+        filter: 'hue-rotate(-14deg)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(45,212,191,0.82) 0%, rgba(103,232,249,0.20) 60%, transparent 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(153, 246, 228, 0.40), inset 16px 0 28px -20px rgba(45, 212, 191, 0.24)',
+  },
+  whitelist: {
+    caustics: [
+      {
+        asset: 'tr',
+        corner: 'tr',
+        widthClass: 'w-[185px] sm:w-[225px]',
+        opacity: 0.88,
+        filter: 'hue-rotate(-10deg) saturate(1.16)',
+      },
+      {
+        asset: 'tl',
+        corner: 'bl',
+        flipY: true,
+        widthClass: 'w-[125px] sm:w-[150px]',
+        opacity: 0.4,
+      },
+    ],
+    bar: 'linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.24) 45%, rgba(245,158,11,0.78) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(253, 230, 138, 0.38), inset -16px 0 28px -20px rgba(245, 158, 11, 0.24)',
+  },
+  employees: {
+    caustics: [
+      {
+        asset: 'tl',
+        corner: 'tl',
+        widthClass: 'w-[250px] sm:w-[320px]',
+        opacity: 0.82,
+      },
+      {
+        asset: 'tr',
+        corner: 'tr',
+        widthClass: 'w-[210px] sm:w-[260px]',
+        opacity: 0.68,
+        filter: 'hue-rotate(10deg) saturate(0.82)',
+      },
+      {
+        asset: 'tl',
+        corner: 'bl',
+        flipY: true,
+        widthClass: 'w-[140px] sm:w-[180px]',
+        opacity: 0.28,
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(103,232,249,0.75) 0%, rgba(165,243,252,0.24) 45%, rgba(253,230,138,0.52) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.40), inset 0 18px 28px -20px rgba(34, 211, 238, 0.22)',
+  },
+  requests: {
+    caustics: [
+      {
+        asset: 'tr',
+        corner: 'tl',
+        flipX: true,
+        widthClass: 'w-[225px] sm:w-[275px]',
+        opacity: 0.84,
+      },
+      {
+        asset: 'tl',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[215px] sm:w-[265px]',
+        opacity: 0.82,
+        filter: 'hue-rotate(18deg)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(251,191,36,0.74) 0%, rgba(253,230,138,0.20) 40%, rgba(56,189,248,0.72) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(253, 230, 138, 0.34), inset 0 18px 28px -20px rgba(56, 189, 248, 0.22)',
+  },
+  auth: {
+    caustics: [
+      { asset: 'tl', corner: 'tl', widthClass: 'w-[195px] sm:w-[235px]', opacity: 0.9 },
+      { asset: 'tr', corner: 'tr', widthClass: 'w-[185px] sm:w-[220px]', opacity: 0.88 },
+    ],
+    bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.22) 42%, rgba(253,230,138,0.28) 62%, rgba(251,191,36,0.76) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.45), inset 0 20px 30px -20px rgba(34, 211, 238, 0.24), inset -18px 0 28px -22px rgba(251, 191, 36, 0.24)',
+  },
+};
+
+/* ============================================================================
+-  НАЛАШТУВАННЯ ОСІННЬОЇ ПАТИНИ ТА ДУБОВОГО ЛИСТЯ
+- ========================================================================== */
+
+interface LeafPatchConfig {
+  corner: Corner;
+  widthClass: string;
+  offsetClass: string;
+  rotateDeg: number;
+  flipX?: boolean;
+  filter?: string;
+  opacity?: number;
+}
+
+interface AutumnLayoutConfig {
+  patina: {
+    heightClass: string;
+    objectPosition: string;
+    flipX?: boolean;
+    opacity: number;
+    filter?: string;
+  };
+  leaves: LeafPatchConfig[];
+  bar: string;
+  boxShadow: string;
+}
+
+const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
+  balanceLeft: {
+    patina: {
+      heightClass: 'h-[66px]',
+      objectPosition: 'left top',
+      opacity: 0.85,
+      filter: 'hue-rotate(-8deg)',
+    },
+    leaves: [
+      {
+        corner: 'tl',
+        widthClass: 'w-[58px] sm:w-[66px]',
+        offsetClass: '-top-[15px] -left-[12px]',
+        rotateDeg: -18,
+        flipX: true,
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(234,88,12,0.70) 0%, rgba(251,191,36,0.45) 55%, rgba(180,83,9,0.28) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.34), inset 0 22px 30px -18px rgba(180, 83, 9, 0.30)',
+  },
+  balanceRight: {
+    patina: {
+      heightClass: 'h-[68px]',
+      objectPosition: 'right top',
+      flipX: true,
+      opacity: 0.78,
+      filter: 'hue-rotate(10deg) brightness(0.90)',
+    },
+    leaves: [
+      {
+        corner: 'tr',
+        widthClass: 'w-[56px] sm:w-[64px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: 18,
+        filter: 'hue-rotate(10deg) brightness(1.06)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(180,83,9,0.28) 0%, rgba(217,119,6,0.52) 48%, rgba(251,191,36,0.68) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 22px 30px -18px rgba(146, 64, 14, 0.30)',
+  },
+  calendar: {
+    patina: {
+      heightClass: 'h-[92px] sm:h-[104px]',
+      objectPosition: 'center top',
+      opacity: 0.88,
+    },
+    leaves: [
+      {
+        corner: 'tr',
+        widthClass: 'w-[78px] sm:w-[92px]',
+        offsetClass: '-top-[22px] -right-[14px]',
+        rotateDeg: -8,
+        filter: 'brightness(0.95)',
+      },
+      {
+        corner: 'bl',
+        widthClass: 'w-[60px] sm:w-[70px]',
+        offsetClass: '-bottom-[16px] -left-[14px]',
+        rotateDeg: 138,
+        filter: 'hue-rotate(-12deg) brightness(0.84) saturate(1.1)',
+        opacity: 0.92,
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.72) 38%, rgba(217,119,6,0.58) 72%, rgba(180,83,9,0.52) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.36), inset 0 22px 30px -18px rgba(180, 83, 9, 0.32), inset 14px 0 24px -22px rgba(217, 119, 6, 0.22), inset -14px 0 24px -22px rgba(217, 119, 6, 0.22)',
+  },
+  form: {
+    // Без листя зверху, щоб не дублювало сусідній верхній правий кут календаря
+    patina: {
+      heightClass: 'h-[78px]',
+      objectPosition: 'right top',
+      opacity: 0.72,
+      filter: 'hue-rotate(12deg) brightness(0.92)',
+    },
+    leaves: [
+      {
+        corner: 'br',
+        widthClass: 'w-[66px] sm:w-[76px]',
+        offsetClass: '-bottom-[16px] -right-[12px]',
+        rotateDeg: 62,
+        filter: 'hue-rotate(8deg) brightness(1.04)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(217,119,6,0.34) 0%, rgba(251,191,36,0.62) 60%, rgba(180,83,9,0.50) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(180, 83, 9, 0.26)',
+  },
+  myRequests: {
+    patina: {
+      heightClass: 'h-[72px]',
+      objectPosition: 'left top',
+      flipX: true,
+      opacity: 0.68,
+      filter: 'hue-rotate(-6deg)',
+    },
+    leaves: [
+      {
+        corner: 'tr',
+        widthClass: 'w-[56px] sm:w-[64px]',
+        offsetClass: '-top-[14px] -right-[12px]',
+        rotateDeg: 34,
+        filter: 'hue-rotate(-8deg) brightness(0.94)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(180,83,9,0.42) 0%, rgba(234,88,12,0.62) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.28), inset 0 20px 26px -18px rgba(154, 52, 18, 0.28)',
+  },
+  overflowRequests: {
+    patina: {
+      heightClass: 'h-[82px]',
+      objectPosition: 'center top',
+      flipX: true,
+      opacity: 0.82,
+      filter: 'hue-rotate(-10deg) brightness(0.90)',
+    },
+    leaves: [
+      {
+        corner: 'tl',
+        widthClass: 'w-[74px] sm:w-[84px]',
+        offsetClass: '-top-[18px] -left-[14px]',
+        rotateDeg: -26,
+        flipX: true,
+        filter: 'brightness(0.88) saturate(1.08)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(194,65,12,0.66) 0%, rgba(217,119,6,0.48) 52%, rgba(180,83,9,0.34) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(180, 83, 9, 0.28)',
+  },
+  /* --- Тімлідська (усі 4 картки унікальні) --- */
+  leads: {
+    patina: {
+      heightClass: 'h-[68px]',
+      objectPosition: 'left top',
+      opacity: 0.82,
+      filter: 'hue-rotate(-12deg)',
+    },
+    leaves: [
+      {
+        corner: 'tr',
+        widthClass: 'w-[60px] sm:w-[68px]',
+        offsetClass: '-top-[15px] -right-[11px]',
+        rotateDeg: 42,
+        filter: 'hue-rotate(-10deg) brightness(0.92)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(234,88,12,0.64) 0%, rgba(251,191,36,0.52) 60%, rgba(180,83,9,0.36) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.32), inset 0 20px 28px -18px rgba(154, 52, 18, 0.30)',
+  },
+  whitelist: {
+    patina: {
+      heightClass: 'h-[66px]',
+      objectPosition: 'right top',
+      flipX: true,
+      opacity: 0.74,
+      filter: 'hue-rotate(10deg)',
+    },
+    leaves: [
+      {
+        corner: 'tl',
+        widthClass: 'w-[58px] sm:w-[64px]',
+        offsetClass: '-top-[14px] -left-[12px]',
+        rotateDeg: -10,
+        flipX: true,
+        filter: 'hue-rotate(10deg) brightness(1.06)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(251,191,36,0.64) 0%, rgba(217,119,6,0.44) 55%, rgba(180,83,9,0.34) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(180, 83, 9, 0.28)',
+  },
+  employees: {
+    patina: {
+      heightClass: 'h-[90px] sm:h-[98px]',
+      objectPosition: 'left top',
+      opacity: 0.86,
+    },
+    leaves: [
+      {
+        corner: 'tr',
+        widthClass: 'w-[76px] sm:w-[90px]',
+        offsetClass: '-top-[20px] -right-[14px]',
+        rotateDeg: -22,
+        filter: 'brightness(0.96)',
+      },
+      {
+        corner: 'br',
+        widthClass: 'w-[56px] sm:w-[66px]',
+        offsetClass: '-bottom-[15px] -right-[12px]',
+        rotateDeg: 148,
+        flipX: true,
+        filter: 'hue-rotate(-10deg) brightness(0.84)',
+        opacity: 0.9,
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(194,65,12,0.52) 0%, rgba(251,191,36,0.68) 45%, rgba(180,83,9,0.50) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.34), inset 0 22px 30px -18px rgba(180, 83, 9, 0.30)',
+  },
+  requests: {
+    patina: {
+      heightClass: 'h-[86px] sm:h-[94px]',
+      objectPosition: 'right top',
+      flipX: true,
+      opacity: 0.8,
+      filter: 'hue-rotate(-6deg) brightness(0.90)',
+    },
+    leaves: [
+      {
+        corner: 'tl',
+        widthClass: 'w-[70px] sm:w-[80px]',
+        offsetClass: '-top-[18px] -left-[13px]',
+        rotateDeg: -116,
+        filter: 'hue-rotate(-8deg) brightness(0.85) saturate(1.1)',
+      },
+      {
+        corner: 'br',
+        widthClass: 'w-[56px] sm:w-[64px]',
+        offsetClass: '-bottom-[14px] -right-[12px]',
+        rotateDeg: 76,
+        filter: 'hue-rotate(8deg) brightness(1.02)',
+        opacity: 0.92,
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(180,83,9,0.62) 0%, rgba(217,119,6,0.52) 55%, rgba(251,191,36,0.60) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(154, 52, 18, 0.28)',
+  },
+  auth: {
+    patina: {
+      heightClass: 'h-[86px] sm:h-[96px]',
+      objectPosition: 'center top',
+      opacity: 0.86,
+    },
+    leaves: [
+      {
+        corner: 'tr',
+        widthClass: 'w-[70px] sm:w-[80px]',
+        offsetClass: '-top-[20px] -right-[13px]',
+        rotateDeg: -6,
+      },
+    ],
+    bar: 'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.72) 38%, rgba(217,119,6,0.58) 72%, rgba(180,83,9,0.52) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(251, 191, 36, 0.36), inset 0 22px 30px -18px rgba(180, 83, 9, 0.32)',
+  },
+};
+
+/* ============================================================================
 -  ЗИМОВИЙ ІНІЙ ТА ПІДВІСНІ ПРИКРАСИ (1-в-1 зі старого WinterTheme.tsx)
 - ========================================================================== */
 
@@ -368,7 +1145,6 @@ export function SeasonCardOverlay({
     variant === 'overflowRequests' ||
     variant === 'employees' ||
     variant === 'requests';
-  const isCompact = variant === 'balanceLeft' || variant === 'balanceRight';
   const radiusClass = variant === 'auth' ? 'rounded-3xl' : 'rounded-2xl';
 
   /* ------------------------------------------------------------------
@@ -591,14 +1367,10 @@ export function SeasonCardOverlay({
   }
 
   /* ------------------------------------------------------------------
-   * ВЕСНА (spring / q2) — оксамитовий мох із краплями роси по кутах
+   * ВЕСНА (spring / q2) — різноманітне розташування моху поверх рамки
    * ------------------------------------------------------------------ */
   if (resolved === 'spring') {
-    const mossWidth = isCompact
-      ? 'w-[106px] sm:w-[120px]'
-      : isWide
-        ? 'w-[144px] sm:w-[168px]'
-        : 'w-[124px] sm:w-[142px]';
+    const layout = SPRING_LAYOUTS[variant];
 
     return (
       <>
@@ -607,46 +1379,54 @@ export function SeasonCardOverlay({
           className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
           style={{
             margin: 0,
-            boxShadow:
-              'inset 0 1px 0 0 rgba(134, 239, 172, 0.32), inset 0 18px 30px -18px rgba(34, 197, 94, 0.22), inset 12px 0 24px -20px rgba(74, 222, 128, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
-            background:
-              'radial-gradient(ellipse 38% 36% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 38% 36% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%)',
+            boxShadow: layout.boxShadow,
+            background: layout.background,
           }}
         />
 
-        <img
-          src="/spring/moss-tl.webp"
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          aria-hidden="true"
-          className={`pointer-events-none select-none absolute -top-[10px] -left-[10px] ${mossWidth} h-auto z-20 drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)]`}
-          style={{ margin: 0 }}
-        />
-        <img
-          src="/spring/moss-tr.webp"
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          aria-hidden="true"
-          className={`pointer-events-none select-none absolute -top-[10px] -right-[10px] ${mossWidth} h-auto z-20 drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)]`}
-          style={{ margin: 0 }}
-        />
+        {layout.patches.map((patch, idx) => {
+          const sx = patch.shiftX ?? MOSS_SHIFT_X;
+          const sy = patch.shiftY ?? MOSS_SHIFT_Y;
+          const scaleX = patch.flipX ? -1 : 1;
+          const scaleY = patch.flipY ? -1 : 1;
+          const imgTransform =
+            scaleX !== 1 || scaleY !== 1 ? `scale(${scaleX}, ${scaleY})` : undefined;
+
+          return (
+            <div
+              key={`${variant}-moss-${idx}`}
+              aria-hidden="true"
+              className={`pointer-events-none select-none absolute ${getCornerAnchorClass(patch.corner)} ${patch.widthClass} z-20`}
+              style={{
+                margin: 0,
+                transform: getOutwardTranslate(patch.corner, sx, sy),
+              }}
+            >
+              <img
+                src={patch.asset === 'tl' ? '/spring/moss-tl.webp' : '/spring/moss-tr.webp'}
+                alt=""
+                loading="eager"
+                decoding="async"
+                draggable={false}
+                className="w-full h-auto block"
+                style={{
+                  transform: imgTransform,
+                  opacity: patch.opacity ?? 1,
+                  filter: `drop-shadow(0 4px 10px rgba(0,0,0,0.48))${patch.filter ? ` ${patch.filter}` : ''}`,
+                }}
+              />
+            </div>
+          );
+        })}
       </>
     );
   }
 
   /* ------------------------------------------------------------------
-   * ЛІТО (summer / q3) — бірюзові та золотисті водяні каустики
+   * ЛІТО (summer / q3) — різні комбінації бірюзових і золотих каустиків
    * ------------------------------------------------------------------ */
   if (resolved === 'summer') {
-    const causticWidth = isCompact
-      ? 'w-[140px] sm:w-[165px]'
-      : isWide
-        ? 'w-[220px] sm:w-[270px]'
-        : 'w-[175px] sm:w-[210px]';
+    const layout = SUMMER_LAYOUTS[variant];
 
     return (
       <div
@@ -654,55 +1434,54 @@ export function SeasonCardOverlay({
         className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
         style={{
           margin: 0,
-          boxShadow:
-            'inset 0 1px 0 0 rgba(165, 243, 252, 0.45), inset 0 20px 30px -20px rgba(34, 211, 238, 0.24), inset -18px 0 28px -22px rgba(251, 191, 36, 0.24)',
+          boxShadow: layout.boxShadow,
         }}
       >
         <div
           className="absolute inset-x-0 top-0 h-[1.5px] z-10"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.22) 40%, rgba(253,230,138,0.28) 62%, rgba(251,191,36,0.75) 100%)',
-          }}
+          style={{ background: layout.bar }}
         />
-        <img
-          src="/summer/caustic-tl.webp"
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          className={`pointer-events-none select-none absolute top-0 left-0 ${causticWidth} h-auto mix-blend-screen opacity-90`}
-          style={{
-            margin: 0,
-            maskImage: 'radial-gradient(ellipse 92% 90% at 10% 10%, black 42%, transparent 96%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 92% 90% at 10% 10%, black 42%, transparent 96%)',
-          }}
-        />
-        <img
-          src="/summer/caustic-tr.webp"
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          className={`pointer-events-none select-none absolute top-0 right-0 ${causticWidth} h-auto mix-blend-screen opacity-90`}
-          style={{
-            margin: 0,
-            maskImage: 'radial-gradient(ellipse 92% 90% at 90% 10%, black 42%, transparent 96%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 92% 90% at 90% 10%, black 42%, transparent 96%)',
-          }}
-        />
+        {layout.caustics.map((c, idx) => {
+          const scaleX = c.flipX ? -1 : 1;
+          const scaleY = c.flipY ? -1 : 1;
+          const imgTransform =
+            scaleX !== 1 || scaleY !== 1 ? `scale(${scaleX}, ${scaleY})` : undefined;
+          const pt = getMaskPoint(c.corner);
+
+          return (
+            <div
+              key={`${variant}-caustic-${idx}`}
+              className={`pointer-events-none select-none absolute ${getCornerAnchorClass(c.corner)} ${c.widthClass} mix-blend-screen`}
+              style={{
+                margin: 0,
+                opacity: c.opacity ?? 0.9,
+                maskImage: `radial-gradient(ellipse 92% 90% at ${pt}, black 40%, transparent 96%)`,
+                WebkitMaskImage: `radial-gradient(ellipse 92% 90% at ${pt}, black 40%, transparent 96%)`,
+              }}
+            >
+              <img
+                src={c.asset === 'tl' ? '/summer/caustic-tl.webp' : '/summer/caustic-tr.webp'}
+                alt=""
+                loading="eager"
+                decoding="async"
+                draggable={false}
+                className="w-full h-auto block"
+                style={{
+                  transform: imgTransform,
+                  filter: c.filter,
+                }}
+              />
+            </div>
+          );
+        })}
       </div>
     );
   }
 
   /* ------------------------------------------------------------------
-   * ОСІНЬ (autumn / q4) — мідно-бронзова патина + дубові листки
+   * ОСІНЬ (autumn / q4) — різна патина та різне положення дубового листя
    * ------------------------------------------------------------------ */
-  const leafSize = isCompact
-    ? 'w-[58px] sm:w-[66px] -top-[16px] -right-[11px]'
-    : isWide
-      ? 'w-[76px] sm:w-[88px] -top-[22px] -right-[14px]'
-      : 'w-[68px] sm:w-[78px] -top-[20px] -right-[13px]';
+  const autumn = AUTUMN_LAYOUTS[variant];
 
   return (
     <>
@@ -711,16 +1490,12 @@ export function SeasonCardOverlay({
         className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
         style={{
           margin: 0,
-          boxShadow:
-            'inset 0 1px 0 0 rgba(251, 191, 36, 0.36), inset 0 22px 30px -18px rgba(180, 83, 9, 0.32), inset 14px 0 24px -22px rgba(217, 119, 6, 0.22), inset -14px 0 24px -22px rgba(217, 119, 6, 0.22)',
+          boxShadow: autumn.boxShadow,
         }}
       >
         <div
           className="absolute inset-x-0 top-0 h-[1.5px] z-10"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.72) 38%, rgba(217,119,6,0.58) 72%, rgba(180,83,9,0.52) 100%)',
-          }}
+          style={{ background: autumn.bar }}
         />
         <img
           src="/autumn/patina-top.webp"
@@ -728,11 +1503,13 @@ export function SeasonCardOverlay({
           loading="eager"
           decoding="async"
           draggable={false}
-          className={`pointer-events-none select-none absolute inset-x-0 top-0 w-full ${
-            isCompact ? 'h-[66px]' : 'h-[86px] sm:h-[98px]'
-          } object-cover object-top mix-blend-screen opacity-85`}
+          className={`pointer-events-none select-none absolute inset-x-0 top-0 w-full ${autumn.patina.heightClass} object-cover mix-blend-screen`}
           style={{
             margin: 0,
+            objectPosition: autumn.patina.objectPosition,
+            opacity: autumn.patina.opacity,
+            transform: autumn.patina.flipX ? 'scaleX(-1)' : undefined,
+            filter: autumn.patina.filter,
             maskImage:
               'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
             WebkitMaskImage:
@@ -741,16 +1518,24 @@ export function SeasonCardOverlay({
         />
       </div>
 
-      <img
-        src="/autumn/oak-leaves.webp"
-        alt=""
-        loading="eager"
-        decoding="async"
-        draggable={false}
-        aria-hidden="true"
-        className={`pointer-events-none select-none absolute ${leafSize} h-auto z-20 drop-shadow-[0_6px_14px_rgba(0,0,0,0.55)]`}
-        style={{ margin: 0 }}
-      />
+      {autumn.leaves.map((leaf, idx) => (
+        <img
+          key={`${variant}-leaf-${idx}`}
+          src="/autumn/oak-leaves.webp"
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute ${leaf.offsetClass} ${leaf.widthClass} h-auto z-20`}
+          style={{
+            margin: 0,
+            opacity: leaf.opacity ?? 1,
+            transform: `${leaf.flipX ? 'scaleX(-1) ' : ''}rotate(${leaf.rotateDeg}deg)`,
+            filter: `drop-shadow(0 6px 14px rgba(0,0,0,0.55))${leaf.filter ? ` ${leaf.filter}` : ''}`,
+          }}
+        />
+      ))}
     </>
   );
 }
