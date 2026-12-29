@@ -161,10 +161,30 @@ function SeasonToggleButton({
 
 function SeasonBackground({ season }: { season: SeasonQuarter | null }) {
   if (!season) return null;
-  if (season === 'q1') return <WinterBackground />;
-  if (season === 'q2') return <SpringBackground />;
-  if (season === 'q3') return <SummerBackground />;
-  return <AutumnBackground />;
+
+  return (
+    <>
+      {season === 'q1' && <WinterBackground />}
+      {season === 'q2' && <SpringBackground />}
+      {season === 'q3' && <SummerBackground />}
+      {season === 'q4' && <AutumnBackground />}
+
+      {/* Глобальний місяць на фоні зліва вгорі — рендериться лише коли сезон увімкнено */}
+      <img
+        src="/seasons/q1-moon.webp"
+        alt=""
+        aria-hidden="true"
+        loading="eager"
+        decoding="async"
+        draggable={false}
+        className="pointer-events-none select-none fixed left-4 top-[72px] sm:left-8 sm:top-[80px] lg:left-12 lg:top-[84px] z-[1] hidden md:block w-[88px] sm:w-[104px] lg:w-[118px] h-auto opacity-85"
+        style={{
+          mixBlendMode: 'screen',
+          filter: 'drop-shadow(0 0 24px rgba(186, 230, 253, 0.45))',
+        }}
+      />
+    </>
+  );
 }
 
 function SeasonFooterBank({

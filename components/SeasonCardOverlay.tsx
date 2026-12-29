@@ -120,7 +120,7 @@ interface MossStripConfig {
    * % зміщення по вертикалі від власної висоти картинки:
    * - для 1.webp (по центру кадру): top ≈ -48, bottom ≈ 48
    * - для 14.webp (трохи вище центру): top ≈ -36
-   * - для 5.webp (у верхній третині, низ порожній): top ≈ -13
+   * - для 5.webp (у верхній третині, низ порожній): top ≈ -13..-15
    */
   shiftY?: number;
   widthClass: string;
@@ -160,9 +160,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[158px] sm:w-[184px]',
-        shiftX: 12,
-        shiftY: 13,
+        widthClass: 'w-[164px] sm:w-[192px]',
+        shiftX: 22,
+        shiftY: 23,
       },
     ],
     background:
@@ -182,9 +182,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[124px] sm:w-[142px]',
-        shiftX: 18,
-        shiftY: 18,
+        widthClass: 'w-[126px] sm:w-[146px]',
+        shiftX: 22,
+        shiftY: 23,
         filter: 'brightness(0.96)',
       },
       {
@@ -204,7 +204,7 @@ const SPRING_LAYOUTS: Record<
         asset: '5',
         edge: 'top',
         align: 'center', // відцентровано по лінії
-        shiftY: -48,      // зміщено вгору, сідає чітко на рамку
+        shiftY: -15,     // у 5.webp мох у верхній третині кадру (-15 сідає на рамку)
         widthClass: 'w-[200px] sm:w-[240px]',
         opacity: 0.95,
       },
@@ -228,9 +228,9 @@ const SPRING_LAYOUTS: Record<
         asset: '15',
         corner: 'tr',
         flipX: true,
-        widthClass: 'w-[136px] sm:w-[156px]',
-        shiftX: 18,
-        shiftY: 18,
+        widthClass: 'w-[128px] sm:w-[148px]',
+        shiftX: 10,
+        shiftY: 12,
         filter: 'hue-rotate(-6deg) saturate(1.05)',
       },
       {
@@ -256,8 +256,8 @@ const SPRING_LAYOUTS: Record<
         corner: 'tr',
         flipX: true,
         widthClass: 'w-[122px] sm:w-[140px]',
-        shiftX: 10,
-        shiftY: 12,
+        shiftX: 13,
+        shiftY: 17,
         filter: 'hue-rotate(4deg) brightness(0.95)',
       },
     ],
@@ -282,9 +282,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[138px] sm:w-[158px]',
-        shiftX: 18,
-        shiftY: 18,
+        widthClass: 'w-[144px] sm:w-[166px]',
+        shiftX: 22,
+        shiftY: 23,
         filter: 'brightness(0.95)',
       },
       {
@@ -362,9 +362,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[138px] sm:w-[158px]',
-        shiftX: 12,
-        shiftY: 13,
+        widthClass: 'w-[144px] sm:w-[166px]',
+        shiftX: 22,
+        shiftY: 23,
         filter: 'hue-rotate(6deg) saturate(0.94)',
       },
       {
@@ -406,15 +406,15 @@ const SPRING_LAYOUTS: Record<
         asset: '8',
         corner: 'tl',
         widthClass: 'w-[142px] sm:w-[168px]',
-        shiftX: 10,
-        shiftY: 12,
+        shiftX: 12,
+        shiftY: 17,
       },
       {
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[146px] sm:w-[172px]',
-        shiftX: 10,
-        shiftY: 12,
+        shiftX: 22,
+        shiftY: 23,
       },
     ],
     strips: [
