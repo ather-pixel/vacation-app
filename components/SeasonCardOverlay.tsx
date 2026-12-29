@@ -410,43 +410,6 @@ const SPRING_LAYOUTS: Record<
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.15), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
   },
-  requests: {
-    patches: [
-      {
-        asset: '16',
-        corner: 'tr',
-        widthClass: 'w-[140px] sm:w-[162px]',
-        shiftX: 10,
-        shiftY: 12,
-        filter: 'hue-rotate(-5deg)',
-      },
-      {
-        asset: '2',
-        corner: 'br',
-        flipY: true,
-        widthClass: 'w-[106px] sm:w-[122px]',
-        shiftX: 8,
-        shiftY: 10,
-        opacity: 0.88,
-        filter: 'brightness(0.92)',
-      },
-    ],
-    strips: [
-      {
-        asset: '14',
-        edge: 'bottom',
-        align: 'center',
-        shiftY: 63,
-        widthClass: 'w-[195px] sm:w-[235px]',
-        flipX: true,
-        opacity: 0.92,
-      },
-    ],
-    background:
-      'radial-gradient(ellipse 30% 34% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%), radial-gradient(ellipse 26% 28% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(134, 239, 172, 0.15), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
-  },
   auth: {
     patches: [
       {
