@@ -182,10 +182,10 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[112px] sm:w-[128px]',
-        shiftX: 12,
-        shiftY: 13,
-        filter: 'brightness(0.95)',
+        widthClass: 'w-[124px] sm:w-[142px]',
+        shiftX: 18,
+        shiftY: 18,
+        filter: 'brightness(0.96)',
       },
       {
         asset: '16',
@@ -203,11 +203,10 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '5',
         edge: 'top',
-        align: 'left',
-        offsetX: '25%',
-        shiftY: -6,
-        widthClass: 'w-[180px] sm:w-[220px]',
-        opacity: 0.94,
+        align: 'center', // відцентровано по лінії
+        shiftY: -48,      // зміщено вгору, сідає чітко на рамку
+        widthClass: 'w-[200px] sm:w-[240px]',
+        opacity: 0.95,
       },
       {
         asset: '1',
@@ -229,9 +228,9 @@ const SPRING_LAYOUTS: Record<
         asset: '15',
         corner: 'tr',
         flipX: true,
-        widthClass: 'w-[128px] sm:w-[148px]',
-        shiftX: 10,
-        shiftY: 12,
+        widthClass: 'w-[136px] sm:w-[156px]',
+        shiftX: 18,
+        shiftY: 18,
         filter: 'hue-rotate(-6deg) saturate(1.05)',
       },
       {
@@ -284,8 +283,8 @@ const SPRING_LAYOUTS: Record<
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[138px] sm:w-[158px]',
-        shiftX: 12,
-        shiftY: 13,
+        shiftX: 18,
+        shiftY: 18,
         filter: 'brightness(0.95)',
       },
       {
@@ -299,16 +298,7 @@ const SPRING_LAYOUTS: Record<
         filter: 'hue-rotate(-5deg) saturate(1.04)',
       },
     ],
-    strips: [
-      {
-        asset: '14',
-        edge: 'bottom',
-        align: 'center',
-        shiftY: 60,
-        widthClass: 'w-[195px] sm:w-[235px]',
-        opacity: 0.92,
-      },
-    ],
+    strips: [], // Повністю прибрано нижню смужку (пункт 3)
     background:
       'radial-gradient(ellipse 30% 34% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%)',
     boxShadow:
@@ -346,9 +336,9 @@ const SPRING_LAYOUTS: Record<
         asset: '8',
         corner: 'tr',
         flipX: true,
-        widthClass: 'w-[140px] sm:w-[162px]',
-        shiftX: 10,
-        shiftY: 12,
+        widthClass: 'w-[146px] sm:w-[168px]',
+        shiftX: 18,
+        shiftY: 18,
         filter: 'hue-rotate(-4deg) brightness(0.95)',
       },
       {
