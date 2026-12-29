@@ -841,3 +841,25 @@ export function SnowCapOverlay({
 export function GlowingWinterTree(_props?: { placement?: 'calendar' | 'admin' | 'auth' }) {
   return null;
 }
+
+export function SeasonMoon() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden"
+    >
+      <img
+        src="/seasons/q1-moon.webp"
+        alt=""
+        loading="eager"
+        decoding="async"
+        draggable={false}
+        className="hidden sm:block absolute left-5 top-[72px] sm:left-8 sm:top-[84px] lg:left-10 lg:top-[88px] w-[88px] sm:w-[110px] lg:w-[128px] h-auto opacity-85"
+        style={{
+          mixBlendMode: 'screen',
+          filter: 'drop-shadow(0 0 22px rgba(186, 230, 253, 0.42))',
+        }}
+      />
+    </div>
+  );
+}

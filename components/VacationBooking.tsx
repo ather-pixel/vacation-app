@@ -506,45 +506,104 @@ export default function VacationBooking({
             </div>
           </div>
 
-          {showSidebarBanner && (
-            <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
-              {activeSeason && (
-                <SeasonCardOverlay season={activeSeason} variant="myRequests" hangBottom />
-              )}
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                  Мої відпустки
-                </h4>
-                {canExpandRequests && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
-                    {upcomingMyRequests.length > 0 ? `+${hiddenCount}` : pastMyRequests.length}
-                  </span>
-                )}
-              </div>
-
-              <div className="relative z-10 space-y-2">
-                {sidebarRequests.length > 0 ? (
-                  sidebarRequests.map((req) => renderRequestItem(req))
-                ) : (
-                  <div className="p-3 bg-[#0B0F19]/40 border border-[#1E2A45]/50 rounded-xl text-[11px] text-slate-400 text-center">
-                    Актуальних запланованих відпусток немає
+          <div
+            className={`grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out ${
+              showSidebarBanner
+                ? 'grid-rows-[1fr] opacity-100 translate-y-0'
+                : 'grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none'
+            }`}
+          >
+            <div className={showSidebarBanner ? '' : 'overflow-hidden'}>
+              {activeMyRequests.length > 0 && (
+                <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
+                  {activeSeason && (
+                    <SeasonCardOverlay season={activeSeason} variant="myRequests" hangBottom />
+                  )}
+                  <div className="relative z-10 flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                      Мої відпустки
+                    </h4>
+                    {canExpandRequests && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
+                        {upcomingMyRequests.length > 0 ? `+${hiddenCount}` : pastMyRequests.length}
+                      </span>
+                    )}
                   </div>
-                )}
-              </div>
 
-              {canExpandRequests && (
+                  <div className="relative z-10 space-y-2">
+                    {sidebarRequests.length > 0 ? (
+                      sidebarRequests.map((req) => renderRequestItem(req))
+                    ) : (
+                      <div className="p-3 bg-[#0B0F19]/40 border border-[#1E2A45]/50 rounded-xl text-[11px] text-slate-400 text-center">
+                        Актуальних запланованих відпусток немає
+                      </div>
+                    )}
+                  </div>
+
+                  {canExpandRequests && (
+                    <button
+                      type="button"
+                      onClick={() => setIsRequestsExpanded(true)}
+                      className="relative z-10 w-full py-1.5 flex items-center justify-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
+                      title="Розгорнути всі відпустки"
+                      aria-expanded={false}
+                    >
+                      <span>
+                        {upcomingMyRequests.length > 3
+                          ? `Показати всі (${activeMyRequests.length})`
+                          : `Показати відгуляні (${pastMyRequests.length})`}
+                      </span>
+                      <svg
+                        className="w-3.5 h-3.5"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Банер 2 на всю ширину: плавне розгортання */}
+      <div
+        className={`grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out ${
+          isRequestsExpanded && activeMyRequests.length > 0
+            ? 'grid-rows-[1fr] opacity-100 translate-y-0 mt-0'
+            : 'grid-rows-[0fr] opacity-0 translate-y-3 pointer-events-none !mt-0'
+        }`}
+      >
+        <div className={isRequestsExpanded && activeMyRequests.length > 0 ? '' : 'overflow-hidden'}>
+          {activeMyRequests.length > 0 && (
+            <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
+              {activeSeason && (
+                <SeasonCardOverlay season={activeSeason} variant="overflowRequests" hangBottom />
+              )}
+              <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[#1E2A45]/70 pb-3">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                    Мої відпустки
+                  </h4>
+                  <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
+                    {activeMyRequests.length}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setIsRequestsExpanded(true)}
-                  className="relative z-10 w-full py-1.5 flex items-center justify-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
-                  title="Розгорнути всі відпустки"
-                  aria-expanded={false}
+                  onClick={() => setIsRequestsExpanded(false)}
+                  className="px-3 py-1 flex items-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
+                  aria-expanded={true}
                 >
-                  <span>
-                    {upcomingMyRequests.length > 3
-                      ? `Показати всі (${activeMyRequests.length})`
-                      : `Показати відгуляні (${pastMyRequests.length})`}
-                  </span>
+                  <span>Згорнути</span>
                   <svg
                     className="w-3.5 h-3.5"
                     viewBox="0 0 20 20"
@@ -553,77 +612,38 @@ export default function VacationBooking({
                   >
                     <path
                       fillRule="evenodd"
-                      d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                      d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832l-3.71 3.938a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z"
                       clipRule="evenodd"
                     />
                   </svg>
                 </button>
+              </div>
+
+              {upcomingMyRequests.length > 0 && (
+                <div className="relative z-10 space-y-2">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Заплановані ({upcomingMyRequests.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                    {upcomingMyRequests.map((req) => renderRequestItem(req))}
+                  </div>
+                </div>
+              )}
+
+              {pastMyRequests.length > 0 && (
+                <div className="relative z-10 space-y-2">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Відгуляні ({pastMyRequests.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                    {pastMyRequests.map((req) => renderRequestItem(req))}
+                  </div>
+                </div>
               )}
             </div>
           )}
         </div>
       </div>
-
-      {/* Банер 2 на всю ширину: під календарем і під формою «Обраний період відпустки» */}
-      {isRequestsExpanded && activeMyRequests.length > 0 && (
-        <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
-          {activeSeason && (
-            <SeasonCardOverlay season={activeSeason} variant="overflowRequests" hangBottom />
-          )}
-          <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[#1E2A45]/70 pb-3">
-            <div className="flex items-center gap-2">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                Мої відпустки
-              </h4>
-              <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
-                {activeMyRequests.length}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsRequestsExpanded(false)}
-              className="px-3 py-1 flex items-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
-              aria-expanded={true}
-            >
-              <span>Згорнути</span>
-              <svg
-                className="w-3.5 h-3.5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832l-3.71 3.938a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </button>
-          </div>
-
-          {upcomingMyRequests.length > 0 && (
-            <div className="relative z-10 space-y-2">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Заплановані ({upcomingMyRequests.length})
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
-                {upcomingMyRequests.map((req) => renderRequestItem(req))}
-              </div>
-            </div>
-          )}
-
-          {pastMyRequests.length > 0 && (
-            <div className="relative z-10 space-y-2">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Відгуляні ({pastMyRequests.length})
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
-                {pastMyRequests.map((req) => renderRequestItem(req))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }
