@@ -139,17 +139,19 @@ const SPRING_LAYOUTS: Record<
   }
 > = {
   balanceLeft: {
+    // Перенесено в порожній правий верх, щоб не накривати "21 / 24 дн."
     patches: [
       {
         asset: '8',
-        corner: 'tl',
-        widthClass: 'w-[154px] sm:w-[180px]',
-        shiftX: 8,
-        shiftY: 10,
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[144px] sm:w-[168px]',
+        shiftX: 12,
+        shiftY: 18,
       },
     ],
     background:
-      'radial-gradient(ellipse 46% 48% at 0% 0%, rgba(22, 101, 52, 0.30) 0%, transparent 72%)',
+      'radial-gradient(ellipse 46% 48% at 100% 0%, rgba(22, 101, 52, 0.30) 0%, transparent 72%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset 0 18px 28px -20px rgba(34, 197, 94, 0.22)',
   },
@@ -170,13 +172,123 @@ const SPRING_LAYOUTS: Record<
   },
   calendar: {
     patches: [
-      { asset: 'tl', corner: 'tl', widthClass: 'w-[192px] sm:w-[232px]' },
       {
-        asset: '2',
+        asset: 'tl',
+        corner: 'tl',
+        widthClass: 'w-[138px] sm:w-[164px]',
+        shiftX: 18,
+        shiftY: 28,
+      },
+      {
+        // Компактний кут замість довгого плюща 2.webp — не накриває бейдж "Зайнято"
+        asset: '10',
         corner: 'tr',
-        widthClass: 'w-[174px] sm:w-[208px]',
-        shiftX: 9,
-        shiftY: 12,
+        widthClass: 'w-[116px] sm:w-[132px]',
+        shiftX: 24,
+        shiftY: 34,
+        filter: 'brightness(0.95)',
+      },
+      {
+        asset: '16',
+        corner: 'bl',
+        flipX: true,
+        flipY: true,
+        widthClass: 'w-[104px] sm:w-[120px]',
+        shiftX: 16,
+        shiftY: 22,
+        filter: 'hue-rotate(-4deg) brightness(0.90)',
+        opacity: 0.9,
+      },
+    ],
+    strips: [
+      {
+        // Посаджено чітко у вільний проміжок між "2027 рік" та пігулкою "1–7 дні"
+        asset: '5',
+        edge: 'top',
+        align: 'left',
+        offsetX: '25%',
+        shiftY: -16,
+        widthClass: 'w-[180px] sm:w-[220px]',
+        opacity: 0.94,
+      },
+      {
+        asset: '1',
+        edge: 'bottom',
+        align: 'center',
+        shiftY: 50,
+        widthClass: 'w-[200px] sm:w-[250px]',
+        opacity: 0.94,
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 30% 26% at 0% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%), radial-gradient(ellipse 26% 24% at 100% 0%, rgba(20, 83, 45, 0.22) 0%, transparent 72%), radial-gradient(ellipse 22% 22% at 0% 100%, rgba(22, 101, 52, 0.16) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.14), inset 0 18px 30px -22px rgba(34, 197, 94, 0.20)',
+  },
+  form: {
+    patches: [
+      {
+        asset: '15',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[128px] sm:w-[148px]',
+        shiftX: 20,
+        shiftY: 30,
+        filter: 'hue-rotate(-6deg) saturate(1.05)',
+      },
+      {
+        asset: 'tr',
+        corner: 'br',
+        flipY: true,
+        widthClass: 'w-[98px] sm:w-[116px]',
+        shiftX: 18,
+        shiftY: 24,
+        filter: 'hue-rotate(6deg) brightness(0.91)',
+        opacity: 0.88,
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 52% 40% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%), radial-gradient(ellipse 40% 34% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
+  },
+  myRequests: {
+    // Перенесено в порожній правий верх, щоб не накривати "МОЇ ВІДПУСТКИ"
+    patches: [
+      {
+        asset: '8',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[122px] sm:w-[140px]',
+        shiftX: 22,
+        shiftY: 30,
+        filter: 'hue-rotate(4deg) brightness(0.95)',
+      },
+    ],
+    strips: [
+      {
+        asset: '1',
+        edge: 'bottom',
+        align: 'center',
+        shiftY: 54,
+        widthClass: 'w-[160px] sm:w-[195px]',
+        flipX: true,
+        opacity: 0.92,
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 48% 42% at 100% 0%, rgba(22, 101, 52, 0.24) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
+  },
+  overflowRequests: {
+    patches: [
+      {
+        asset: '10',
+        corner: 'tr',
+        widthClass: 'w-[144px] sm:w-[166px]',
+        shiftX: 22,
+        shiftY: 28,
         filter: 'brightness(0.95)',
       },
       {
@@ -185,134 +297,34 @@ const SPRING_LAYOUTS: Record<
         flipX: true,
         flipY: true,
         widthClass: 'w-[116px] sm:w-[136px]',
-        shiftX: 9,
-        shiftY: 13,
-        filter: 'hue-rotate(-4deg) brightness(0.90)',
-        opacity: 0.9,
-      },
-    ],
-    strips: [
-      {
-        asset: '5',
-        edge: 'top',
-        align: 'center',
-        shiftY: -13,
-        widthClass: 'w-[210px] sm:w-[255px]',
-        opacity: 0.94,
-      },
-      {
-        asset: '1',
-        edge: 'bottom',
-        align: 'center',
-        shiftY: 48,
-        widthClass: 'w-[210px] sm:w-[260px]',
-        opacity: 0.95,
-      },
-    ],
-    background:
-      'radial-gradient(ellipse 32% 30% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 30% 26% at 100% 0%, rgba(20, 83, 45, 0.24) 0%, transparent 72%), radial-gradient(ellipse 22% 22% at 0% 100%, rgba(22, 101, 52, 0.16) 0%, transparent 72%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(134, 239, 172, 0.14), inset 0 18px 30px -22px rgba(34, 197, 94, 0.20)',
-  },
-  form: {
-    // Без моху зліва зверху, щоб не злипався з правим верхнім кутом календаря
-    patches: [
-      {
-        asset: '15',
-        corner: 'tr',
-        flipX: true,
-        widthClass: 'w-[164px] sm:w-[192px]',
-        shiftX: 8,
-        shiftY: 12,
-        filter: 'hue-rotate(-6deg) saturate(1.05)',
-      },
-      {
-        asset: 'tr',
-        corner: 'br',
-        flipY: true,
-        widthClass: 'w-[108px] sm:w-[128px]',
-        shiftX: 13,
-        shiftY: 20,
-        filter: 'hue-rotate(6deg) brightness(0.91)',
-        opacity: 0.88,
-      },
-    ],
-    background:
-      'radial-gradient(ellipse 52% 40% at 100% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 40% 34% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
-  },
-  myRequests: {
-    patches: [
-      {
-        asset: '2',
-        corner: 'tl',
-        flipX: true,
-        widthClass: 'w-[148px] sm:w-[174px]',
-        shiftX: 9,
-        shiftY: 12,
-        filter: 'hue-rotate(4deg) brightness(0.96)',
-      },
-    ],
-    strips: [
-      {
-        asset: '1',
-        edge: 'bottom',
-        align: 'center',
-        shiftY: 48,
-        widthClass: 'w-[170px] sm:w-[205px]',
-        flipX: true,
-        opacity: 0.92,
-      },
-    ],
-    background:
-      'radial-gradient(ellipse 48% 42% at 0% 0%, rgba(22, 101, 52, 0.24) 0%, transparent 72%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset 12px 0 24px -20px rgba(74, 222, 128, 0.16)',
-  },
-  overflowRequests: {
-    patches: [
-      {
-        asset: '10',
-        corner: 'tl',
-        flipX: true,
-        widthClass: 'w-[162px] sm:w-[190px]',
         shiftX: 16,
-        shiftY: 16,
-        filter: 'brightness(0.95)',
-      },
-      {
-        asset: '16',
-        corner: 'tr',
-        widthClass: 'w-[186px] sm:w-[222px]',
-        shiftX: 8,
-        shiftY: 12,
+        shiftY: 22,
         filter: 'hue-rotate(-5deg) saturate(1.04)',
       },
     ],
     strips: [
       {
         asset: '14',
-        edge: 'top',
+        edge: 'bottom',
         align: 'center',
-        shiftY: -36,
-        widthClass: 'w-[205px] sm:w-[250px]',
-        opacity: 0.95,
+        shiftY: 52,
+        widthClass: 'w-[195px] sm:w-[235px]',
+        opacity: 0.92,
       },
     ],
     background:
-      'radial-gradient(ellipse 28% 36% at 0% 0%, rgba(22, 101, 52, 0.24) 0%, transparent 72%), radial-gradient(ellipse 32% 36% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%)',
+      'radial-gradient(ellipse 30% 34% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.15), inset 0 18px 28px -22px rgba(34, 197, 94, 0.20)',
   },
-  /* --- Тімлідська (усі 4 картки унікальні) --- */
   leads: {
     patches: [
       {
         asset: 'tr',
-        corner: 'tl',
-        flipX: true,
-        widthClass: 'w-[152px] sm:w-[176px]',
+        corner: 'tr',
+        widthClass: 'w-[134px] sm:w-[154px]',
+        shiftX: 18,
+        shiftY: 24,
         filter: 'hue-rotate(5deg)',
       },
     ],
@@ -321,13 +333,13 @@ const SPRING_LAYOUTS: Record<
         asset: '1',
         edge: 'bottom',
         align: 'center',
-        shiftY: 48,
-        widthClass: 'w-[165px] sm:w-[195px]',
+        shiftY: 52,
+        widthClass: 'w-[160px] sm:w-[190px]',
         opacity: 0.92,
       },
     ],
     background:
-      'radial-gradient(ellipse 46% 48% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%)',
+      'radial-gradient(ellipse 46% 48% at 100% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset 0 18px 28px -20px rgba(34, 197, 94, 0.20)',
   },
@@ -337,44 +349,35 @@ const SPRING_LAYOUTS: Record<
         asset: '8',
         corner: 'tr',
         flipX: true,
-        widthClass: 'w-[158px] sm:w-[186px]',
-        shiftX: 8,
-        shiftY: 10,
+        widthClass: 'w-[140px] sm:w-[162px]',
+        shiftX: 18,
+        shiftY: 24,
         filter: 'hue-rotate(-4deg) brightness(0.95)',
       },
       {
         asset: '2',
-        corner: 'bl',
-        flipX: true,
+        corner: 'br',
         flipY: true,
-        widthClass: 'w-[108px] sm:w-[128px]',
-        shiftX: 9,
-        shiftY: 13,
+        widthClass: 'w-[100px] sm:w-[116px]',
+        shiftX: 18,
+        shiftY: 24,
         opacity: 0.88,
         filter: 'hue-rotate(6deg) brightness(0.90)',
       },
     ],
     background:
-      'radial-gradient(ellipse 46% 44% at 100% 0%, rgba(21, 128, 61, 0.26) 0%, transparent 72%), radial-gradient(ellipse 30% 34% at 0% 100%, rgba(20, 83, 45, 0.16) 0%, transparent 72%)',
+      'radial-gradient(ellipse 46% 44% at 100% 0%, rgba(21, 128, 61, 0.26) 0%, transparent 72%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
   },
   employees: {
     patches: [
       {
-        asset: '15',
-        corner: 'tl',
-        widthClass: 'w-[178px] sm:w-[214px]',
-        shiftX: 8,
-        shiftY: 12,
-        filter: 'brightness(0.95)',
-      },
-      {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[168px] sm:w-[200px]',
-        shiftX: 16,
-        shiftY: 16,
+        widthClass: 'w-[142px] sm:w-[164px]',
+        shiftX: 22,
+        shiftY: 28,
         filter: 'hue-rotate(6deg) saturate(0.94)',
       },
       {
@@ -382,9 +385,9 @@ const SPRING_LAYOUTS: Record<
         corner: 'br',
         flipX: true,
         flipY: true,
-        widthClass: 'w-[102px] sm:w-[120px]',
-        shiftX: 13,
-        shiftY: 20,
+        widthClass: 'w-[98px] sm:w-[114px]',
+        shiftX: 18,
+        shiftY: 26,
         opacity: 0.84,
         filter: 'hue-rotate(-5deg) brightness(0.89)',
       },
@@ -394,14 +397,14 @@ const SPRING_LAYOUTS: Record<
         asset: '5',
         edge: 'top',
         align: 'center',
-        shiftY: -13,
-        widthClass: 'w-[225px] sm:w-[280px]',
+        shiftY: -16,
+        widthClass: 'w-[195px] sm:w-[235px]',
         flipX: true,
-        opacity: 0.94,
+        opacity: 0.92,
       },
     ],
     background:
-      'radial-gradient(ellipse 30% 34% at 0% 0%, rgba(22, 101, 52, 0.28) 0%, transparent 72%), radial-gradient(ellipse 26% 30% at 100% 0%, rgba(20, 83, 45, 0.22) 0%, transparent 72%), radial-gradient(ellipse 22% 24% at 100% 100%, rgba(22, 101, 52, 0.15) 0%, transparent 72%)',
+      'radial-gradient(ellipse 28% 30% at 100% 0%, rgba(20, 83, 45, 0.22) 0%, transparent 72%), radial-gradient(ellipse 22% 24% at 100% 100%, rgba(22, 101, 52, 0.15) 0%, transparent 72%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.14), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
   },
@@ -409,20 +412,19 @@ const SPRING_LAYOUTS: Record<
     patches: [
       {
         asset: '16',
-        corner: 'tl',
-        flipX: true,
-        widthClass: 'w-[174px] sm:w-[208px]',
-        shiftX: 8,
-        shiftY: 12,
+        corner: 'tr',
+        widthClass: 'w-[140px] sm:w-[162px]',
+        shiftX: 22,
+        shiftY: 28,
         filter: 'hue-rotate(-5deg)',
       },
       {
         asset: '2',
         corner: 'br',
         flipY: true,
-        widthClass: 'w-[116px] sm:w-[138px]',
-        shiftX: 9,
-        shiftY: 13,
+        widthClass: 'w-[106px] sm:w-[122px]',
+        shiftX: 16,
+        shiftY: 22,
         opacity: 0.88,
         filter: 'brightness(0.92)',
       },
@@ -430,16 +432,16 @@ const SPRING_LAYOUTS: Record<
     strips: [
       {
         asset: '14',
-        edge: 'top',
+        edge: 'bottom',
         align: 'center',
-        shiftY: -36,
-        widthClass: 'w-[205px] sm:w-[255px]',
+        shiftY: 50,
+        widthClass: 'w-[195px] sm:w-[235px]',
         flipX: true,
-        opacity: 0.95,
+        opacity: 0.92,
       },
     ],
     background:
-      'radial-gradient(ellipse 32% 36% at 0% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%), radial-gradient(ellipse 26% 28% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
+      'radial-gradient(ellipse 30% 34% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%), radial-gradient(ellipse 26% 28% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.15), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
   },
@@ -448,16 +450,16 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '8',
         corner: 'tl',
-        widthClass: 'w-[168px] sm:w-[198px]',
-        shiftX: 8,
-        shiftY: 10,
+        widthClass: 'w-[142px] sm:w-[168px]',
+        shiftX: 18,
+        shiftY: 24,
       },
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[170px] sm:w-[202px]',
-        shiftX: 16,
-        shiftY: 16,
+        widthClass: 'w-[146px] sm:w-[172px]',
+        shiftX: 22,
+        shiftY: 26,
       },
     ],
     strips: [
@@ -465,8 +467,8 @@ const SPRING_LAYOUTS: Record<
         asset: '1',
         edge: 'bottom',
         align: 'center',
-        shiftY: 48,
-        widthClass: 'w-[200px] sm:w-[240px]',
+        shiftY: 50,
+        widthClass: 'w-[195px] sm:w-[230px]',
         opacity: 0.94,
       },
     ],
@@ -531,31 +533,46 @@ interface CausticPatchConfig {
 }
 
 interface SummerTopConfig {
-  asset: SummerTopAsset; // '6' = бірюзова смуга, '9' = бірюза → золото
+  asset: SummerTopAsset;
   heightClass: string;
   objectPosition: string;
   flipX?: boolean;
   opacity: number;
   filter?: string;
+  maskImage?: string;
 }
 
 const SUMMER_LAYOUTS: Record<
   FrostedVariant,
   {
     top?: SummerTopConfig;
+    bottom?: SummerTopConfig;
     caustics?: CausticPatchConfig[];
     bar: string;
     boxShadow: string;
   }
 > = {
   balanceLeft: {
+    // Перенесено на порожню праву половину картки — текст "21 / 24 дн." лишається чистим
     caustics: [
-      { asset: '3', corner: 'tl', widthClass: 'w-[180px] sm:w-[220px]', opacity: 0.9 },
-      { asset: '12', corner: 'br', flipY: true, widthClass: 'w-[180px] sm:w-[225px]', opacity: 0.38 },
+      {
+        asset: '3',
+        corner: 'tr',
+        flipX: true,
+        widthClass: 'w-[185px] sm:w-[225px]',
+        opacity: 0.85,
+      },
+      {
+        asset: '12',
+        corner: 'br',
+        flipY: true,
+        widthClass: 'w-[165px] sm:w-[200px]',
+        opacity: 0.34,
+      },
     ],
-    bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.18) 65%, transparent 100%)',
+    bar: 'linear-gradient(90deg, transparent 0%, rgba(165,243,252,0.18) 38%, rgba(103,232,249,0.78) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(165, 243, 252, 0.40), inset 0 20px 30px -20px rgba(34, 211, 238, 0.24)',
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.36), inset -18px 0 30px -20px rgba(34, 211, 238, 0.24)',
   },
   balanceRight: {
     caustics: [
@@ -574,9 +591,18 @@ const SUMMER_LAYOUTS: Record<
   calendar: {
     top: {
       asset: '9',
-      heightClass: 'h-[118px] sm:h-[138px]',
+      heightClass: 'h-[86px] sm:h-[96px]',
       objectPosition: 'center top',
       opacity: 0.9,
+      // Маска вирізає блік строго у вільний проміжок між "2027 рік" та "1–7 дні"
+      maskImage:
+        'radial-gradient(ellipse 20% 95% at 32% 0%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
+    },
+    bottom: {
+      asset: '6',
+      heightClass: 'h-[54px] sm:h-[64px]',
+      objectPosition: 'center top',
+      opacity: 0.42,
     },
     caustics: [
       {
@@ -585,21 +611,21 @@ const SUMMER_LAYOUTS: Record<
         flipX: true,
         flipY: true,
         widthClass: 'w-[165px] sm:w-[210px]',
-        opacity: 0.26,
+        opacity: 0.35,
         filter: 'hue-rotate(12deg)',
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.22) 38%, rgba(253,230,138,0.26) 64%, rgba(251,191,36,0.72) 100%)',
+    bar: 'linear-gradient(90deg, rgba(103,232,249,0.28) 0%, rgba(103,232,249,0.82) 32%, rgba(253,230,138,0.34) 64%, rgba(251,191,36,0.52) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(165, 243, 252, 0.44), inset 0 20px 30px -20px rgba(34, 211, 238, 0.22), inset -18px 0 28px -22px rgba(251, 191, 36, 0.22)',
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.36), inset 0 -18px 28px -22px rgba(34, 211, 238, 0.20)',
   },
   form: {
-    // Холодний аква-контраст поруч із золотим правим краєм календаря
-    top: {
+    // Без верхньої каустики під "Обраний період відпустки" — вода перенесена в порожній низ
+    bottom: {
       asset: '6',
-      heightClass: 'h-[82px] sm:h-[96px]',
-      objectPosition: 'right top',
-      opacity: 0.85,
+      heightClass: 'h-[62px] sm:h-[72px]',
+      objectPosition: 'center top',
+      opacity: 0.78,
     },
     caustics: [
       {
@@ -607,133 +633,149 @@ const SUMMER_LAYOUTS: Record<
         corner: 'br',
         flipX: true,
         flipY: true,
-        widthClass: 'w-[155px] sm:w-[190px]',
-        opacity: 0.44,
+        widthClass: 'w-[140px] sm:w-[175px]',
+        opacity: 0.52,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(103,232,249,0.22) 0%, rgba(56,189,248,0.68) 100%)',
+    bar: 'linear-gradient(90deg, rgba(103,232,249,0.18) 0%, rgba(56,189,248,0.58) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(165, 243, 252, 0.34), inset 0 20px 28px -20px rgba(34, 211, 238, 0.20), inset 0 -16px 26px -20px rgba(34, 211, 238, 0.18)',
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.30), inset 0 -18px 28px -20px rgba(34, 211, 238, 0.24)',
   },
   myRequests: {
-    top: {
+    // Перенесено в порожній правий верх (подалі від "МОЇ ВІДПУСТКИ") + м'який низ
+    bottom: {
       asset: '6',
-      heightClass: 'h-[78px] sm:h-[92px]',
-      objectPosition: 'left top',
+      heightClass: 'h-[50px] sm:h-[60px]',
+      objectPosition: 'center top',
       flipX: true,
-      opacity: 0.86,
+      opacity: 0.55,
       filter: 'hue-rotate(10deg)',
     },
-    bar: 'linear-gradient(90deg, rgba(253,230,138,0.14) 0%, rgba(56,189,248,0.68) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(125, 211, 252, 0.36), inset -16px 0 28px -22px rgba(14, 165, 233, 0.24)',
-  },
-  overflowRequests: {
     caustics: [
-      {
-        asset: '12',
-        corner: 'tl',
-        flipX: true,
-        widthClass: 'w-[265px] sm:w-[340px]',
-        opacity: 0.72,
-        filter: 'saturate(0.88)',
-      },
       {
         asset: '3',
         corner: 'tr',
         flipX: true,
-        widthClass: 'w-[225px] sm:w-[280px]',
+        widthClass: 'w-[145px] sm:w-[170px]',
         opacity: 0.78,
-        filter: 'hue-rotate(-10deg)',
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(251,191,36,0.58) 0%, rgba(165,243,252,0.22) 50%, rgba(45,212,191,0.72) 100%)',
+    bar: 'linear-gradient(90deg, transparent 0%, rgba(56,189,248,0.68) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(153, 246, 228, 0.36), inset 0 18px 28px -22px rgba(45, 212, 191, 0.22)',
+      'inset 0 1px 0 0 rgba(125, 211, 252, 0.34), inset -16px 0 28px -22px rgba(14, 165, 233, 0.24)',
   },
-  /* --- Тімлідська (усі 4 картки унікальні) --- */
-  leads: {
-    top: {
+  overflowRequests: {
+    bottom: {
       asset: '6',
-      heightClass: 'h-[82px] sm:h-[94px]',
+      heightClass: 'h-[56px] sm:h-[66px]',
       objectPosition: 'center top',
-      opacity: 0.9,
+      opacity: 0.45,
+    },
+    caustics: [
+      {
+        asset: '12',
+        corner: 'tr',
+        widthClass: 'w-[220px] sm:w-[270px]',
+        opacity: 0.78,
+        filter: 'saturate(0.92)',
+      },
+    ],
+    bar: 'linear-gradient(90deg, transparent 0%, rgba(165,243,252,0.22) 45%, rgba(45,212,191,0.72) 100%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(153, 246, 228, 0.34), inset 0 -16px 26px -22px rgba(45, 212, 191, 0.22)',
+  },
+  leads: {
+    bottom: {
+      asset: '6',
+      heightClass: 'h-[50px] sm:h-[58px]',
+      objectPosition: 'center top',
+      opacity: 0.42,
       filter: 'hue-rotate(-10deg)',
     },
-    bar: 'linear-gradient(90deg, rgba(45,212,191,0.82) 0%, rgba(103,232,249,0.20) 60%, transparent 100%)',
+    caustics: [
+      {
+        asset: '12',
+        corner: 'tr',
+        widthClass: 'w-[180px] sm:w-[220px]',
+        opacity: 0.72,
+      },
+    ],
+    bar: 'linear-gradient(90deg, transparent 0%, rgba(103,232,249,0.20) 45%, rgba(45,212,191,0.78) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(153, 246, 228, 0.40), inset 16px 0 28px -20px rgba(45, 212, 191, 0.24)',
+      'inset 0 1px 0 0 rgba(153, 246, 228, 0.36), inset -16px 0 28px -20px rgba(45, 212, 191, 0.22)',
   },
   whitelist: {
     caustics: [
       {
         asset: '12',
         corner: 'tr',
-        widthClass: 'w-[235px] sm:w-[295px]',
-        opacity: 0.88,
-        filter: 'hue-rotate(-10deg) saturate(1.16)',
+        widthClass: 'w-[220px] sm:w-[275px]',
+        opacity: 0.85,
+        filter: 'hue-rotate(-10deg) saturate(1.14)',
       },
       {
         asset: '3',
-        corner: 'bl',
+        corner: 'br',
+        flipX: true,
         flipY: true,
         widthClass: 'w-[130px] sm:w-[160px]',
-        opacity: 0.38,
+        opacity: 0.36,
       },
     ],
     bar: 'linear-gradient(90deg, transparent 0%, rgba(251,191,36,0.24) 45%, rgba(245,158,11,0.78) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(253, 230, 138, 0.38), inset -16px 0 28px -20px rgba(245, 158, 11, 0.24)',
+      'inset 0 1px 0 0 rgba(253, 230, 138, 0.36), inset -16px 0 28px -20px rgba(245, 158, 11, 0.24)',
   },
   employees: {
-    top: {
+    bottom: {
       asset: '9',
-      heightClass: 'h-[116px] sm:h-[134px]',
+      heightClass: 'h-[58px] sm:h-[68px]',
       objectPosition: 'center top',
       flipX: true,
-      opacity: 0.86,
+      opacity: 0.45,
       filter: 'saturate(0.92)',
     },
     caustics: [
       {
         asset: '3',
-        corner: 'bl',
+        corner: 'br',
+        flipX: true,
         flipY: true,
         widthClass: 'w-[140px] sm:w-[175px]',
-        opacity: 0.24,
+        opacity: 0.3,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(253,230,138,0.60) 0%, rgba(165,243,252,0.24) 48%, rgba(103,232,249,0.75) 100%)',
+    bar: 'linear-gradient(90deg, rgba(253,230,138,0.42) 0%, rgba(165,243,252,0.22) 50%, rgba(103,232,249,0.68) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(165, 243, 252, 0.40), inset 0 18px 28px -20px rgba(34, 211, 238, 0.22)',
+      'inset 0 1px 0 0 rgba(165, 243, 252, 0.36), inset 0 -16px 26px -22px rgba(34, 211, 238, 0.22)',
   },
   requests: {
-    top: {
+    bottom: {
       asset: '6',
-      heightClass: 'h-[98px] sm:h-[114px]',
-      objectPosition: 'right top',
-      opacity: 0.78,
+      heightClass: 'h-[56px] sm:h-[66px]',
+      objectPosition: 'center top',
+      opacity: 0.45,
       filter: 'hue-rotate(14deg)',
     },
     caustics: [
       {
         asset: '12',
-        corner: 'tl',
-        flipX: true,
-        widthClass: 'w-[265px] sm:w-[335px]',
-        opacity: 0.82,
+        corner: 'br',
+        flipY: true,
+        widthClass: 'w-[215px] sm:w-[265px]',
+        opacity: 0.62,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(251,191,36,0.74) 0%, rgba(253,230,138,0.20) 40%, rgba(56,189,248,0.72) 100%)',
+    bar: 'linear-gradient(90deg, rgba(251,191,36,0.48) 0%, rgba(253,230,138,0.18) 45%, rgba(56,189,248,0.68) 100%)',
     boxShadow:
-      'inset 0 1px 0 0 rgba(253, 230, 138, 0.34), inset 0 18px 28px -20px rgba(56, 189, 248, 0.22)',
+      'inset 0 1px 0 0 rgba(253, 230, 138, 0.32), inset 0 -16px 26px -22px rgba(56, 189, 248, 0.22)',
   },
   auth: {
     top: {
       asset: '9',
-      heightClass: 'h-[98px] sm:h-[114px]',
+      heightClass: 'h-[82px] sm:h-[96px]',
       objectPosition: 'center top',
-      opacity: 0.94,
+      opacity: 0.85,
     },
     bar: 'linear-gradient(90deg, rgba(103,232,249,0.78) 0%, rgba(165,243,252,0.22) 42%, rgba(253,230,138,0.28) 62%, rgba(251,191,36,0.76) 100%)',
     boxShadow:
@@ -1722,8 +1764,35 @@ export function SeasonCardOverlay({
               transform: layout.top.flipX ? 'scaleX(-1)' : undefined,
               filter: combineFilters(DARK_WEBP_CLEAN, layout.top.filter),
               maskImage:
+                layout.top.maskImage ??
                 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0) 100%)',
               WebkitMaskImage:
+                layout.top.maskImage ??
+                'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0) 100%)',
+            }}
+          />
+        )}
+
+        {layout.bottom && (
+          <img
+            src={SUMMER_TOP_SRC[layout.bottom.asset]}
+            alt=""
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            className={`pointer-events-none select-none absolute inset-x-0 bottom-0 w-full ${layout.bottom.heightClass} object-cover mix-blend-screen`}
+            style={{
+              margin: 0,
+              objectPosition: layout.bottom.objectPosition,
+              opacity: layout.bottom.opacity,
+              // Маска накладається до scaleY(-1), тому "to bottom" лишає блік біля нижнього краю
+              transform: layout.bottom.flipX ? 'scale(-1, -1)' : 'scaleY(-1)',
+              filter: combineFilters(DARK_WEBP_CLEAN, layout.bottom.filter),
+              maskImage:
+                layout.bottom.maskImage ??
+                'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0) 100%)',
+              WebkitMaskImage:
+                layout.bottom.maskImage ??
                 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0) 100%)',
             }}
           />
@@ -1769,64 +1838,215 @@ export function SeasonCardOverlay({
   /* ------------------------------------------------------------------
    * ОСІНЬ (autumn / q4) — patina-top / 4 / 7 / 13 + oak-leaves / 11
    * ------------------------------------------------------------------ */
-  const autumn = AUTUMN_LAYOUTS[variant];
-  const isNewTopOverlay = autumn.top.asset !== 'patina';
+  const AUTUMN_UNIFIED_TOP: AutumnTopAsset = '4';
+const AUTUMN_UNIFIED_HEIGHT = 'h-[86px] sm:h-[96px]';
+const AUTUMN_UNIFIED_OPACITY = 0.9;
+const AUTUMN_UNIFIED_BAR =
+  'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.68) 45%, rgba(180,83,9,0.50) 100%)';
+const AUTUMN_UNIFIED_SHADOW =
+  'inset 0 1px 0 0 rgba(251, 191, 36, 0.34), inset 0 22px 30px -18px rgba(180, 83, 9, 0.30)';
 
-  return (
-    <>
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
-        style={{
-          margin: 0,
-          boxShadow: autumn.boxShadow,
-        }}
-      >
-        <div
-          className="absolute inset-x-0 top-0 h-[1.5px] z-10"
-          style={{ background: autumn.bar }}
-        />
-        <img
-          src={AUTUMN_TOP_SRC[autumn.top.asset]}
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          className={`pointer-events-none select-none absolute inset-x-0 top-0 w-full ${autumn.top.heightClass} object-cover mix-blend-screen`}
-          style={{
-            margin: 0,
-            objectPosition: autumn.top.objectPosition,
-            opacity: autumn.top.opacity,
-            transform: autumn.top.flipX ? 'scaleX(-1)' : undefined,
-            filter: isNewTopOverlay
-              ? combineFilters(DARK_WEBP_CLEAN, autumn.top.filter)
-              : autumn.top.filter,
-            maskImage:
-              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 58%, rgba(0,0,0,0) 100%)',
-            WebkitMaskImage:
-              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 58%, rgba(0,0,0,0) 100%)',
-          }}
-        />
-      </div>
+const autumnUnifiedTop = (
+  objectPosition: string,
+  flipX?: boolean
+): AutumnLayoutConfig['top'] => ({
+  asset: AUTUMN_UNIFIED_TOP,
+  heightClass: AUTUMN_UNIFIED_HEIGHT,
+  objectPosition,
+  flipX,
+  opacity: AUTUMN_UNIFIED_OPACITY,
+});
 
-      {autumn.leaves.map((leaf, idx) => (
-        <img
-          key={`${variant}-leaf-${idx}`}
-          src={AUTUMN_CORNER_SRC[leaf.asset]}
-          alt=""
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          aria-hidden="true"
-          className={`pointer-events-none select-none absolute ${leaf.offsetClass} ${leaf.widthClass} h-auto z-20`}
-          style={{
-            margin: 0,
-            opacity: leaf.opacity ?? 1,
-            transform: `${leaf.flipX ? 'scaleX(-1) ' : ''}rotate(${leaf.rotateDeg}deg)`,
-            filter: `drop-shadow(0 6px 14px rgba(0,0,0,0.55))${leaf.filter ? ` ${leaf.filter}` : ''}`,
-          }}
-        />
-      ))}
-    </>
-  );
-}
+const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
+  balanceLeft: {
+    top: autumnUnifiedTop('left top'),
+    // Дубовий листок перенесено з-під "21" у порожній правий верх
+    leaves: [
+      {
+        asset: 'oak',
+        corner: 'tr',
+        widthClass: 'w-[54px] sm:w-[62px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: 32,
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  balanceRight: {
+    top: autumnUnifiedTop('right top', true),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[118px] sm:w-[136px]',
+        offsetClass: '-top-[12px] -right-[10px]',
+        rotateDeg: 2,
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  calendar: {
+    top: autumnUnifiedTop('center top'),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[132px] sm:w-[152px]',
+        offsetClass: '-top-[18px] -right-[12px]',
+        rotateDeg: 0,
+        filter: 'brightness(0.96)',
+      },
+      {
+        asset: 'oak',
+        corner: 'bl',
+        widthClass: 'w-[60px] sm:w-[70px]',
+        offsetClass: '-bottom-[16px] -left-[14px]',
+        rotateDeg: 138,
+        filter: 'hue-rotate(-12deg) brightness(0.84) saturate(1.1)',
+        opacity: 0.92,
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  form: {
+    top: autumnUnifiedTop('right top', true),
+    leaves: [
+      {
+        asset: 'oak',
+        corner: 'br',
+        widthClass: 'w-[66px] sm:w-[76px]',
+        offsetClass: '-bottom-[16px] -right-[12px]',
+        rotateDeg: 62,
+        filter: 'hue-rotate(8deg) brightness(1.04)',
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  myRequests: {
+    top: autumnUnifiedTop('left top', true),
+    leaves: [
+      {
+        asset: 'oak',
+        corner: 'tr',
+        widthClass: 'w-[56px] sm:w-[64px]',
+        offsetClass: '-top-[14px] -right-[12px]',
+        rotateDeg: 34,
+        filter: 'hue-rotate(-8deg) brightness(0.94)',
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  overflowRequests: {
+    top: autumnUnifiedTop('center top'),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[128px] sm:w-[148px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: 2,
+        filter: 'brightness(0.94)',
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  leads: {
+    top: autumnUnifiedTop('left top', true),
+    leaves: [
+      {
+        asset: 'oak',
+        corner: 'tr',
+        widthClass: 'w-[60px] sm:w-[68px]',
+        offsetClass: '-top-[15px] -right-[11px]',
+        rotateDeg: 42,
+        filter: 'hue-rotate(-10deg) brightness(0.92)',
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  whitelist: {
+    top: autumnUnifiedTop('right top', true),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[118px] sm:w-[134px]',
+        offsetClass: '-top-[12px] -right-[9px]',
+        rotateDeg: 0,
+        filter: 'brightness(1.04)',
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  employees: {
+    top: autumnUnifiedTop('center top', true),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[136px] sm:w-[158px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: -2,
+        filter: 'brightness(0.96)',
+      },
+      {
+        asset: 'oak',
+        corner: 'br',
+        widthClass: 'w-[56px] sm:w-[66px]',
+        offsetClass: '-bottom-[15px] -right-[12px]',
+        rotateDeg: 148,
+        flipX: true,
+        filter: 'hue-rotate(-10deg) brightness(0.84)',
+        opacity: 0.9,
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  requests: {
+    top: autumnUnifiedTop('right top', true),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[130px] sm:w-[150px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: 1,
+        filter: 'brightness(0.94)',
+      },
+      {
+        asset: 'oak',
+        corner: 'br',
+        widthClass: 'w-[56px] sm:w-[64px]',
+        offsetClass: '-bottom-[14px] -right-[12px]',
+        rotateDeg: 76,
+        filter: 'hue-rotate(8deg) brightness(1.02)',
+        opacity: 0.92,
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  auth: {
+    top: autumnUnifiedTop('center top'),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[134px] sm:w-[154px]',
+        offsetClass: '-top-[13px] -right-[10px]',
+        rotateDeg: 0,
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+};
