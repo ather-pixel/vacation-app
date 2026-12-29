@@ -96,8 +96,8 @@ function combineFilters(...parts: Array<string | undefined>): string | undefined
  *  або локальний shiftX / shiftY у конкретному елементі.
  * ========================================================================== */
 
-const MOSS_SHIFT_X = 12; // % назовні по горизонталі для старих moss-tl / moss-tr
-const MOSS_SHIFT_Y = 18; // % назовні по вертикалі для старих moss-tl / moss-tr
+const MOSS_SHIFT_X = 10; // % назовні по горизонталі для старих moss-tl / moss-tr
+const MOSS_SHIFT_Y = 12; // % назовні по вертикалі для старих moss-tl / moss-tr
 
 interface MossPatchConfig {
   asset: SpringCornerAsset;
@@ -176,16 +176,15 @@ const SPRING_LAYOUTS: Record<
         asset: 'tl',
         corner: 'tl',
         widthClass: 'w-[138px] sm:w-[164px]',
-        shiftX: 18,
-        shiftY: 28,
+        shiftX: 8,
+        shiftY: 10,
       },
       {
-        // Компактний кут замість довгого плюща 2.webp — не накриває бейдж "Зайнято"
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[116px] sm:w-[132px]',
-        shiftX: 24,
-        shiftY: 34,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'brightness(0.95)',
       },
       {
@@ -194,20 +193,19 @@ const SPRING_LAYOUTS: Record<
         flipX: true,
         flipY: true,
         widthClass: 'w-[104px] sm:w-[120px]',
-        shiftX: 16,
-        shiftY: 22,
+        shiftX: 8,
+        shiftY: 10,
         filter: 'hue-rotate(-4deg) brightness(0.90)',
         opacity: 0.9,
       },
     ],
     strips: [
       {
-        // Посаджено чітко у вільний проміжок між "2027 рік" та пігулкою "1–7 дні"
         asset: '5',
         edge: 'top',
         align: 'left',
         offsetX: '25%',
-        shiftY: -16,
+        shiftY: -19,
         widthClass: 'w-[180px] sm:w-[220px]',
         opacity: 0.94,
       },
@@ -215,7 +213,7 @@ const SPRING_LAYOUTS: Record<
         asset: '1',
         edge: 'bottom',
         align: 'center',
-        shiftY: 50,
+        shiftY: 49,
         widthClass: 'w-[200px] sm:w-[250px]',
         opacity: 0.94,
       },
@@ -232,8 +230,8 @@ const SPRING_LAYOUTS: Record<
         corner: 'tr',
         flipX: true,
         widthClass: 'w-[128px] sm:w-[148px]',
-        shiftX: 20,
-        shiftY: 30,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'hue-rotate(-6deg) saturate(1.05)',
       },
       {
@@ -241,8 +239,8 @@ const SPRING_LAYOUTS: Record<
         corner: 'br',
         flipY: true,
         widthClass: 'w-[98px] sm:w-[116px]',
-        shiftX: 18,
-        shiftY: 24,
+        shiftX: 10,
+        shiftY: 10,
         filter: 'hue-rotate(6deg) brightness(0.91)',
         opacity: 0.88,
       },
@@ -253,15 +251,14 @@ const SPRING_LAYOUTS: Record<
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.16), inset -12px 0 24px -20px rgba(74, 222, 128, 0.16)',
   },
   myRequests: {
-    // Перенесено в порожній правий верх, щоб не накривати "МОЇ ВІДПУСТКИ"
     patches: [
       {
         asset: '8',
         corner: 'tr',
         flipX: true,
         widthClass: 'w-[122px] sm:w-[140px]',
-        shiftX: 22,
-        shiftY: 30,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'hue-rotate(4deg) brightness(0.95)',
       },
     ],
@@ -270,7 +267,7 @@ const SPRING_LAYOUTS: Record<
         asset: '1',
         edge: 'bottom',
         align: 'center',
-        shiftY: 54,
+        shiftY: 49,
         widthClass: 'w-[160px] sm:w-[195px]',
         flipX: true,
         opacity: 0.92,
@@ -287,8 +284,8 @@ const SPRING_LAYOUTS: Record<
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[144px] sm:w-[166px]',
-        shiftX: 22,
-        shiftY: 28,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'brightness(0.95)',
       },
       {
@@ -297,8 +294,8 @@ const SPRING_LAYOUTS: Record<
         flipX: true,
         flipY: true,
         widthClass: 'w-[116px] sm:w-[136px]',
-        shiftX: 16,
-        shiftY: 22,
+        shiftX: 8,
+        shiftY: 10,
         filter: 'hue-rotate(-5deg) saturate(1.04)',
       },
     ],
@@ -307,7 +304,7 @@ const SPRING_LAYOUTS: Record<
         asset: '14',
         edge: 'bottom',
         align: 'center',
-        shiftY: 52,
+        shiftY: 63,
         widthClass: 'w-[195px] sm:w-[235px]',
         opacity: 0.92,
       },
@@ -323,8 +320,8 @@ const SPRING_LAYOUTS: Record<
         asset: 'tr',
         corner: 'tr',
         widthClass: 'w-[134px] sm:w-[154px]',
-        shiftX: 18,
-        shiftY: 24,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'hue-rotate(5deg)',
       },
     ],
@@ -333,7 +330,7 @@ const SPRING_LAYOUTS: Record<
         asset: '1',
         edge: 'bottom',
         align: 'center',
-        shiftY: 52,
+        shiftY: 49,
         widthClass: 'w-[160px] sm:w-[190px]',
         opacity: 0.92,
       },
@@ -350,8 +347,8 @@ const SPRING_LAYOUTS: Record<
         corner: 'tr',
         flipX: true,
         widthClass: 'w-[140px] sm:w-[162px]',
-        shiftX: 18,
-        shiftY: 24,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'hue-rotate(-4deg) brightness(0.95)',
       },
       {
@@ -359,8 +356,8 @@ const SPRING_LAYOUTS: Record<
         corner: 'br',
         flipY: true,
         widthClass: 'w-[100px] sm:w-[116px]',
-        shiftX: 18,
-        shiftY: 24,
+        shiftX: 8,
+        shiftY: 10,
         opacity: 0.88,
         filter: 'hue-rotate(6deg) brightness(0.90)',
       },
@@ -376,8 +373,8 @@ const SPRING_LAYOUTS: Record<
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[142px] sm:w-[164px]',
-        shiftX: 22,
-        shiftY: 28,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'hue-rotate(6deg) saturate(0.94)',
       },
       {
@@ -386,8 +383,8 @@ const SPRING_LAYOUTS: Record<
         flipX: true,
         flipY: true,
         widthClass: 'w-[98px] sm:w-[114px]',
-        shiftX: 18,
-        shiftY: 26,
+        shiftX: 8,
+        shiftY: 10,
         opacity: 0.84,
         filter: 'hue-rotate(-5deg) brightness(0.89)',
       },
@@ -397,7 +394,7 @@ const SPRING_LAYOUTS: Record<
         asset: '5',
         edge: 'top',
         align: 'center',
-        shiftY: -16,
+        shiftY: -19,
         widthClass: 'w-[195px] sm:w-[235px]',
         flipX: true,
         opacity: 0.92,
@@ -414,8 +411,8 @@ const SPRING_LAYOUTS: Record<
         asset: '16',
         corner: 'tr',
         widthClass: 'w-[140px] sm:w-[162px]',
-        shiftX: 22,
-        shiftY: 28,
+        shiftX: 10,
+        shiftY: 12,
         filter: 'hue-rotate(-5deg)',
       },
       {
@@ -423,8 +420,8 @@ const SPRING_LAYOUTS: Record<
         corner: 'br',
         flipY: true,
         widthClass: 'w-[106px] sm:w-[122px]',
-        shiftX: 16,
-        shiftY: 22,
+        shiftX: 8,
+        shiftY: 10,
         opacity: 0.88,
         filter: 'brightness(0.92)',
       },
@@ -434,7 +431,7 @@ const SPRING_LAYOUTS: Record<
         asset: '14',
         edge: 'bottom',
         align: 'center',
-        shiftY: 50,
+        shiftY: 63,
         widthClass: 'w-[195px] sm:w-[235px]',
         flipX: true,
         opacity: 0.92,
@@ -451,15 +448,15 @@ const SPRING_LAYOUTS: Record<
         asset: '8',
         corner: 'tl',
         widthClass: 'w-[142px] sm:w-[168px]',
-        shiftX: 18,
-        shiftY: 24,
+        shiftX: 10,
+        shiftY: 12,
       },
       {
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[146px] sm:w-[172px]',
-        shiftX: 22,
-        shiftY: 26,
+        shiftX: 10,
+        shiftY: 12,
       },
     ],
     strips: [
@@ -467,7 +464,7 @@ const SPRING_LAYOUTS: Record<
         asset: '1',
         edge: 'bottom',
         align: 'center',
-        shiftY: 50,
+        shiftY: 49,
         widthClass: 'w-[195px] sm:w-[230px]',
         opacity: 0.94,
       },
@@ -553,37 +550,11 @@ const SUMMER_LAYOUTS: Record<
   }
 > = {
   balanceLeft: {
-    // Перенесено на порожню праву половину картки — текст "21 / 24 дн." лишається чистим
-    caustics: [
-      {
-        asset: '3',
-        corner: 'tr',
-        flipX: true,
-        widthClass: 'w-[185px] sm:w-[225px]',
-        opacity: 0.85,
-      },
-      {
-        asset: '12',
-        corner: 'br',
-        flipY: true,
-        widthClass: 'w-[165px] sm:w-[200px]',
-        opacity: 0.34,
-      },
-    ],
     bar: 'linear-gradient(90deg, transparent 0%, rgba(165,243,252,0.18) 38%, rgba(103,232,249,0.78) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(165, 243, 252, 0.36), inset -18px 0 30px -20px rgba(34, 211, 238, 0.24)',
   },
   balanceRight: {
-    caustics: [
-      {
-        asset: '12',
-        corner: 'tr',
-        widthClass: 'w-[235px] sm:w-[295px]',
-        opacity: 0.92,
-        filter: 'hue-rotate(-6deg) saturate(1.1)',
-      },
-    ],
     bar: 'linear-gradient(90deg, transparent 0%, rgba(253,230,138,0.22) 38%, rgba(251,191,36,0.78) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(253, 230, 138, 0.36), inset -18px 0 30px -20px rgba(251, 191, 36, 0.24)',
@@ -671,15 +642,6 @@ const SUMMER_LAYOUTS: Record<
       objectPosition: 'center top',
       opacity: 0.45,
     },
-    caustics: [
-      {
-        asset: '12',
-        corner: 'tr',
-        widthClass: 'w-[220px] sm:w-[270px]',
-        opacity: 0.78,
-        filter: 'saturate(0.92)',
-      },
-    ],
     bar: 'linear-gradient(90deg, transparent 0%, rgba(165,243,252,0.22) 45%, rgba(45,212,191,0.72) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(153, 246, 228, 0.34), inset 0 -16px 26px -22px rgba(45, 212, 191, 0.22)',
@@ -692,27 +654,12 @@ const SUMMER_LAYOUTS: Record<
       opacity: 0.42,
       filter: 'hue-rotate(-10deg)',
     },
-    caustics: [
-      {
-        asset: '12',
-        corner: 'tr',
-        widthClass: 'w-[180px] sm:w-[220px]',
-        opacity: 0.72,
-      },
-    ],
     bar: 'linear-gradient(90deg, transparent 0%, rgba(103,232,249,0.20) 45%, rgba(45,212,191,0.78) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(153, 246, 228, 0.36), inset -16px 0 28px -20px rgba(45, 212, 191, 0.22)',
   },
   whitelist: {
     caustics: [
-      {
-        asset: '12',
-        corner: 'tr',
-        widthClass: 'w-[220px] sm:w-[275px]',
-        opacity: 0.85,
-        filter: 'hue-rotate(-10deg) saturate(1.14)',
-      },
       {
         asset: '3',
         corner: 'br',
@@ -757,15 +704,6 @@ const SUMMER_LAYOUTS: Record<
       opacity: 0.45,
       filter: 'hue-rotate(14deg)',
     },
-    caustics: [
-      {
-        asset: '12',
-        corner: 'br',
-        flipY: true,
-        widthClass: 'w-[215px] sm:w-[265px]',
-        opacity: 0.62,
-      },
-    ],
     bar: 'linear-gradient(90deg, rgba(251,191,36,0.48) 0%, rgba(253,230,138,0.18) 45%, rgba(56,189,248,0.68) 100%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(253, 230, 138, 0.32), inset 0 -16px 26px -22px rgba(56, 189, 248, 0.22)',
@@ -906,10 +844,10 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
     leaves: [
       {
         asset: 'oak',
-        corner: 'tr',
+        corner: 'br',
         widthClass: 'w-[56px] sm:w-[64px]',
-        offsetClass: '-top-[14px] -right-[12px]',
-        rotateDeg: 34,
+        offsetClass: '-bottom-[15px] -right-[12px]',
+        rotateDeg: 68,
         filter: 'hue-rotate(-8deg) brightness(0.94)',
       },
     ],
