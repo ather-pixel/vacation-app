@@ -124,10 +124,17 @@ export function useSeasonTheme(allowManualSelection = false) {
 }
 
 /**
- * Зворотна сумісність для AdminDashboard та VacationBooking.
+ * Поточний активний сезон (або null, якщо тему вимкнено) з урахуванням SeasonAccessContext.
+ */
+export function useActiveSeason(): SeasonQuarter | null {
+  const canChooseSeason = useContext(SeasonAccessContext);
+  const { season } = useSeasonTheme(canChooseSeason);
+  return season;
+}
+
+/**
+ * Зворотна сумісність для старих компонентів, що очікують boolean.
  */
 export function useWinterSeason(): boolean {
-  const canChooseSeason = useContext(SeasonAccessContext);
-  const { isWinter } = useSeasonTheme(canChooseSeason);
-  return isWinter;
+  return useActiveSeason() === 'q1';
 }

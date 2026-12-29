@@ -9,8 +9,7 @@ import {
   isRequestLocked,
   VacationRequest,
 } from '../lib/vacationRules';
-import { useWinterSeason, type SeasonQuarter } from '../lib/seasonTheme';
-import { FrostedCardOverlay, GlowingWinterTree } from './WinterTheme';
+import { useActiveSeason, type SeasonQuarter } from '../lib/seasonTheme';
 import { SeasonCardOverlay } from './SeasonCardOverlay';
 
 interface VacationBookingProps {
@@ -28,11 +27,9 @@ export default function VacationBooking({
   onCancelRequest,
   season,
 }: VacationBookingProps) {
-  const isWinterFallback = useWinterSeason();
+  const contextSeason = useActiveSeason();
   const activeSeason: SeasonQuarter | null =
-    season !== undefined ? season : isWinterFallback ? 'q1' : null;
-  const isWinter = activeSeason === 'q1';
-  const nonWinterSeason = activeSeason && activeSeason !== 'q1' ? activeSeason : null;
+    season !== undefined ? season : contextSeason;
 
   const [selectedYear, setSelectedYear] = useState(2027);
   const [startDate, setStartDate] = useState('');
@@ -236,8 +233,7 @@ export default function VacationBooking({
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-          {isWinter && <FrostedCardOverlay variant="balanceLeft" />}
-          {nonWinterSeason && <SeasonCardOverlay season={nonWinterSeason} variant="balanceLeft" />}
+          {activeSeason && <SeasonCardOverlay season={activeSeason} variant="balanceLeft" />}
           <div className="relative z-10">
             <div className="text-2xl font-black text-indigo-400 mb-0.5">
               {balances.remainingAnnual} <span className="text-sm font-normal text-slate-400">/ {balances.annualCap} дн.</span>
@@ -250,8 +246,7 @@ export default function VacationBooking({
         </div>
 
         <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
-          {isWinter && <FrostedCardOverlay variant="balanceRight" />}
-          {nonWinterSeason && <SeasonCardOverlay season={nonWinterSeason} variant="balanceRight" />}
+          {activeSeason && <SeasonCardOverlay season={activeSeason} variant="balanceRight" />}
           <div className="relative z-10">
             {selectedMonthInfo ? (
               <>
@@ -279,8 +274,7 @@ export default function VacationBooking({
       <div className="flex flex-col xl:flex-row gap-4 xl:items-start">
         <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
           <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
-            {isWinter && <FrostedCardOverlay variant="calendar" />}
-            {nonWinterSeason && <SeasonCardOverlay season={nonWinterSeason} variant="calendar" />}
+            {activeSeason && <SeasonCardOverlay season={activeSeason} variant="calendar" />}
             <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
               <div className="flex items-center gap-3">
                 <h3 className="text-base font-extrabold text-white">Календар відпусток</h3>
@@ -382,9 +376,8 @@ export default function VacationBooking({
           {/* На широких екранах (xl+) відпустки з 4-ї і далі перетікають сюди рядами ланцюжком */}
           {overflowRequests.length > 0 && (
             <div className="hidden xl:block relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
-              {isWinter && <FrostedCardOverlay variant="calendar" />}
-              {nonWinterSeason && (
-                <SeasonCardOverlay season={nonWinterSeason} variant="overflowRequests" hangBottom />
+              {activeSeason && (
+                <SeasonCardOverlay season={activeSeason} variant="overflowRequests" hangBottom />
               )}
               <div className="relative z-10 flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider">
@@ -403,12 +396,9 @@ export default function VacationBooking({
 
         <div className="w-full xl:w-[340px] flex-shrink-0 flex flex-col gap-4">
           <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
-            {isWinter && (
-              <FrostedCardOverlay variant="form" hangBottom={activeMyRequests.length === 0} />
-            )}
-            {nonWinterSeason && (
+            {activeSeason && (
               <SeasonCardOverlay
-                season={nonWinterSeason}
+                season={activeSeason}
                 variant="form"
                 hangBottom={activeMyRequests.length === 0}
               />
@@ -473,9 +463,8 @@ export default function VacationBooking({
 
           {activeMyRequests.length > 0 && (
             <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
-              {isWinter && <FrostedCardOverlay variant="myRequests" hangBottom />}
-              {nonWinterSeason && (
-                <SeasonCardOverlay season={nonWinterSeason} variant="myRequests" hangBottom />
+              {activeSeason && (
+                <SeasonCardOverlay season={activeSeason} variant="myRequests" hangBottom />
               )}
               <h4 className="relative z-10 text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
               <div className="relative z-10 space-y-2">
@@ -484,8 +473,6 @@ export default function VacationBooking({
               </div>
             </div>
           )}
-
-          {isWinter && <GlowingWinterTree />}
         </div>
       </div>
     </div>

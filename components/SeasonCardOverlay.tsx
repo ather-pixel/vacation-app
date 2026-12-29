@@ -812,37 +812,44 @@ interface AutumnLayoutConfig {
   boxShadow: string;
 }
 
+// Заміни '4' на '7', якщо захочеш усюди мереживне листя замість темних іскор
+const AUTUMN_UNIFIED_TOP: AutumnTopAsset = '4';
+const AUTUMN_UNIFIED_HEIGHT = 'h-[86px] sm:h-[96px]';
+const AUTUMN_UNIFIED_OPACITY = 0.9;
+const AUTUMN_UNIFIED_BAR =
+  'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.68) 45%, rgba(180,83,9,0.50) 100%)';
+const AUTUMN_UNIFIED_SHADOW =
+  'inset 0 1px 0 0 rgba(251, 191, 36, 0.34), inset 0 22px 30px -18px rgba(180, 83, 9, 0.30)';
+
+const autumnUnifiedTop = (
+  objectPosition: string,
+  flipX?: boolean
+): AutumnLayoutConfig['top'] => ({
+  asset: AUTUMN_UNIFIED_TOP,
+  heightClass: AUTUMN_UNIFIED_HEIGHT,
+  objectPosition,
+  flipX,
+  opacity: AUTUMN_UNIFIED_OPACITY,
+});
+
 const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
   balanceLeft: {
-    top: {
-      asset: '4',
-      heightClass: 'h-[82px]',
-      objectPosition: 'left top',
-      opacity: 0.92,
-    },
+    top: autumnUnifiedTop('left top'),
+    // Дубовий листок перенесено з-під "21" у порожній правий верх
     leaves: [
       {
         asset: 'oak',
-        corner: 'tl',
-        widthClass: 'w-[58px] sm:w-[66px]',
-        offsetClass: '-top-[15px] -left-[12px]',
-        rotateDeg: -18,
-        flipX: true,
+        corner: 'tr',
+        widthClass: 'w-[54px] sm:w-[62px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: 32,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(234,88,12,0.70) 0%, rgba(251,191,36,0.45) 55%, rgba(180,83,9,0.28) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.34), inset 0 22px 30px -18px rgba(180, 83, 9, 0.30)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   balanceRight: {
-    top: {
-      asset: 'patina',
-      heightClass: 'h-[68px]',
-      objectPosition: 'right top',
-      flipX: true,
-      opacity: 0.78,
-      filter: 'hue-rotate(10deg) brightness(0.90)',
-    },
+    top: autumnUnifiedTop('right top', true),
     leaves: [
       {
         asset: '11',
@@ -852,23 +859,17 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         rotateDeg: 2,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(180,83,9,0.28) 0%, rgba(217,119,6,0.52) 48%, rgba(251,191,36,0.68) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 22px 30px -18px rgba(146, 64, 14, 0.30)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   calendar: {
-    top: {
-      asset: '7',
-      heightClass: 'h-[116px] sm:h-[136px]',
-      objectPosition: 'center top',
-      opacity: 0.94,
-    },
+    top: autumnUnifiedTop('center top'),
     leaves: [
       {
         asset: '11',
         corner: 'tr',
-        widthClass: 'w-[144px] sm:w-[168px]',
-        offsetClass: '-top-[14px] -right-[10px]',
+        widthClass: 'w-[132px] sm:w-[152px]',
+        offsetClass: '-top-[18px] -right-[12px]',
         rotateDeg: 0,
         filter: 'brightness(0.96)',
       },
@@ -882,20 +883,11 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         opacity: 0.92,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.72) 38%, rgba(217,119,6,0.58) 72%, rgba(180,83,9,0.52) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.36), inset 0 22px 30px -18px rgba(180, 83, 9, 0.32), inset 14px 0 24px -22px rgba(217, 119, 6, 0.22), inset -14px 0 24px -22px rgba(217, 119, 6, 0.22)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   form: {
-    // Без листя зверху, щоб не дублювало сусідній верхній правий кут календаря
-    top: {
-      asset: '4',
-      heightClass: 'h-[88px]',
-      objectPosition: 'right top',
-      flipX: true,
-      opacity: 0.85,
-      filter: 'hue-rotate(8deg) brightness(0.95)',
-    },
+    top: autumnUnifiedTop('right top', true),
     leaves: [
       {
         asset: 'oak',
@@ -906,19 +898,11 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         filter: 'hue-rotate(8deg) brightness(1.04)',
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(217,119,6,0.34) 0%, rgba(251,191,36,0.62) 60%, rgba(180,83,9,0.50) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(180, 83, 9, 0.26)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   myRequests: {
-    top: {
-      asset: '7',
-      heightClass: 'h-[88px]',
-      objectPosition: 'left top',
-      flipX: true,
-      opacity: 0.86,
-      filter: 'hue-rotate(-6deg)',
-    },
+    top: autumnUnifiedTop('left top', true),
     leaves: [
       {
         asset: 'oak',
@@ -929,43 +913,26 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         filter: 'hue-rotate(-8deg) brightness(0.94)',
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(180,83,9,0.42) 0%, rgba(234,88,12,0.62) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.28), inset 0 20px 26px -18px rgba(154, 52, 18, 0.28)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   overflowRequests: {
-    top: {
-      asset: '13',
-      heightClass: 'h-[96px] sm:h-[110px]',
-      objectPosition: 'center top',
-      opacity: 0.9,
-      filter: 'saturate(1.06)',
-    },
+    top: autumnUnifiedTop('center top'),
     leaves: [
       {
         asset: '11',
-        corner: 'tl',
-        widthClass: 'w-[132px] sm:w-[154px]',
-        offsetClass: '-top-[12px] -left-[10px]',
-        rotateDeg: -2,
-        flipX: true,
-        filter: 'brightness(0.92) saturate(1.05)',
+        corner: 'tr',
+        widthClass: 'w-[128px] sm:w-[148px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: 2,
+        filter: 'brightness(0.94)',
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(194,65,12,0.66) 0%, rgba(217,119,6,0.48) 52%, rgba(180,83,9,0.34) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(180, 83, 9, 0.28)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
-  /* --- Тімлідська (усі 4 картки унікальні) --- */
   leads: {
-    top: {
-      asset: '13',
-      heightClass: 'h-[80px]',
-      objectPosition: 'left top',
-      flipX: true,
-      opacity: 0.85,
-      filter: 'hue-rotate(-8deg)',
-    },
+    top: autumnUnifiedTop('left top', true),
     leaves: [
       {
         asset: 'oak',
@@ -976,48 +943,31 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         filter: 'hue-rotate(-10deg) brightness(0.92)',
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(234,88,12,0.64) 0%, rgba(251,191,36,0.52) 60%, rgba(180,83,9,0.36) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.32), inset 0 20px 28px -18px rgba(154, 52, 18, 0.30)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   whitelist: {
-    top: {
-      asset: 'patina',
-      heightClass: 'h-[66px]',
-      objectPosition: 'right top',
-      flipX: true,
-      opacity: 0.74,
-      filter: 'hue-rotate(10deg)',
-    },
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tl',
-        widthClass: 'w-[118px] sm:w-[134px]',
-        offsetClass: '-top-[12px] -left-[9px]',
-        rotateDeg: 0,
-        flipX: true,
-        filter: 'brightness(1.04)',
-      },
-    ],
-    bar: 'linear-gradient(90deg, rgba(251,191,36,0.64) 0%, rgba(217,119,6,0.44) 55%, rgba(180,83,9,0.34) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(180, 83, 9, 0.28)',
-  },
-  employees: {
-    top: {
-      asset: '7',
-      heightClass: 'h-[112px] sm:h-[130px]',
-      objectPosition: 'center top',
-      flipX: true,
-      opacity: 0.92,
-      filter: 'brightness(0.95)',
-    },
+    top: autumnUnifiedTop('right top', true),
     leaves: [
       {
         asset: '11',
         corner: 'tr',
-        widthClass: 'w-[140px] sm:w-[164px]',
+        widthClass: 'w-[118px] sm:w-[134px]',
+        offsetClass: '-top-[12px] -right-[9px]',
+        rotateDeg: 0,
+        filter: 'brightness(1.04)',
+      },
+    ],
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
+  },
+  employees: {
+    top: autumnUnifiedTop('center top', true),
+    leaves: [
+      {
+        asset: '11',
+        corner: 'tr',
+        widthClass: 'w-[136px] sm:w-[158px]',
         offsetClass: '-top-[14px] -right-[10px]',
         rotateDeg: -2,
         filter: 'brightness(0.96)',
@@ -1033,28 +983,19 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         opacity: 0.9,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(194,65,12,0.52) 0%, rgba(251,191,36,0.68) 45%, rgba(180,83,9,0.50) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.34), inset 0 22px 30px -18px rgba(180, 83, 9, 0.30)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   requests: {
-    top: {
-      asset: '13',
-      heightClass: 'h-[92px] sm:h-[106px]',
-      objectPosition: 'right top',
-      flipX: true,
-      opacity: 0.86,
-      filter: 'hue-rotate(-5deg) brightness(0.94)',
-    },
+    top: autumnUnifiedTop('right top', true),
     leaves: [
       {
         asset: '11',
-        corner: 'tl',
-        widthClass: 'w-[134px] sm:w-[156px]',
-        offsetClass: '-top-[12px] -left-[10px]',
-        rotateDeg: -1,
-        flipX: true,
-        filter: 'hue-rotate(-6deg) brightness(0.92) saturate(1.06)',
+        corner: 'tr',
+        widthClass: 'w-[130px] sm:w-[150px]',
+        offsetClass: '-top-[14px] -right-[10px]',
+        rotateDeg: 1,
+        filter: 'brightness(0.94)',
       },
       {
         asset: 'oak',
@@ -1066,17 +1007,11 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         opacity: 0.92,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(180,83,9,0.62) 0%, rgba(217,119,6,0.52) 55%, rgba(251,191,36,0.60) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.30), inset 0 20px 28px -18px rgba(154, 52, 18, 0.28)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
   auth: {
-    top: {
-      asset: '4',
-      heightClass: 'h-[92px] sm:h-[104px]',
-      objectPosition: 'center top',
-      opacity: 0.92,
-    },
+    top: autumnUnifiedTop('center top'),
     leaves: [
       {
         asset: '11',
@@ -1086,9 +1021,8 @@ const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
         rotateDeg: 0,
       },
     ],
-    bar: 'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.72) 38%, rgba(217,119,6,0.58) 72%, rgba(180,83,9,0.52) 100%)',
-    boxShadow:
-      'inset 0 1px 0 0 rgba(251, 191, 36, 0.36), inset 0 22px 30px -18px rgba(180, 83, 9, 0.32)',
+    bar: AUTUMN_UNIFIED_BAR,
+    boxShadow: AUTUMN_UNIFIED_SHADOW,
   },
 };
 
@@ -1838,215 +1772,62 @@ export function SeasonCardOverlay({
   /* ------------------------------------------------------------------
    * ОСІНЬ (autumn / q4) — patina-top / 4 / 7 / 13 + oak-leaves / 11
    * ------------------------------------------------------------------ */
-  const AUTUMN_UNIFIED_TOP: AutumnTopAsset = '4';
-const AUTUMN_UNIFIED_HEIGHT = 'h-[86px] sm:h-[96px]';
-const AUTUMN_UNIFIED_OPACITY = 0.9;
-const AUTUMN_UNIFIED_BAR =
-  'linear-gradient(90deg, rgba(194,65,12,0.55) 0%, rgba(251,191,36,0.68) 45%, rgba(180,83,9,0.50) 100%)';
-const AUTUMN_UNIFIED_SHADOW =
-  'inset 0 1px 0 0 rgba(251, 191, 36, 0.34), inset 0 22px 30px -18px rgba(180, 83, 9, 0.30)';
+  const autumn = AUTUMN_LAYOUTS[variant];
 
-const autumnUnifiedTop = (
-  objectPosition: string,
-  flipX?: boolean
-): AutumnLayoutConfig['top'] => ({
-  asset: AUTUMN_UNIFIED_TOP,
-  heightClass: AUTUMN_UNIFIED_HEIGHT,
-  objectPosition,
-  flipX,
-  opacity: AUTUMN_UNIFIED_OPACITY,
-});
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 ${radiusClass} overflow-hidden z-0`}
+        style={{
+          margin: 0,
+          boxShadow: autumn.boxShadow,
+        }}
+      >
+        <div
+          className="absolute inset-x-0 top-0 h-[1.5px] z-10"
+          style={{ background: autumn.bar }}
+        />
 
-const AUTUMN_LAYOUTS: Record<FrostedVariant, AutumnLayoutConfig> = {
-  balanceLeft: {
-    top: autumnUnifiedTop('left top'),
-    // Дубовий листок перенесено з-під "21" у порожній правий верх
-    leaves: [
-      {
-        asset: 'oak',
-        corner: 'tr',
-        widthClass: 'w-[54px] sm:w-[62px]',
-        offsetClass: '-top-[14px] -right-[10px]',
-        rotateDeg: 32,
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  balanceRight: {
-    top: autumnUnifiedTop('right top', true),
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tr',
-        widthClass: 'w-[118px] sm:w-[136px]',
-        offsetClass: '-top-[12px] -right-[10px]',
-        rotateDeg: 2,
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  calendar: {
-    top: autumnUnifiedTop('center top'),
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tr',
-        widthClass: 'w-[132px] sm:w-[152px]',
-        offsetClass: '-top-[18px] -right-[12px]',
-        rotateDeg: 0,
-        filter: 'brightness(0.96)',
-      },
-      {
-        asset: 'oak',
-        corner: 'bl',
-        widthClass: 'w-[60px] sm:w-[70px]',
-        offsetClass: '-bottom-[16px] -left-[14px]',
-        rotateDeg: 138,
-        filter: 'hue-rotate(-12deg) brightness(0.84) saturate(1.1)',
-        opacity: 0.92,
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  form: {
-    top: autumnUnifiedTop('right top', true),
-    leaves: [
-      {
-        asset: 'oak',
-        corner: 'br',
-        widthClass: 'w-[66px] sm:w-[76px]',
-        offsetClass: '-bottom-[16px] -right-[12px]',
-        rotateDeg: 62,
-        filter: 'hue-rotate(8deg) brightness(1.04)',
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  myRequests: {
-    top: autumnUnifiedTop('left top', true),
-    leaves: [
-      {
-        asset: 'oak',
-        corner: 'tr',
-        widthClass: 'w-[56px] sm:w-[64px]',
-        offsetClass: '-top-[14px] -right-[12px]',
-        rotateDeg: 34,
-        filter: 'hue-rotate(-8deg) brightness(0.94)',
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  overflowRequests: {
-    top: autumnUnifiedTop('center top'),
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tr',
-        widthClass: 'w-[128px] sm:w-[148px]',
-        offsetClass: '-top-[14px] -right-[10px]',
-        rotateDeg: 2,
-        filter: 'brightness(0.94)',
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  leads: {
-    top: autumnUnifiedTop('left top', true),
-    leaves: [
-      {
-        asset: 'oak',
-        corner: 'tr',
-        widthClass: 'w-[60px] sm:w-[68px]',
-        offsetClass: '-top-[15px] -right-[11px]',
-        rotateDeg: 42,
-        filter: 'hue-rotate(-10deg) brightness(0.92)',
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  whitelist: {
-    top: autumnUnifiedTop('right top', true),
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tr',
-        widthClass: 'w-[118px] sm:w-[134px]',
-        offsetClass: '-top-[12px] -right-[9px]',
-        rotateDeg: 0,
-        filter: 'brightness(1.04)',
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  employees: {
-    top: autumnUnifiedTop('center top', true),
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tr',
-        widthClass: 'w-[136px] sm:w-[158px]',
-        offsetClass: '-top-[14px] -right-[10px]',
-        rotateDeg: -2,
-        filter: 'brightness(0.96)',
-      },
-      {
-        asset: 'oak',
-        corner: 'br',
-        widthClass: 'w-[56px] sm:w-[66px]',
-        offsetClass: '-bottom-[15px] -right-[12px]',
-        rotateDeg: 148,
-        flipX: true,
-        filter: 'hue-rotate(-10deg) brightness(0.84)',
-        opacity: 0.9,
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  requests: {
-    top: autumnUnifiedTop('right top', true),
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tr',
-        widthClass: 'w-[130px] sm:w-[150px]',
-        offsetClass: '-top-[14px] -right-[10px]',
-        rotateDeg: 1,
-        filter: 'brightness(0.94)',
-      },
-      {
-        asset: 'oak',
-        corner: 'br',
-        widthClass: 'w-[56px] sm:w-[64px]',
-        offsetClass: '-bottom-[14px] -right-[12px]',
-        rotateDeg: 76,
-        filter: 'hue-rotate(8deg) brightness(1.02)',
-        opacity: 0.92,
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-  auth: {
-    top: autumnUnifiedTop('center top'),
-    leaves: [
-      {
-        asset: '11',
-        corner: 'tr',
-        widthClass: 'w-[134px] sm:w-[154px]',
-        offsetClass: '-top-[13px] -right-[10px]',
-        rotateDeg: 0,
-      },
-    ],
-    bar: AUTUMN_UNIFIED_BAR,
-    boxShadow: AUTUMN_UNIFIED_SHADOW,
-  },
-};
+        <img
+          src={AUTUMN_TOP_SRC[autumn.top.asset]}
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          className={`pointer-events-none select-none absolute inset-x-0 top-0 w-full ${autumn.top.heightClass} object-cover mix-blend-screen`}
+          style={{
+            margin: 0,
+            objectPosition: autumn.top.objectPosition,
+            opacity: autumn.top.opacity,
+            transform: autumn.top.flipX ? 'scaleX(-1)' : undefined,
+            filter: combineFilters(DARK_WEBP_CLEAN, autumn.top.filter),
+            maskImage:
+              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
+            WebkitMaskImage:
+              'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 55%, rgba(0,0,0,0) 100%)',
+          }}
+        />
+      </div>
+
+      {autumn.leaves.map((leaf, idx) => (
+        <img
+          key={`${variant}-leaf-${idx}`}
+          src={AUTUMN_CORNER_SRC[leaf.asset]}
+          alt=""
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          aria-hidden="true"
+          className={`pointer-events-none select-none absolute ${leaf.offsetClass} ${leaf.widthClass} h-auto z-20`}
+          style={{
+            margin: 0,
+            opacity: leaf.opacity ?? 1,
+            transform: `${leaf.flipX ? 'scaleX(-1) ' : ''}rotate(${leaf.rotateDeg}deg)`,
+            filter: `drop-shadow(0 6px 14px rgba(0,0,0,0.55))${leaf.filter ? ` ${leaf.filter}` : ''}`,
+          }}
+        />
+      ))}
+    </>
+  );
+}
