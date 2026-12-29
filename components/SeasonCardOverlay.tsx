@@ -183,8 +183,8 @@ const SPRING_LAYOUTS: Record<
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[116px] sm:w-[132px]',
-        shiftX: 10,
-        shiftY: 12,
+        shiftX: 16,
+        shiftY: 16,
         filter: 'brightness(0.95)',
       },
       {
@@ -205,7 +205,7 @@ const SPRING_LAYOUTS: Record<
         edge: 'top',
         align: 'left',
         offsetX: '25%',
-        shiftY: -19,
+        shiftY: -9,
         widthClass: 'w-[180px] sm:w-[220px]',
         opacity: 0.94,
       },
@@ -284,8 +284,8 @@ const SPRING_LAYOUTS: Record<
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[144px] sm:w-[166px]',
-        shiftX: 10,
-        shiftY: 12,
+        shiftX: 16,
+        shiftY: 16,
         filter: 'brightness(0.95)',
       },
       {
@@ -373,8 +373,8 @@ const SPRING_LAYOUTS: Record<
         asset: '10',
         corner: 'tr',
         widthClass: 'w-[142px] sm:w-[164px]',
-        shiftX: 10,
-        shiftY: 12,
+        shiftX: 16,
+        shiftY: 16,
         filter: 'hue-rotate(6deg) saturate(0.94)',
       },
       {
@@ -389,21 +389,26 @@ const SPRING_LAYOUTS: Record<
         filter: 'hue-rotate(-5deg) brightness(0.89)',
       },
     ],
-    strips: [
-      {
-        asset: '5',
-        edge: 'top',
-        align: 'center',
-        shiftY: -19,
-        widthClass: 'w-[195px] sm:w-[235px]',
-        flipX: true,
-        opacity: 0.92,
-      },
-    ],
     background:
       'radial-gradient(ellipse 28% 30% at 100% 0%, rgba(20, 83, 45, 0.22) 0%, transparent 72%), radial-gradient(ellipse 22% 24% at 100% 100%, rgba(22, 101, 52, 0.15) 0%, transparent 72%)',
     boxShadow:
       'inset 0 1px 0 0 rgba(134, 239, 172, 0.14), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
+  },
+  requests: {
+    patches: [
+      {
+        asset: '16',
+        corner: 'tr',
+        widthClass: 'w-[140px] sm:w-[162px]',
+        shiftX: 10,
+        shiftY: 12,
+        filter: 'hue-rotate(-5deg)',
+      },
+    ],
+    background:
+      'radial-gradient(ellipse 30% 34% at 100% 0%, rgba(22, 101, 52, 0.26) 0%, transparent 72%), radial-gradient(ellipse 26% 28% at 100% 100%, rgba(20, 83, 45, 0.18) 0%, transparent 72%)',
+    boxShadow:
+      'inset 0 1px 0 0 rgba(134, 239, 172, 0.15), inset 0 18px 28px -22px rgba(34, 197, 94, 0.18)',
   },
   requests: {
     patches: [

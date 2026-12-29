@@ -36,6 +36,7 @@ export default function VacationBooking({
   const [endDate, setEndDate] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isRequestsExpanded, setIsRequestsExpanded] = useState(false);
 
   const myRequests = requests.filter((r) => r.user_id === user.email);
   const balances = calculateVacationBalances(user.hireDate, selectedYear, myRequests);
@@ -166,43 +167,103 @@ export default function VacationBooking({
     setEndDate('');
   };
 
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  const formatUkDate = (dateStr: string) => {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('uk-UA');
+  };
+
+  const isDateInPastVacation = (dateStr: string) => {
+    if (dateStr >= todayStr) return false;
+    return requests.some(
+      (r) => r.status !== 'rejected' && r.start_date <= dateStr && r.end_date >= dateStr
+    );
+  };
+
   const activeMyRequests = myRequests.filter((r) => r.status !== 'rejected');
-  const sidebarRequests = activeMyRequests.slice(0, 3);
-  const overflowRequests = activeMyRequests.slice(3);
+
+  // Актуальні (майбутні та поточні): від найближчої дати до більш дальньої
+  const upcomingMyRequests = activeMyRequests
+    .filter((r) => r.end_date >= todayStr)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.end_date.localeCompare(b.end_date));
+
+  // Відгуляні: залишаються доступними лише у розгорнутому банері 2 (свіжіші зверху)
+  const pastMyRequests = activeMyRequests
+    .filter((r) => r.end_date < todayStr)
+    .sort((a, b) => b.start_date.localeCompare(a.start_date) || b.end_date.localeCompare(a.end_date));
+
+  const sidebarRequests = upcomingMyRequests.slice(0, 3);
+  const canExpandRequests = upcomingMyRequests.length > 3 || pastMyRequests.length > 0;
+  const showSidebarBanner = !isRequestsExpanded && activeMyRequests.length > 0;
+  const hiddenCount = Math.max(0, upcomingMyRequests.length - 3) + pastMyRequests.length;
 
   const renderRequestItem = (req: VacationRequest, wrapperClassName = '') => {
+    const isPast = req.end_date < todayStr;
+    const isOngoing = !isPast && req.start_date <= todayStr;
     const isLockedByLead = Boolean(req.locked_by_lead);
     const isLockedByDeadline = isRequestLocked(req.start_date, req.end_date);
-    const isCancelLocked = isLockedByLead || isLockedByDeadline;
+    const isCancelLocked = isPast || isLockedByLead || isLockedByDeadline;
 
     return (
       <div
         key={req.id}
-        className={`p-3 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs flex flex-col gap-2 ${wrapperClassName}`}
+        className={`p-3 border rounded-xl text-xs flex flex-col gap-2 transition ${
+          isPast
+            ? 'bg-[#0B0F19]/40 border-[#1E2A45]/50 opacity-60'
+            : 'bg-[#0B0F19] border-[#1E2A45]'
+        } ${wrapperClassName}`}
       >
         <div className="flex justify-between items-center gap-2">
-          <span className="font-bold text-slate-200 whitespace-nowrap text-[11px]">
-            {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+          <span
+            className={`font-bold whitespace-nowrap text-[11px] ${
+              isPast ? 'text-slate-500 line-through' : 'text-slate-200'
+            }`}
+          >
+            {formatUkDate(req.start_date)} — {formatUkDate(req.end_date)}
           </span>
           <span
             className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
-              req.status === 'approved'
-                ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                : 'bg-amber-950 text-amber-400 border border-amber-800'
+              isPast
+                ? 'bg-slate-800/70 text-slate-400 border border-slate-700/70'
+                : req.status === 'approved'
+                  ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                  : 'bg-amber-950 text-amber-400 border border-amber-800'
             }`}
           >
-            {req.status === 'approved' ? 'Схвалено' : 'На погодженні'}
+            {isPast
+              ? 'Відгуляно'
+              : isOngoing
+                ? 'Триває'
+                : req.status === 'approved'
+                  ? 'Схвалено'
+                  : 'На погодженні'}
           </span>
         </div>
-        <div className="flex justify-between items-center pt-1.5 border-t border-[#1E2A45]/60">
-          <span className="text-slate-400 text-[11px] font-medium">{req.days_count} дн.</span>
+        <div
+          className={`flex justify-between items-center pt-1.5 border-t ${
+            isPast ? 'border-[#1E2A45]/40' : 'border-[#1E2A45]/60'
+          }`}
+        >
+          <span className={`text-[11px] font-medium ${isPast ? 'text-slate-500' : 'text-slate-400'}`}>
+            {req.days_count} дн.
+          </span>
           {isCancelLocked ? (
             <span
               className={`text-[10px] font-semibold whitespace-nowrap ${
-                isLockedByLead ? 'text-amber-400' : 'text-slate-500'
+                isPast
+                  ? 'text-slate-500'
+                  : isLockedByLead
+                    ? 'text-amber-400'
+                    : 'text-slate-500'
               }`}
             >
-              {isLockedByLead ? '🔒 Зафіксовано Тімлідом' : '🔒 Скасування закрито'}
+              {isPast
+                ? '🔒 Завершено'
+                : isLockedByLead
+                  ? '🔒 Зафіксовано Тімлідом'
+                  : '🔒 Скасування закрито'}
             </span>
           ) : (
             <button
@@ -270,7 +331,7 @@ export default function VacationBooking({
         </div>
       </div>
 
-      {/* xl:items-start прибирає порожню "діру" під календарем, а з 4-ї відпустки картки йдуть ланцюжком у ліву колонку */}
+      {/* xl:items-start прибирає порожню "діру" під календарем; у розгорнутому стані банер 2 йде нижче на всю ширину */}
       <div className="flex flex-col xl:flex-row gap-4 xl:items-start">
         <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
           <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
@@ -354,11 +415,15 @@ export default function VacationBooking({
                           isInRange = tCur > minT && tCur < maxT;
                         }
 
-                        const colorClass = getDayStatusColor(dateObj, requests, isSelected, isInRange);
+                        const isPastVacationDay = isDateInPastVacation(formattedStr);
+                        const colorClass = isPastVacationDay
+                          ? 'bg-slate-800/50 text-slate-500 border-[#1E2A45]/50 opacity-60 line-through'
+                          : getDayStatusColor(dateObj, requests, isSelected, isInRange);
 
                         return (
                           <div
                             key={i}
+                            title={isPastVacationDay ? 'Відгуляна відпустка' : undefined}
                             className={`py-0.5 rounded border transition cursor-pointer ${colorClass}`}
                             onClick={() => handleDateClick(formattedStr, isLocked)}
                           >
@@ -372,26 +437,6 @@ export default function VacationBooking({
               })}
             </div>
           </div>
-
-          {/* На широких екранах (xl+) відпустки з 4-ї і далі перетікають сюди рядами ланцюжком */}
-          {overflowRequests.length > 0 && (
-            <div className="hidden xl:block relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
-              {activeSeason && (
-                <SeasonCardOverlay season={activeSeason} variant="overflowRequests" hangBottom />
-              )}
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                  Інші заплановані відпустки
-                </h4>
-                <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
-                  +{overflowRequests.length}
-                </span>
-              </div>
-              <div className="relative z-10 grid grid-cols-2 2xl:grid-cols-3 gap-2.5">
-                {overflowRequests.map((req) => renderRequestItem(req))}
-              </div>
-            </div>
-          )}
         </div>
 
         <div className="w-full xl:w-[340px] flex-shrink-0 flex flex-col gap-4">
@@ -400,7 +445,7 @@ export default function VacationBooking({
               <SeasonCardOverlay
                 season={activeSeason}
                 variant="form"
-                hangBottom={activeMyRequests.length === 0}
+                hangBottom={!showSidebarBanner}
               />
             )}
             <div className="relative z-10">
@@ -461,20 +506,124 @@ export default function VacationBooking({
             </div>
           </div>
 
-          {activeMyRequests.length > 0 && (
+          {showSidebarBanner && (
             <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
               {activeSeason && (
                 <SeasonCardOverlay season={activeSeason} variant="myRequests" hangBottom />
               )}
-              <h4 className="relative z-10 text-xs font-bold text-white uppercase tracking-wider">Мої відпустки</h4>
-              <div className="relative z-10 space-y-2">
-                {sidebarRequests.map((req) => renderRequestItem(req))}
-                {overflowRequests.map((req) => renderRequestItem(req, 'xl:hidden'))}
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                  Мої відпустки
+                </h4>
+                {canExpandRequests && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
+                    {upcomingMyRequests.length > 0 ? `+${hiddenCount}` : pastMyRequests.length}
+                  </span>
+                )}
               </div>
+
+              <div className="relative z-10 space-y-2">
+                {sidebarRequests.length > 0 ? (
+                  sidebarRequests.map((req) => renderRequestItem(req))
+                ) : (
+                  <div className="p-3 bg-[#0B0F19]/40 border border-[#1E2A45]/50 rounded-xl text-[11px] text-slate-400 text-center">
+                    Актуальних запланованих відпусток немає
+                  </div>
+                )}
+              </div>
+
+              {canExpandRequests && (
+                <button
+                  type="button"
+                  onClick={() => setIsRequestsExpanded(true)}
+                  className="relative z-10 w-full py-1.5 flex items-center justify-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
+                  title="Розгорнути всі відпустки"
+                  aria-expanded={false}
+                >
+                  <span>
+                    {upcomingMyRequests.length > 3
+                      ? `Показати всі (${activeMyRequests.length})`
+                      : `Показати відгуляні (${pastMyRequests.length})`}
+                  </span>
+                  <svg
+                    className="w-3.5 h-3.5"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+              )}
             </div>
           )}
         </div>
       </div>
+
+      {/* Банер 2 на всю ширину: під календарем і під формою «Обраний період відпустки» */}
+      {isRequestsExpanded && activeMyRequests.length > 0 && (
+        <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
+          {activeSeason && (
+            <SeasonCardOverlay season={activeSeason} variant="overflowRequests" hangBottom />
+          )}
+          <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[#1E2A45]/70 pb-3">
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                Мої відпустки
+              </h4>
+              <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
+                {activeMyRequests.length}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsRequestsExpanded(false)}
+              className="px-3 py-1 flex items-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
+              aria-expanded={true}
+            >
+              <span>Згорнути</span>
+              <svg
+                className="w-3.5 h-3.5"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832l-3.71 3.938a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </button>
+          </div>
+
+          {upcomingMyRequests.length > 0 && (
+            <div className="relative z-10 space-y-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Заплановані ({upcomingMyRequests.length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                {upcomingMyRequests.map((req) => renderRequestItem(req))}
+              </div>
+            </div>
+          )}
+
+          {pastMyRequests.length > 0 && (
+            <div className="relative z-10 space-y-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Відгуляні ({pastMyRequests.length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                {pastMyRequests.map((req) => renderRequestItem(req))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
