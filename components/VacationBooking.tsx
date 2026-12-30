@@ -7,6 +7,8 @@ import {
   getDayStatusColor,
   isMonthLocked,
   isRequestLocked,
+  getKyivDateParts,
+  getKyivTodayStr,
   VacationRequest,
 } from '../lib/vacationRules';
 import { useActiveSeason, type SeasonQuarter } from '../lib/seasonTheme';
@@ -164,7 +166,13 @@ export default function VacationBooking({
     ? SEASON_RIGHT_ACCENT[activeSeason]
     : 'text-[#c7dff5]';
 
-  const [selectedYear, setSelectedYear] = useState(2027);
+  const availableYears = useMemo(() => {
+    const kyiv = getKyivDateParts();
+    const baseYear = kyiv.month === 12 ? kyiv.year + 1 : kyiv.year;
+    return [baseYear, baseYear + 1, baseYear + 2];
+  }, []);
+
+  const [selectedYear, setSelectedYear] = useState<number>(availableYears[0]);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -188,13 +196,12 @@ export default function VacationBooking({
     [user.hireDate, selectedYear, myRequests]
   );
 
-  const now = new Date();
-  const todayStr = formatDateKey(now);
+  const todayStr = getKyivTodayStr();
 
-  // Кешуємо зайняті минулі дати, щоб не обходити масив заявок 365 разів на рендер
+  // Кешуємо лише ВЛАСНІ минулі відпустки для закреслення в календарі
   const pastVacationDates = useMemo(() => {
     const set = new Set<string>();
-    for (const r of requests) {
+    for (const r of myRequests) {
       if (r.status === 'rejected') continue;
       if (r.start_date >= todayStr) continue;
       const start = parseLocalDate(r.start_date);
@@ -216,7 +223,7 @@ export default function VacationBooking({
       }
     }
     return set;
-  }, [requests, todayStr]);
+  }, [myRequests, todayStr]);
 
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
     const [, m] = dateStr.split('-').map(Number);
@@ -364,7 +371,6 @@ export default function VacationBooking({
         is_second_person: occupancyCheck.isSecondPerson || false,
       });
 
-      // Якщо сервер відхилив запит (result === false), не очищаємо форму і не показуємо успіх
       if (result === false) {
         return;
       }
@@ -383,6 +389,13 @@ export default function VacationBooking({
   };
 
   const activeMyRequests = myRequests.filter((r) => r.status !== 'rejected');
+  const rejectedMyRequests = myRequests
+    .filter((r) => r.status === 'rejected')
+    .sort(
+      (a, b) =>
+        b.start_date.localeCompare(a.start_date) ||
+        b.end_date.localeCompare(a.end_date)
+    );
 
   // Актуальні (майбутні та поточні): від найближчої дати до більш дальньої
   const upcomingMyRequests = activeMyRequests
@@ -404,10 +417,15 @@ export default function VacationBooking({
 
   const sidebarRequests = upcomingMyRequests.slice(0, 3);
   const canExpandRequests =
-    upcomingMyRequests.length > 3 || pastMyRequests.length > 0;
-  const showSidebarBanner = !isRequestsExpanded && activeMyRequests.length > 0;
+    upcomingMyRequests.length > 3 ||
+    pastMyRequests.length > 0 ||
+    rejectedMyRequests.length > 0;
+  const totalMyRequests = activeMyRequests.length + rejectedMyRequests.length;
+  const showSidebarBanner = !isRequestsExpanded && totalMyRequests > 0;
   const hiddenCount =
-    Math.max(0, upcomingMyRequests.length - 3) + pastMyRequests.length;
+    Math.max(0, upcomingMyRequests.length - 3) +
+    pastMyRequests.length +
+    rejectedMyRequests.length;
 
   const handleCancelClick = async (req: VacationRequest) => {
     if (cancellingId === req.id) return;
@@ -447,8 +465,9 @@ export default function VacationBooking({
   };
 
   const renderRequestItem = (req: VacationRequest, wrapperClassName = '') => {
-    const isPast = req.end_date < todayStr;
-    const isOngoing = !isPast && req.start_date <= todayStr;
+    const isRejected = req.status === 'rejected';
+    const isPast = !isRejected && req.end_date < todayStr;
+    const isOngoing = !isRejected && !isPast && req.start_date <= todayStr;
     const isLockedByLead = Boolean(req.locked_by_lead);
     const isLockedByDeadline = isRequestLocked(req.start_date, req.end_date);
     const isCancelLocked = isPast || isLockedByLead || isLockedByDeadline;
@@ -458,9 +477,11 @@ export default function VacationBooking({
       <div
         key={req.id}
         className={`p-3 border rounded-xl text-xs flex flex-col gap-2 transition ${
-          isPast
-            ? 'bg-[#0d121f]/45 border-[#222b40]/55 opacity-60'
-            : 'bg-[#131929]/80 border-[#2a3348]'
+          isRejected
+            ? 'bg-[#2a141d]/45 border-[#7c3448]/60'
+            : isPast
+              ? 'bg-[#0d121f]/45 border-[#222b40]/55 opacity-60'
+              : 'bg-[#131929]/80 border-[#2a3348]'
         } ${wrapperClassName}`}
       >
         <div className="flex justify-between items-center gap-2">
@@ -473,25 +494,40 @@ export default function VacationBooking({
           </span>
           <span
             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap flex-shrink-0 ${
-              isPast
-                ? 'bg-slate-800/60 text-slate-400 border border-slate-700/60'
-                : req.status === 'approved'
-                  ? 'bg-[#122622]/80 text-[#8fd3c2] border border-[#2f6b5f]/70'
-                  : 'bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70'
+              isRejected
+                ? 'bg-[#9e3f5b]/35 text-[#f0b4c2] border border-[#c85a7f]/45'
+                : isPast
+                  ? 'bg-slate-800/60 text-slate-400 border border-slate-700/60'
+                  : req.status === 'approved'
+                    ? 'bg-[#122622]/80 text-[#8fd3c2] border border-[#2f6b5f]/70'
+                    : 'bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70'
             }`}
           >
-            {isPast
-              ? 'Відгуляно'
-              : isOngoing
-                ? 'Триває'
-                : req.status === 'approved'
-                  ? 'Схвалено'
-                  : 'На погодженні'}
+            {isRejected
+              ? 'Відхилено'
+              : isPast
+                ? 'Відгуляно'
+                : isOngoing
+                  ? 'Триває'
+                  : req.status === 'approved'
+                    ? 'Схвалено'
+                    : 'На погодженні'}
           </span>
         </div>
+
+        {isRejected && req.lead_comment && (
+          <p className="text-[11px] text-[#f1a9ba] bg-[#1a0d13]/60 border border-[#7c3448]/40 rounded-lg px-2.5 py-1.5 leading-snug">
+            Причина: {req.lead_comment}
+          </p>
+        )}
+
         <div
           className={`flex justify-between items-center pt-1.5 border-t ${
-            isPast ? 'border-[#222b40]/40' : 'border-[#232c42]/70'
+            isRejected
+              ? 'border-[#7c3448]/35'
+              : isPast
+                ? 'border-[#222b40]/40'
+                : 'border-[#232c42]/70'
           }`}
         >
           <span
@@ -501,7 +537,12 @@ export default function VacationBooking({
           >
             {req.days_count} дн.
           </span>
-          {isCancelLocked ? (
+
+          {isRejected ? (
+            <span className="text-[10px] font-medium text-[#e59aab]">
+              Потребує нових дат
+            </span>
+          ) : isCancelLocked ? (
             <span
               className={`inline-flex items-center gap-1 text-[10px] font-medium whitespace-nowrap ${
                 isPast
@@ -638,9 +679,11 @@ export default function VacationBooking({
                   aria-label="Оберіть рік"
                   className={`h-[32px] px-3 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs font-semibold ${rightAccentText} outline-none focus:border-[#c97874]/75 transition cursor-pointer [color-scheme:dark]`}
                 >
-                  <option value={2027}>2027 рік</option>
-                  <option value={2028}>2028 рік</option>
-                  <option value={2029}>2029 рік</option>
+                  {availableYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y} рік
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -824,7 +867,7 @@ export default function VacationBooking({
                       const dt = parseLocalDate(next);
                       if (dt) {
                         const y = dt.getFullYear();
-                        if (y === 2027 || y === 2028 || y === 2029) {
+                        if (availableYears.includes(y)) {
                           setSelectedYear(y);
                         }
                       }
@@ -906,7 +949,7 @@ export default function VacationBooking({
             }`}
           >
             <div className={showSidebarBanner ? '' : 'overflow-hidden'}>
-              {activeMyRequests.length > 0 && (
+              {totalMyRequests > 0 && (
                 <div className="relative z-10 bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-3">
                   {activeSeason && (
                     <SeasonCardOverlay
@@ -921,9 +964,7 @@ export default function VacationBooking({
                     </h4>
                     {canExpandRequests && (
                       <span className="px-2 py-0.5 rounded-full bg-[#c85a7f]/15 border border-[#c85a7f]/35 text-[10px] font-bold text-[#e6a4b4]">
-                        {upcomingMyRequests.length > 0
-                          ? `+${hiddenCount}`
-                          : pastMyRequests.length}
+                        +{hiddenCount}
                       </span>
                     )}
                   </div>
@@ -948,8 +989,11 @@ export default function VacationBooking({
                     >
                       <span>
                         {upcomingMyRequests.length > 3
-                          ? `Показати всі (${activeMyRequests.length})`
-                          : `Показати відгуляні (${pastMyRequests.length})`}
+                          ? `Показати всі (${totalMyRequests})`
+                          : rejectedMyRequests.length > 0 &&
+                              pastMyRequests.length === 0
+                            ? `Показати відхилені (${rejectedMyRequests.length})`
+                            : `Показати історію (${pastMyRequests.length + rejectedMyRequests.length})`}
                       </span>
                       <svg
                         className="w-3.5 h-3.5"
@@ -975,19 +1019,19 @@ export default function VacationBooking({
       {/* Банер 2 на всю ширину: плавне розгортання */}
       <div
         className={`grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out ${
-          isRequestsExpanded && activeMyRequests.length > 0
+          isRequestsExpanded && totalMyRequests > 0
             ? 'grid-rows-[1fr] opacity-100 translate-y-0 mt-0'
             : 'grid-rows-[0fr] opacity-0 translate-y-3 pointer-events-none !mt-0'
         }`}
       >
         <div
           className={
-            isRequestsExpanded && activeMyRequests.length > 0
+            isRequestsExpanded && totalMyRequests > 0
               ? ''
               : 'overflow-hidden'
           }
         >
-          {activeMyRequests.length > 0 && (
+          {totalMyRequests > 0 && (
             <div className="relative z-10 w-full bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-4">
               {activeSeason && (
                 <SeasonCardOverlay
@@ -1002,7 +1046,7 @@ export default function VacationBooking({
                     Мої відпустки
                   </h4>
                   <span className="px-2 py-0.5 rounded-full bg-[#141a2a]/80 border border-[#2d364d] text-[10px] font-bold text-[#cbb07b]">
-                    {activeMyRequests.length}
+                    {totalMyRequests}
                   </span>
                 </div>
                 <button
@@ -1034,6 +1078,17 @@ export default function VacationBooking({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
                     {upcomingMyRequests.map((req) => renderRequestItem(req))}
+                  </div>
+                </div>
+              )}
+
+              {rejectedMyRequests.length > 0 && (
+                <div className="relative z-10 space-y-2">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#e59aab]">
+                    Відхилені ({rejectedMyRequests.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                    {rejectedMyRequests.map((req) => renderRequestItem(req))}
                   </div>
                 </div>
               )}
