@@ -1,6 +1,6 @@
 'use client';
 
-import { BrandLogo } from '../components/BrandLogo';
+import { BrandLogo, BrandIcon } from '../components/BrandLogo';
 import {
   WinterBackground,
   WinterSnowBank,
@@ -125,6 +125,24 @@ function UserCircleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
+function UserIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5.5 19.5c1.4-3.1 3.7-4.7 6.5-4.7s5.1 1.6 6.5 4.7" />
+    </svg>
+  );
+}
+
 function KeyIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
     <svg
@@ -162,6 +180,80 @@ function LogoutDoorIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   );
 }
 
+function CalendarIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+    </svg>
+  );
+}
+
+function SlidersIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M4 7h4M12 7h8M4 12h10M18 12h2M4 17h6M14 17h6" />
+      <circle cx="10" cy="7" r="2" />
+      <circle cx="16" cy="12" r="2" />
+      <circle cx="12" cy="17" r="2" />
+    </svg>
+  );
+}
+
+function MailIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="5.5" width="18" height="13" rx="2.2" />
+      <path d="m3.8 6.8 8.2 5.7 8.2-5.7" />
+    </svg>
+  );
+}
+
+function LockIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+      <path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" />
+    </svg>
+  );
+}
+
 function SeasonIcon({
   season,
   className = 'w-4 h-4',
@@ -191,7 +283,7 @@ const SEASON_SWITCHER_ICON_STYLE: Record<
   q1: {
     inactive: 'text-[#7f9fbe] hover:text-[#b6d2eb]',
     active:
-      'text-[#c7dff5] bg-[#7aa6cf]/18 border-[#7aa6cf]/65 shadow-[0_0_10px_rgba(122,166,207,0.24)]',
+      'text-[#c7dff5] bg-[#7aa6cf]/20 border-[#7aa6cf]/65 shadow-[0_0_10px_rgba(122,166,207,0.24)]',
   },
   q2: {
     inactive: 'text-[#c58293] hover:text-[#e3a8b8]',
@@ -216,25 +308,25 @@ const SEASON_STYLE: Record<
 > = {
   q1: {
     mainBg: 'bg-[#0B0F19]',
-    bar: 'bg-[#070b14] border-cyan-950/60',
+    bar: 'bg-[#070b14]/60 border-cyan-950/60 backdrop-blur-md',
     text: 'text-cyan-400',
-    activePill: 'bg-[#7aa6cf]/18 text-[#c7dff5] border-[#7aa6cf]/60',
+    activePill: 'bg-[#7aa6cf]/20 text-[#c7dff5] border-[#7aa6cf]/60',
   },
   q2: {
     mainBg: 'bg-[#0B1218]',
-    bar: 'bg-[#060c10] border-emerald-950/35',
+    bar: 'bg-[#060c10]/60 border-emerald-950/35 backdrop-blur-md',
     text: 'text-emerald-300',
     activePill: 'bg-[#c9788b]/20 text-[#f0c0ce] border-[#c9788b]/65',
   },
   q3: {
     mainBg: 'bg-[#0C101D]',
-    bar: 'bg-[#070a14] border-teal-950/60',
+    bar: 'bg-[#070a14]/60 border-teal-950/60 backdrop-blur-md',
     text: 'text-teal-300',
     activePill: 'bg-[#6ea6ad]/20 text-[#b5dce1] border-[#6ea6ad]/60',
   },
   q4: {
     mainBg: 'bg-[#120E10]',
-    bar: 'bg-[#0c080a] border-amber-950/60',
+    bar: 'bg-[#0c080a]/60 border-amber-950/60 backdrop-blur-md',
     text: 'text-amber-300',
     activePill: 'bg-[#c07f5b]/20 text-[#eac4ab] border-[#c07f5b]/60',
   },
@@ -242,7 +334,7 @@ const SEASON_STYLE: Record<
 
 const OFF_STYLE = {
   mainBg: 'bg-[#0B0F19]',
-  bar: 'bg-[#070b14] border-cyan-950/60',
+  bar: 'bg-[#070b14]/60 border-cyan-950/60 backdrop-blur-md',
   text: 'text-cyan-400',
   activePill: 'bg-[#20293d]/80 text-slate-200 border-[#434f68]/80',
 };
@@ -253,8 +345,8 @@ function UserProfileChip({ fullName }: { fullName: string }) {
   const restName = parts.slice(1).join(' ');
 
   return (
-    <div className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/50 via-[#c97874]/45 to-[#cbb07b]/58 shrink-0">
-      <div className="inline-flex items-center gap-2 h-[32px] px-3.5 rounded-full bg-[#121826]/95 whitespace-nowrap">
+    <div className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/50 via-[#c97874]/45 to-[#cbb07b]/60 shrink-0">
+      <div className="inline-flex items-center gap-2 h-[32px] px-3.5 rounded-full bg-[#121826]/90 whitespace-nowrap">
         <UserCircleIcon className="w-4 h-4 text-[#cbb07b] shrink-0" />
         <span className="text-xs leading-none">
           <span className="font-semibold text-white">{firstName}</span>
@@ -283,7 +375,7 @@ function SeasonSwitcher({
 
   return (
     <div
-      className={`inline-flex items-center h-[34px] gap-1 px-1.5 rounded-full bg-[#101624]/90 border border-[#2a3348] backdrop-blur-md ${className}`}
+      className={`inline-flex items-center h-[34px] gap-1 px-1.5 rounded-full bg-[#101624]/85 border border-[#2a3348] backdrop-blur-md ${className}`}
       role="group"
       aria-label="Вибір сезону"
     >
@@ -376,7 +468,7 @@ function SeasonToggleButton({
       className={`inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-full text-xs font-medium border transition backdrop-blur-md ${
         isEnabled
           ? `${activePill} hover:brightness-110`
-          : 'bg-[#101624]/90 text-[#8b95a8] border-[#2a3348] hover:text-slate-200'
+          : 'bg-[#101624]/85 text-[#8b95a8] border-[#2a3348] hover:text-slate-200'
       } ${className}`}
     >
       <SeasonIcon season={autoSeason} className="w-3.5 h-3.5" />
@@ -771,114 +863,169 @@ export default function Home() {
         />
 
         <div className="relative z-20 w-full flex-1 flex items-center justify-center p-4 pt-8 pb-40 sm:pb-44 lg:pb-52">
-          <div className="relative w-full max-w-md p-8 bg-[#101726]/95 border border-[#1E2A45] rounded-3xl shadow-2xl">
+          <div className="relative w-full max-w-[420px] p-8 sm:p-9 bg-[#0d1322]/65 backdrop-blur-md border border-[#283249] rounded-3xl shadow-2xl">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-8 right-8 h-px bg-gradient-to-r from-transparent via-[#c97874]/60 to-transparent"
+            />
             {isWinter && <FrostedCardOverlay variant="auth" />}
             {season && season !== 'q1' && <SeasonCardOverlay season={season} variant="auth" />}
 
             <div className="relative z-10 space-y-6">
-              <div className="flex bg-[#0B0F19] p-1 rounded-2xl text-xs font-bold border border-[#1E2A45]">
+              <div className="flex flex-col items-center text-center gap-3">
+                <BrandIcon size={58} />
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-white">
+                    Мої відпустки
+                  </h1>
+                  <p className="text-xs font-medium text-[#8b95a8] mt-1">
+                    {authMode === 'login' ? 'Збережені спогади' : 'Реєстрація співробітника'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 border-b border-[#252f44]/90 text-xs">
                 <button
                   type="button"
-                  onClick={() => { setAuthMode('login'); setAuthError(null); }}
-                  className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'login' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
+                  onClick={() => {
+                    setAuthMode('login');
+                    setAuthError(null);
+                  }}
+                  className={`relative pb-3 text-center transition ${
+                    authMode === 'login'
+                      ? 'text-white font-semibold'
+                      : 'text-[#8b95a8] hover:text-slate-200 font-medium'
+                  }`}
                 >
                   Вхід
+                  {authMode === 'login' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-full bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] shadow-[0_0_8px_rgba(201,120,116,0.45)]"
+                    />
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setAuthMode('register'); setAuthError(null); }}
-                  className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'register' ? 'bg-cyan-500 text-slate-950 font-black' : 'text-slate-400'}`}
+                  onClick={() => {
+                    setAuthMode('register');
+                    setAuthError(null);
+                  }}
+                  className={`relative pb-3 text-center transition ${
+                    authMode === 'register'
+                      ? 'text-white font-semibold'
+                      : 'text-[#8b95a8] hover:text-slate-200 font-medium'
+                  }`}
                 >
                   Реєстрація
+                  {authMode === 'register' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-full bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] shadow-[0_0_8px_rgba(201,120,116,0.45)]"
+                    />
+                  )}
                 </button>
               </div>
 
-              <div>
-                {authMode === 'login' ? (
-                  <BrandLogo />
-                ) : (
-                  <h2 className="text-xl font-black text-white">Реєстрація співробітника</h2>
-                )}
-                <p className="text-xs text-slate-400 mt-1.5">
-                  {authMode === 'login'
-                    ? 'Введіть дані для входу в акаунт'
-                    : 'Реєстрація доступна для пошт, доданих Тімлідом'}
-                </p>
-              </div>
+              <p className="text-center text-xs text-[#8b95a8] -mt-2">
+                {authMode === 'login'
+                  ? 'Введіть дані для входу в акаунт'
+                  : 'Реєстрація доступна для пошт, доданих Тімлідом'}
+              </p>
 
               <form onSubmit={handleAuthSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">Email</label>
-                  <input
-                    type="email"
-                    placeholder="name@gmail.com"
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                    required
-                  />
+                  <label className="block text-xs font-medium text-[#9aa4b8] mb-1.5">Email</label>
+                  <div className="relative">
+                    <MailIcon className="w-4 h-4 text-[#cbb07b] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder="name@gmail.com"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      className="w-full h-[42px] pl-10 pr-3.5 bg-[#131929]/80 border border-[#2c354c] rounded-xl text-sm text-slate-100 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition"
+                      required
+                    />
+                  </div>
                 </div>
 
                 {authMode === 'register' && (
                   <>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-400 mb-1">ПІБ (Повне ім'я)</label>
-                      <input
-                        type="text"
-                        placeholder="Іван Іванов"
-                        value={fullNameInput}
-                        onChange={(e) => setFullNameInput(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                        required
-                      />
+                      <label className="block text-xs font-medium text-[#9aa4b8] mb-1.5">
+                        ПІБ (Повне ім&apos;я)
+                      </label>
+                      <div className="relative">
+                        <UserIcon className="w-4 h-4 text-[#cbb07b] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder="Іван Іванов"
+                          value={fullNameInput}
+                          onChange={(e) => setFullNameInput(e.target.value)}
+                          className="w-full h-[42px] pl-10 pr-3.5 bg-[#131929]/80 border border-[#2c354c] rounded-xl text-sm text-slate-100 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition"
+                          required
+                        />
+                      </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-400 mb-1">Дата початку роботи (найму)</label>
-                      <input
-                        type="date"
-                        value={hireDateInput}
-                        onChange={(e) => setHireDateInput(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                        required
-                      />
+                      <label className="block text-xs font-medium text-[#9aa4b8] mb-1.5">
+                        Дата початку роботи (найму)
+                      </label>
+                      <div className="relative">
+                        <CalendarIcon className="w-4 h-4 text-[#cbb07b] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="date"
+                          value={hireDateInput}
+                          onChange={(e) => setHireDateInput(e.target.value)}
+                          className="w-full h-[42px] pl-10 pr-3.5 bg-[#131929]/80 border border-[#2c354c] rounded-xl text-sm text-slate-100 outline-none focus:border-[#c97874]/75 transition [color-scheme:dark]"
+                          required
+                        />
+                      </div>
                     </div>
                   </>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">Пароль</label>
-                  <input
-                    type="password"
-                    placeholder={
-                      authMode === 'register'
-                        ? 'Мін. 8 символів (літери та цифри)'
-                        : 'Вкажіть ваш пароль'
-                    }
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
-                    required
-                  />
+                  <label className="block text-xs font-medium text-[#9aa4b8] mb-1.5">Пароль</label>
+                  <div className="relative">
+                    <LockIcon className="w-4 h-4 text-[#cbb07b] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      placeholder={
+                        authMode === 'register'
+                          ? 'Мін. 8 символів (літери та цифри)'
+                          : 'Вкажіть ваш пароль'
+                      }
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      className="w-full h-[42px] pl-10 pr-3.5 bg-[#131929]/80 border border-[#2c354c] rounded-xl text-sm text-slate-100 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition"
+                      required
+                    />
+                  </div>
                 </div>
 
                 {authError && (
-                  <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">
+                  <div className="p-3 bg-[#2a141d]/80 border border-[#7c3448]/70 text-[#f1a9ba] text-xs rounded-xl">
                     {authError}
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={isSubmittingAuth}
-                  className="w-full py-3 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 font-bold text-sm rounded-xl transition"
-                >
-                  {isSubmittingAuth
-                    ? 'Зачекайте...'
-                    : authMode === 'login'
-                    ? 'Увійти'
-                    : 'Зареєструватися'}
-                </button>
+                <div className="pt-1">
+                  <div className="p-[1px] rounded-full bg-gradient-to-r from-[#be5582] via-[#c97874] to-[#cbb07b] shadow-[0_4px_18px_rgba(201,120,116,0.2)]">
+                    <button
+                      type="submit"
+                      disabled={isSubmittingAuth}
+                      className="w-full h-[44px] bg-[#181f30]/90 hover:bg-[#1f273c] active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm rounded-full transition"
+                    >
+                      {isSubmittingAuth
+                        ? 'Зачекайте...'
+                        : authMode === 'login'
+                        ? 'Увійти'
+                        : 'Зареєструватися'}
+                    </button>
+                  </div>
+                </div>
               </form>
             </div>
           </div>
@@ -902,7 +1049,7 @@ export default function Home() {
         <SeasonBackground season={season} />
 
         <div className="relative z-20">
-          <header className="bg-[#0f1523]/92 border-b border-[#232c42] sticky top-0 z-50 backdrop-blur-md">
+          <header className="bg-[#0f1523]/50 border-b border-[#232c42]/70 sticky top-0 z-50 backdrop-blur-md">
             <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
               <BrandLogo />
               <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
@@ -924,7 +1071,7 @@ export default function Home() {
                   />
                 )}
 
-                <div className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/55 via-[#c97874]/48 to-[#cbb07b]/62 shrink-0">
+                <div className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/55 via-[#c97874]/50 to-[#cbb07b]/60 shrink-0">
                   <button
                     type="button"
                     aria-expanded={showSecurityPanel}
@@ -935,8 +1082,8 @@ export default function Home() {
                     }}
                     className={`inline-flex items-center gap-1.5 h-[32px] px-3.5 rounded-full text-xs font-medium transition whitespace-nowrap ${
                       showSecurityPanel
-                        ? 'bg-[#211a25] text-[#f3e1c9] shadow-[0_0_12px_rgba(201,120,116,0.22)]'
-                        : 'bg-[#121826]/95 hover:bg-[#1b2234] text-slate-100'
+                        ? 'bg-[#211a25]/90 text-[#f3e1c9] shadow-[0_0_12px_rgba(201,120,116,0.22)]'
+                        : 'bg-[#121826]/90 hover:bg-[#1b2234]/95 text-slate-100'
                     }`}
                   >
                     <KeyIcon className="w-3.5 h-3.5 text-[#cbb07b] shrink-0" />
@@ -955,7 +1102,7 @@ export default function Home() {
             </div>
 
             {showSecurityPanel && (
-              <div className="border-t border-[#232c42] bg-[#0e1422]/95">
+              <div className="border-t border-[#232c42]/60 bg-transparent">
                 <div className="max-w-[1500px] mx-auto px-4 py-4 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
                   <form onSubmit={handleChangeOwnPassword} className="flex flex-wrap items-end gap-3 flex-1">
                     <div>
@@ -967,7 +1114,7 @@ export default function Home() {
                         value={currentPassInput}
                         onChange={(e) => setCurrentPassInput(e.target.value)}
                         placeholder="••••••"
-                        className="h-[36px] px-3.5 bg-[#141a2a] border border-[#2d364d] rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-44"
+                        className="h-[36px] px-3.5 bg-[#141a2a]/75 border border-[#2d364d]/80 rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-44"
                         required
                       />
                     </div>
@@ -980,7 +1127,7 @@ export default function Home() {
                         value={newPassInput}
                         onChange={(e) => setNewPassInput(e.target.value)}
                         placeholder="Новий пароль"
-                        className="h-[36px] px-3.5 bg-[#141a2a] border border-[#2d364d] rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-52"
+                        className="h-[36px] px-3.5 bg-[#141a2a]/75 border border-[#2d364d]/80 rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-52"
                         required
                       />
                     </div>
@@ -993,7 +1140,7 @@ export default function Home() {
                         value={confirmPassInput}
                         onChange={(e) => setConfirmPassInput(e.target.value)}
                         placeholder="Повторіть пароль"
-                        className="h-[36px] px-3.5 bg-[#141a2a] border border-[#2d364d] rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-44"
+                        className="h-[36px] px-3.5 bg-[#141a2a]/75 border border-[#2d364d]/80 rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-44"
                         required
                       />
                     </div>
@@ -1010,7 +1157,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={handleLogoutAllDevices}
-                      className="inline-flex items-center gap-1.5 h-[36px] px-3.5 bg-[#2a1914]/90 hover:bg-[#38211a] text-[#e09d72] border border-[#6e3d28]/80 rounded-xl text-xs font-medium transition whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 h-[36px] px-3.5 bg-[#2a1914]/80 hover:bg-[#38211a]/90 text-[#e09d72] border border-[#6e3d28]/80 rounded-xl text-xs font-medium transition whitespace-nowrap"
                     >
                       <LogoutDoorIcon className="w-3.5 h-3.5 shrink-0" />
                       <span>Вийти з усіх пристроїв</span>
@@ -1018,7 +1165,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setShowSecurityPanel(false)}
-                      className="h-[36px] px-4 bg-[#141a2a] hover:bg-[#1e263b] text-[#c5ccd9] border border-[#2d364d] rounded-xl text-xs font-medium transition"
+                      className="h-[36px] px-4 bg-[#141a2a]/75 hover:bg-[#1e263b]/85 text-[#c5ccd9] border border-[#2d364d]/80 rounded-xl text-xs font-medium transition"
                     >
                       Закрити
                     </button>
@@ -1028,12 +1175,12 @@ export default function Home() {
                 {(securityError || securitySuccess) && (
                   <div className="max-w-[1500px] mx-auto px-4 pb-3">
                     {securityError && (
-                      <div className="p-2.5 bg-[#2a141d]/80 border border-[#7c3448]/70 text-[#f1a9ba] text-xs rounded-xl">
+                      <div className="p-2.5 bg-[#2a141d]/75 border border-[#7c3448]/70 text-[#f1a9ba] text-xs rounded-xl">
                         {securityError}
                       </div>
                     )}
                     {securitySuccess && (
-                      <div className="p-2.5 bg-[#122622]/80 border border-[#2f6b5f]/70 text-[#8fd3c2] text-xs rounded-xl">
+                      <div className="p-2.5 bg-[#122622]/75 border border-[#2f6b5f]/70 text-[#8fd3c2] text-xs rounded-xl">
                         {securitySuccess}
                       </div>
                     )}
@@ -1045,32 +1192,54 @@ export default function Home() {
 
           <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-36 sm:pb-44 lg:pb-52 xl:pb-56 space-y-6">
             {isLead && (
-              <div className="flex flex-wrap gap-2 border-b border-[#1E2A45] pb-4">
-                <button
-                  onClick={() => setActiveTab('booking')}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-                    activeTab === 'booking' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
-                  }`}
+              <div className="border-b border-[#232c42]/70 pb-4">
+                <div
+                  className="inline-flex items-center gap-1 p-1 rounded-full bg-[#101624]/80 border border-[#2a3348] backdrop-blur-md max-w-full overflow-x-auto"
+                  role="tablist"
+                  aria-label="Розділи порталу"
                 >
-                  👁️ Календар відпусток
-                </button>
-                <button
-                  onClick={() => setActiveTab('admin')}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-2 ${
-                    activeTab === 'admin' ? 'bg-cyan-500 text-slate-950' : 'bg-[#101726] text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <span>⚙️ До Тімлідської (Погодження)</span>
-                  {pendingCount > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                        activeTab === 'admin' ? 'bg-slate-950 text-cyan-300' : 'bg-cyan-500/20 text-cyan-300'
-                      }`}
-                    >
-                      {pendingCount}
-                    </span>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'booking'}
+                    onClick={() => setActiveTab('booking')}
+                    className={`inline-flex items-center gap-2 h-[34px] px-4 rounded-full text-xs transition whitespace-nowrap shrink-0 ${
+                      activeTab === 'booking'
+                        ? 'bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] text-[#1b1416] font-semibold shadow-[0_2px_12px_rgba(201,120,116,0.22)]'
+                        : 'text-[#9aa4b8] hover:text-slate-100 font-medium'
+                    }`}
+                  >
+                    <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>Календар відпусток</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'admin'}
+                    title="До Тімлідської (Погодження)"
+                    onClick={() => setActiveTab('admin')}
+                    className={`inline-flex items-center gap-2 h-[34px] px-4 rounded-full text-xs transition whitespace-nowrap shrink-0 ${
+                      activeTab === 'admin'
+                        ? 'bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] text-[#1b1416] font-semibold shadow-[0_2px_12px_rgba(201,120,116,0.22)]'
+                        : 'text-[#9aa4b8] hover:text-slate-100 font-medium'
+                    }`}
+                  >
+                    <SlidersIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>До Тімлідської</span>
+                    {pendingCount > 0 && (
+                      <span
+                        className={`inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-bold leading-none ${
+                          activeTab === 'admin'
+                            ? 'bg-[#1b1416]/85 text-[#f3e1c9]'
+                            : 'bg-[#c85a7f]/20 text-[#e6a4b4] border border-[#c85a7f]/35'
+                        }`}
+                      >
+                        {pendingCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
               </div>
             )}
 
