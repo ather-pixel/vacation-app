@@ -304,6 +304,16 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 400, error: 'Некоректний діапазон дат.' };
         }
 
+<<<<<<< HEAD
+        // Роки незалежні: одна заявка може бути лише в межах одного календарного року
+        if (sY !== eY) {
+          return {
+            ok: false as const,
+            status: 400,
+            error:
+              'Роки незалежні: заявка має бути в межах одного календарного року. Оформіть періоди різних років окремими заявками.',
+          };
+=======
         const daysCount = getDaysBetweenInclusive(startDateStr, endDateStr);
         if (daysCount <= 0) {
           return { ok: false as const, status: 400, error: 'Некоректний діапазон дат.' };
@@ -334,8 +344,15 @@ export async function POST(request: Request) {
                   : `Перевищено річний баланс відпустки за ${year} рік.`,
             };
           }
+>>>>>>> 65a49ce59b5c53d1d13b20a924abda9d8a1c1ba5
         }
 
+        const daysCount = getDaysBetweenInclusive(startDateStr, endDateStr);
+        if (daysCount <= 0) {
+          return { ok: false as const, status: 400, error: 'Некоректний діапазон дат.' };
+        }
+
+        // Валідація правил (зокрема блокування січня, дедлайн 20-го, 6 міс. стажу, накопичувальний ліміт і слоти)
         const occupancy = validateOccupancy(
           start,
           end,
@@ -349,6 +366,23 @@ export async function POST(request: Request) {
             ok: false as const,
             status: 400,
             error: occupancy.error || 'Дата недоступна.',
+          };
+        }
+
+        const myRequests = currentData.requests.filter(
+          (r) => r.user_id.trim().toLowerCase() === sessionEmail
+        );
+        const yearBalance = calculateVacationBalances(
+          sessionUser.hireDate,
+          sY,
+          myRequests
+        );
+
+        if (daysCount > yearBalance.remainingAnnual) {
+          return {
+            ok: false as const,
+            status: 400,
+            error: 'Перевищено річний баланс відпустки.',
           };
         }
 
