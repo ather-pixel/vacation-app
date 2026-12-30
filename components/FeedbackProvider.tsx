@@ -156,7 +156,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
 
   const nextIdRef = useRef(1);
-  const timersRef = useRef>>(new Map());
+  const timersRef = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const resolverRef = useRef<((value: boolean) => void) | null>(null);
 
   const dismissToast = useCallback((id: number) => {
