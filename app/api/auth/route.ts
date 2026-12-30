@@ -155,7 +155,6 @@ export async function POST(request: Request) {
           let changed = false;
           currentData.registeredUsers = currentData.registeredUsers.map((u) => {
             if (u.email.trim().toLowerCase() !== session.email) return u;
-            // Захист: відкликаний старий токен не має інкрементувати версію нової сесії
             if ((u.sessionVersion ?? 1) !== session.version) return u;
             changed = true;
             return {
@@ -187,10 +186,15 @@ export async function POST(request: Request) {
       const session = verifySessionToken(token);
 
       if (!session) {
-        return NextResponse.json(
-          { success: false, error: 'Необхідна авторизація.' },
+        const res = NextResponse.json(
+          { success: false, error: 'Необхідна авторизація.', sessionExpired: true },
           { status: 401, headers: NO_STORE_HEADERS }
         );
+        res.cookies.set(SESSION_COOKIE_NAME, '', {
+          ...getSessionCookieOptions(),
+          maxAge: 0,
+        });
+        return res;
       }
 
       const rateCheck = await checkLoginRateLimit(session.email, clientIp);
@@ -238,8 +242,9 @@ export async function POST(request: Request) {
         if (!Array.isArray(currentData.registeredUsers)) {
           return {
             ok: false as const,
-            status: 404,
-            error: 'Користувача не знайдено.',
+            status: 401,
+            error: 'Сесія застаріла. Увійдіть у систему знову.',
+            sessionExpired: true,
           };
         }
 
@@ -249,8 +254,9 @@ export async function POST(request: Request) {
         if (idx === -1) {
           return {
             ok: false as const,
-            status: 404,
-            error: 'Користувача не знайдено.',
+            status: 401,
+            error: 'Сесія застаріла. Увійдіть у систему знову.',
+            sessionExpired: true,
           };
         }
 
@@ -262,6 +268,7 @@ export async function POST(request: Request) {
             ok: false as const,
             status: 401,
             error: 'Сесія застаріла. Увійдіть у систему знову.',
+            sessionExpired: true,
           };
         }
 
@@ -301,10 +308,19 @@ export async function POST(request: Request) {
             { status: 401, headers: NO_STORE_HEADERS }
           );
         }
-        return NextResponse.json(
-          { success: false, error: lockResult.error },
+        const sessionExpired =
+          'sessionExpired' in lockResult && Boolean(lockResult.sessionExpired);
+        const res = NextResponse.json(
+          { success: false, error: lockResult.error, sessionExpired },
           { status: lockResult.status, headers: NO_STORE_HEADERS }
         );
+        if (sessionExpired) {
+          res.cookies.set(SESSION_COOKIE_NAME, '', {
+            ...getSessionCookieOptions(),
+            maxAge: 0,
+          });
+        }
+        return res;
       }
 
       await clearLoginRateLimit(session.email, clientIp);
@@ -342,7 +358,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Реєстрація нового співробітника
+    // 4. Реєстрація нового співробітника (звичайні одруківки у формі не спалюють IP-ліміт)
     if (action === 'register') {
       const regRateCheck = await checkRegisterRateLimit(clientIp);
       if (regRateCheck.blocked) {
@@ -354,7 +370,6 @@ export async function POST(request: Request) {
 
       const strength = validatePasswordStrength(password, cleanEmail);
       if (!strength.valid) {
-        await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: strength.error },
           { status: 400, headers: NO_STORE_HEADERS }
@@ -366,7 +381,6 @@ export async function POST(request: Request) {
         .trim()
         .slice(0, 100);
       if (fullName.length < 2) {
-        await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: 'Вкажіть ваше ПІБ.' },
           { status: 400, headers: NO_STORE_HEADERS }
@@ -375,7 +389,6 @@ export async function POST(request: Request) {
 
       const hireDate = asString(body.hireDate).trim();
       if (!isValidDateString(hireDate)) {
-        await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: 'Некоректна дата початку роботи.' },
           { status: 400, headers: NO_STORE_HEADERS }
@@ -509,7 +522,6 @@ export async function POST(request: Request) {
           if (idx === -1) return;
 
           const target = freshData.registeredUsers[idx];
-          // Захист: не перезаписуємо пароль, якщо він або sessionVersion встигли змінитись паралельно
           if ((target.sessionVersion ?? 1) !== sessionVersion) return;
           if (
             target.passwordHash !== userRecord.passwordHash ||

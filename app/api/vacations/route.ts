@@ -33,6 +33,7 @@ import {
 } from '../../../lib/vacationRules';
 
 const KV_KEY = 'shifton_vacation_data';
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 
 const DEFAULT_DATA: PortalData = {
   requests: [],
@@ -40,6 +41,10 @@ const DEFAULT_DATA: PortalData = {
   leadEmails: [PROTECTED_LEAD_EMAIL],
   allowedEmails: [PROTECTED_LEAD_EMAIL],
 };
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
 
 function normalizeLeadEmails(leadEmails?: string[]): string[] {
   const set = new Set<string>([PROTECTED_LEAD_EMAIL]);
@@ -173,7 +178,7 @@ export async function GET(request: Request) {
           leadEmails: [],
           allowedEmails: [],
         },
-        { status: 401, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        { status: 401, headers: NO_STORE_HEADERS }
       );
       res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
       return res;
@@ -183,13 +188,13 @@ export async function GET(request: Request) {
     const isLead = normalizeLeadEmails(data.leadEmails).includes(sessionEmail);
 
     return NextResponse.json(buildScopedPayload(data, auth.user, isLead), {
-      headers: { 'Cache-Control': 'no-store, max-age=0' },
+      headers: NO_STORE_HEADERS,
     });
   } catch (error) {
     console.error('KV GET Error:', error);
     return NextResponse.json(
       { isLead: false, requests: [], registeredUsers: [], leadEmails: [], allowedEmails: [] },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
@@ -199,12 +204,28 @@ export async function POST(request: Request) {
     if (!verifySameOrigin(request)) {
       return NextResponse.json(
         { success: false, error: 'Неприпустиме джерело запиту.' },
-        { status: 403 }
+        { status: 403, headers: NO_STORE_HEADERS }
       );
     }
 
-    const body = await request.json();
-    const action = String(body?.action || '');
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return NextResponse.json(
+          { success: false, error: 'Некоректний формат запиту.' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Некоректний формат JSON.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const action = asString(body.action);
 
     const result = await withDataLock(async () => {
       const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
@@ -229,8 +250,8 @@ export async function POST(request: Request) {
 
       // 1. Подання нової заявки на відпустку
       if (action === 'add_request') {
-        const startDateStr = String(body?.start_date || '').trim();
-        const endDateStr = String(body?.end_date || startDateStr).trim();
+        const startDateStr = asString(body.start_date).trim();
+        const endDateStr = (asString(body.end_date) || startDateStr).trim();
 
         if (
           !isValidDateString(startDateStr) ||
@@ -309,7 +330,7 @@ export async function POST(request: Request) {
 
       // 2. Скасування / видалення заявки
       else if (action === 'cancel_request') {
-        const reqId = String(body?.id || '').trim();
+        const reqId = asString(body.id).trim();
         const targetReq = currentData.requests.find((r) => r.id === reqId);
 
         if (!targetReq) {
@@ -349,7 +370,7 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const reqId = String(body?.id || '').trim();
+        const reqId = asString(body.id).trim();
         const targetReq = currentData.requests.find((r) => r.id === reqId);
 
         if (!targetReq) {
@@ -379,14 +400,14 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const reqId = String(body?.id || '').trim();
+        const reqId = asString(body.id).trim();
         const targetReq = currentData.requests.find((r) => r.id === reqId);
 
         if (!targetReq) {
           return { ok: false as const, status: 404, error: 'Заявку не знайдено.' };
         }
 
-        const comment = String(body?.comment || 'Відхилено Тімлідом').trim().slice(0, 200);
+        const comment = (asString(body.comment).trim() || 'Відхилено Тімлідом').slice(0, 200);
         currentData.requests = currentData.requests.map((r) =>
           r.id === reqId
             ? { ...r, status: 'rejected' as const, lead_comment: comment, locked_by_lead: false }
@@ -400,8 +421,8 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const reqId = String(body?.id || '').trim();
-        const locked = Boolean(body?.locked);
+        const reqId = asString(body.id).trim();
+        const locked = Boolean(body.locked);
         const targetReq = currentData.requests.find((r) => r.id === reqId);
 
         if (!targetReq) {
@@ -426,7 +447,7 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const targetEmail = String(body?.email || '').trim().toLowerCase();
+        const targetEmail = asString(body.email).trim().toLowerCase();
         if (!isValidEmail(targetEmail)) {
           return { ok: false as const, status: 400, error: 'Некоректний email.' };
         }
@@ -444,7 +465,7 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const targetEmail = String(body?.email || '').trim().toLowerCase();
+        const targetEmail = asString(body.email).trim().toLowerCase();
         if (targetEmail === PROTECTED_LEAD_EMAIL) {
           return {
             ok: false as const,
@@ -468,7 +489,7 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const targetEmail = String(body?.email || '').trim().toLowerCase();
+        const targetEmail = asString(body.email).trim().toLowerCase();
         if (!isValidEmail(targetEmail)) {
           return { ok: false as const, status: 400, error: 'Некоректний формат email.' };
         }
@@ -483,7 +504,7 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const targetEmail = String(body?.email || '').trim().toLowerCase();
+        const targetEmail = asString(body.email).trim().toLowerCase();
         if (targetEmail === PROTECTED_LEAD_EMAIL || currentData.leadEmails.includes(targetEmail)) {
           return {
             ok: false as const,
@@ -495,12 +516,16 @@ export async function POST(request: Request) {
         await kv.set(KV_KEY, currentData);
       }
 
-      // 9. Видалення акаунту користувача + видалення його pending і майбутніх/поточних approved відпусток (минулі лишаються в історії)
+      // 9. Видалення акаунту користувача + видалення його pending, rejected і майбутніх/поточних approved відпусток
       else if (action === 'delete_user') {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const targetEmail = String(body?.email || '').trim().toLowerCase();
+        const targetEmail = asString(body.email).trim().toLowerCase();
+
+        if (!isValidEmail(targetEmail)) {
+          return { ok: false as const, status: 400, error: 'Некоректний email.' };
+        }
 
         if (targetEmail === PROTECTED_LEAD_EMAIL) {
           return {
@@ -518,6 +543,13 @@ export async function POST(request: Request) {
           };
         }
 
+        const existsInUsers = currentData.registeredUsers.some(
+          (u) => u.email.trim().toLowerCase() === targetEmail
+        );
+        if (!existsInUsers) {
+          return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
+        }
+
         const todayStr = getKyivTodayStr();
 
         currentData.registeredUsers = currentData.registeredUsers.filter(
@@ -527,7 +559,7 @@ export async function POST(request: Request) {
         currentData.allowedEmails = currentData.allowedEmails.filter((e) => e !== targetEmail);
         currentData.requests = currentData.requests.filter((r) => {
           if (r.user_id.trim().toLowerCase() !== targetEmail) return true;
-          if (r.status === 'pending') return false;
+          if (r.status === 'pending' || r.status === 'rejected') return false;
           if (r.status === 'approved' && r.end_date >= todayStr) return false;
           return true;
         });
@@ -539,8 +571,8 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const targetEmail = String(body?.email || '').trim().toLowerCase();
-        const newHireDate = String(body?.hireDate || '').trim();
+        const targetEmail = asString(body.email).trim().toLowerCase();
+        const newHireDate = asString(body.hireDate).trim();
 
         if (!isValidDateString(newHireDate) || !isValidFullDateString(newHireDate)) {
           return { ok: false as const, status: 400, error: 'Некоректний формат дати найму.' };
@@ -572,8 +604,8 @@ export async function POST(request: Request) {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
-        const targetEmail = String(body?.email || '').trim().toLowerCase();
-        const newPassword = String(body?.newPassword || '');
+        const targetEmail = asString(body.email).trim().toLowerCase();
+        const newPassword = asString(body.newPassword);
 
         const strength = validatePasswordStrength(newPassword, targetEmail);
         if (!strength.valid) {
@@ -619,7 +651,7 @@ export async function POST(request: Request) {
     if (!result.ok) {
       const res = NextResponse.json(
         { success: false, error: result.error },
-        { status: result.status }
+        { status: result.status, headers: NO_STORE_HEADERS }
       );
       if (result.clearCookie) {
         res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
@@ -627,16 +659,22 @@ export async function POST(request: Request) {
       return res;
     }
 
-    return NextResponse.json({
-      success: true,
-      ...result.payload,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        ...result.payload,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (error) {
     console.error('KV POST Error:', error);
     const message =
       error instanceof Error && error.message.includes('тимчасово зайнятий')
         ? error.message
         : 'Помилка збереження даних.';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: message },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

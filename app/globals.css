@@ -52,3 +52,40 @@ body {
     scrollbar-color: rgba(154, 164, 184, 0.38) transparent;
   }
 }
+
+@keyframes mvToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mvModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mv-toast-in {
+  animation: mvToastIn 220ms ease-out;
+}
+
+.mv-modal-in {
+  animation: mvModalIn 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-toast-in,
+  .mv-modal-in {
+    animation: none !important;
+  }
+}

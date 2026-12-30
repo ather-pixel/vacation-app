@@ -19,6 +19,60 @@ const RELEASE_LOCK_LUA = `
   end
 `;
 
+const RECORD_RATE_LIMIT_LUA = `
+  local key = KEYS[1]
+  local now = tonumber(ARGV[1])
+  local maxAttempts = tonumber(ARGV[2])
+  local firstLockMs = tonumber(ARGV[3])
+  local repeatLockMs = tonumber(ARGV[4])
+  local ttlSeconds = ARGV[5]
+
+  local attempts = 0
+  local lockoutCount = 0
+  local lockedUntil = 0
+
+  local raw = redis.call("GET", key)
+  if raw then
+    local ok, rec = pcall(cjson.decode, raw)
+    if ok and type(rec) == "table" then
+      attempts = tonumber(rec.attempts) or 0
+      lockoutCount = tonumber(rec.lockoutCount) or 0
+      lockedUntil = tonumber(rec.lockedUntil) or 0
+    end
+  end
+
+  if lockedUntil > 0 and lockedUntil <= now then
+    lockedUntil = 0
+  end
+
+  if lockedUntil > now then
+    return { attempts, lockoutCount, lockedUntil, 1 }
+  end
+
+  attempts = attempts + 1
+  local isLocked = 0
+
+  if attempts >= maxAttempts then
+    lockoutCount = lockoutCount + 1
+    attempts = 0
+    local duration = firstLockMs
+    if lockoutCount > 1 then
+      duration = repeatLockMs
+    end
+    lockedUntil = now + duration
+    isLocked = 1
+  end
+
+  local payload = cjson.encode({
+    attempts = attempts,
+    lockoutCount = lockoutCount,
+    lockedUntil = lockedUntil
+  })
+
+  redis.call("SET", key, payload, "EX", ttlSeconds)
+  return { attempts, lockoutCount, lockedUntil, isLocked }
+`;
+
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const RATE_LIMIT_TTL_SECONDS = 8 * 24 * 60 * 60; // 8 діб
@@ -73,6 +127,13 @@ interface RateLimitRecord {
   attempts: number;
   lockoutCount: number;
   lockedUntil: number;
+}
+
+interface RateLimitStepResult {
+  attempts: number;
+  lockoutCount: number;
+  lockedUntil: number;
+  isLocked: boolean;
 }
 
 function getSecretKey(): string {
@@ -190,7 +251,8 @@ export async function withDataLock<T>(fn: () => Promise<T>): Promise<T> {
  */
 export function verifySameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  const rawHost = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  const host = rawHost ? rawHost.split(',')[0]?.trim() : '';
 
   if (!origin) {
     const fetchSite = request.headers.get('sec-fetch-site');
@@ -243,14 +305,14 @@ export function isValidEmail(email: string): boolean {
 }
 
 /**
- * Сувора перевірка календарної дати у форматі YYYY-MM-DD
+ * Сувора перевірка календарної дати у форматі YYYY-MM-DD (синхронізовано з lib/vacationRules.ts: 1950..2100)
  */
 export function isValidDateString(dateStr: string): boolean {
   if (typeof dateStr !== 'string') return false;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
 
   const [y, m, d] = dateStr.split('-').map(Number);
-  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) {
+  if (y < 1950 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) {
     return false;
   }
 
@@ -263,15 +325,18 @@ export function isValidDateString(dateStr: string): boolean {
 }
 
 /**
- * Отримує IP-адресу клієнта із заголовків запиту
+ * Отримує IP-адресу клієнта із заголовків запиту (пріоритет x-real-ip)
  */
 export function getClientIp(request: Request): string {
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();
     if (first) return first;
   }
-  return request.headers.get('x-real-ip')?.trim() || 'unknown';
+  return 'unknown';
 }
 
 function formatKyivDateTime(timestampMs: number): string {
@@ -287,6 +352,27 @@ function formatKyivDateTime(timestampMs: number): string {
 
 function getLockDurationLabel(lockoutCount: number): string {
   return lockoutCount <= 1 ? '1 добу' : '7 діб';
+}
+
+async function recordRateLimitAttempt(
+  key: string,
+  maxAttempts: number,
+  now: number
+): Promise<RateLimitStepResult> {
+  const rawRes = (await kv.eval(RECORD_RATE_LIMIT_LUA, [key], [
+    String(now),
+    String(maxAttempts),
+    String(ONE_DAY_MS),
+    String(SEVEN_DAYS_MS),
+    String(RATE_LIMIT_TTL_SECONDS),
+  ])) as (number | string)[];
+
+  return {
+    attempts: Number(rawRes?.[0] ?? 0),
+    lockoutCount: Number(rawRes?.[1] ?? 0),
+    lockedUntil: Number(rawRes?.[2] ?? 0),
+    isLocked: Number(rawRes?.[3] ?? 0) === 1,
+  };
 }
 
 /**
@@ -325,67 +411,30 @@ export async function checkLoginRateLimit(
 }
 
 /**
- * Реєструє невдалу спробу входу (1-ше блокування — 1 доба, наступні — 7 діб)
+ * Атомарно реєструє невдалу спробу входу (1-ше блокування — 1 доба, наступні — 7 діб)
  */
 export async function recordFailedLogin(email: string, ip: string): Promise<string> {
   const now = Date.now();
   const emailKey = `shifton_rl:email:${email.trim().toLowerCase()}`;
 
-  const currentEmailRec = (await kv.get<RateLimitRecord>(emailKey)) || {
-    attempts: 0,
-    lockoutCount: 0,
-    lockedUntil: 0,
-  };
+  const [emailRes] = await Promise.all([
+    recordRateLimitAttempt(emailKey, MAX_EMAIL_ATTEMPTS, now),
+    ip !== 'unknown'
+      ? recordRateLimitAttempt(`shifton_rl:ip:${ip}`, MAX_IP_ATTEMPTS, now)
+      : Promise.resolve(null),
+  ]);
 
-  if (currentEmailRec.lockedUntil > 0 && currentEmailRec.lockedUntil <= now) {
-    currentEmailRec.lockedUntil = 0;
+  if (emailRes.isLocked) {
+    const label = getLockDurationLabel(emailRes.lockoutCount);
+    return `Забагато невдалих спроб входу. Доступ заблоковано на ${label} (до ${formatKyivDateTime(emailRes.lockedUntil)}).`;
   }
 
-  currentEmailRec.attempts += 1;
-
-  let responseError = 'Невірний email або пароль.';
-
-  if (currentEmailRec.attempts >= MAX_EMAIL_ATTEMPTS) {
-    currentEmailRec.lockoutCount += 1;
-    currentEmailRec.attempts = 0;
-    const duration = currentEmailRec.lockoutCount === 1 ? ONE_DAY_MS : SEVEN_DAYS_MS;
-    currentEmailRec.lockedUntil = now + duration;
-
-    const label = getLockDurationLabel(currentEmailRec.lockoutCount);
-    responseError = `Забагато невдалих спроб входу. Доступ заблоковано на ${label} (до ${formatKyivDateTime(currentEmailRec.lockedUntil)}).`;
-  } else {
-    const remaining = MAX_EMAIL_ATTEMPTS - currentEmailRec.attempts;
-    if (remaining <= 2) {
-      responseError = `Невірний email або пароль. Залишилось спроб до блокування: ${remaining}.`;
-    }
+  const remaining = MAX_EMAIL_ATTEMPTS - emailRes.attempts;
+  if (remaining <= 2 && remaining > 0) {
+    return `Невірний email або пароль. Залишилось спроб до блокування: ${remaining}.`;
   }
 
-  await kv.set(emailKey, currentEmailRec, { ex: RATE_LIMIT_TTL_SECONDS });
-
-  if (ip !== 'unknown') {
-    const ipKey = `shifton_rl:ip:${ip}`;
-    const currentIpRec = (await kv.get<RateLimitRecord>(ipKey)) || {
-      attempts: 0,
-      lockoutCount: 0,
-      lockedUntil: 0,
-    };
-
-    if (currentIpRec.lockedUntil > 0 && currentIpRec.lockedUntil <= now) {
-      currentIpRec.lockedUntil = 0;
-    }
-
-    currentIpRec.attempts += 1;
-    if (currentIpRec.attempts >= MAX_IP_ATTEMPTS) {
-      currentIpRec.lockoutCount += 1;
-      currentIpRec.attempts = 0;
-      const duration = currentIpRec.lockoutCount === 1 ? ONE_DAY_MS : SEVEN_DAYS_MS;
-      currentIpRec.lockedUntil = now + duration;
-    }
-
-    await kv.set(ipKey, currentIpRec, { ex: RATE_LIMIT_TTL_SECONDS });
-  }
-
-  return responseError;
+  return 'Невірний email або пароль.';
 }
 
 /**
@@ -412,32 +461,11 @@ export async function checkRegisterRateLimit(
 }
 
 /**
- * Фіксує невдалу спробу реєстрації з IP
+ * Атомарно фіксує невдалу спробу реєстрації з IP
  */
 export async function recordFailedRegister(ip: string): Promise<void> {
   if (ip === 'unknown') return;
-
-  const now = Date.now();
-  const regIpKey = `shifton_rl:reg_ip:${ip}`;
-  const rec = (await kv.get<RateLimitRecord>(regIpKey)) || {
-    attempts: 0,
-    lockoutCount: 0,
-    lockedUntil: 0,
-  };
-
-  if (rec.lockedUntil > 0 && rec.lockedUntil <= now) {
-    rec.lockedUntil = 0;
-  }
-
-  rec.attempts += 1;
-  if (rec.attempts >= MAX_REGISTER_IP_ATTEMPTS) {
-    rec.lockoutCount += 1;
-    rec.attempts = 0;
-    const duration = rec.lockoutCount === 1 ? ONE_DAY_MS : SEVEN_DAYS_MS;
-    rec.lockedUntil = now + duration;
-  }
-
-  await kv.set(regIpKey, rec, { ex: RATE_LIMIT_TTL_SECONDS });
+  await recordRateLimitAttempt(`shifton_rl:reg_ip:${ip}`, MAX_REGISTER_IP_ATTEMPTS, Date.now());
 }
 
 /**
@@ -568,7 +596,7 @@ export function verifySessionToken(
 }
 
 /**
- * Зчитує конкретну куку із заголовка Cookie запиту
+ * Зчитує конкретну куку із заголовка Cookie запиту (безпечно до битого URL-кодування)
  */
 export function getCookieFromRequest(request: Request, name: string): string | null {
   const cookieHeader = request.headers.get('cookie');
@@ -578,7 +606,11 @@ export function getCookieFromRequest(request: Request, name: string): string | n
   for (const item of cookies) {
     const [rawKey, ...rawVal] = item.trim().split('=');
     if (rawKey === name) {
-      return decodeURIComponent(rawVal.join('='));
+      try {
+        return decodeURIComponent(rawVal.join('='));
+      } catch {
+        return null;
+      }
     }
   }
   return null;

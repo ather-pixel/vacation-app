@@ -128,39 +128,6 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
   );
 }
 
-const FEEDBACK_KEYFRAMES = `
-  @keyframes mvToastIn {
-    from {
-      opacity: 0;
-      transform: translateY(10px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-  @keyframes mvModalIn {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    @keyframes mvToastIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-    @keyframes mvModalIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-  }
-`;
-
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
@@ -313,7 +280,6 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <FeedbackContext.Provider value={contextValue}>
-      <style dangerouslySetInnerHTML={{ __html: FEEDBACK_KEYFRAMES }} />
       {children}
 
       {/* Тост-сповіщення у правому нижньому куті */}
@@ -328,8 +294,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             <div
               key={item.id}
               role={item.variant === 'error' ? 'alert' : 'status'}
-              style={{ animation: 'mvToastIn 220ms ease-out' }}
-              className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#0f1523]/85 backdrop-blur-md border ${style.border} shadow-[0_12px_32px_rgba(0,0,0,0.45)]`}
+              className={`mv-toast-in pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#0f1523]/85 backdrop-blur-md border ${style.border} shadow-[0_12px_32px_rgba(0,0,0,0.45)]`}
             >
               <span
                 className={`inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 ${style.iconBg} ${style.iconColor}`}
@@ -375,8 +340,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
         >
           <div
             ref={dialogRef}
-            style={{ animation: 'mvModalIn 180ms ease-out' }}
-            className="relative w-full max-w-sm p-6 rounded-2xl bg-[#0f1523]/90 backdrop-blur-md border border-[#2a3348] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+            className="mv-modal-in relative w-full max-w-sm p-6 rounded-2xl bg-[#0f1523]/90 backdrop-blur-md border border-[#2a3348] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
             onClick={(e) => e.stopPropagation()}
           >
             <span
@@ -412,7 +376,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
                 onClick={() => closeConfirm(true)}
                 className={
                   confirmState.danger
-                    ? 'h-[36px] px-4 rounded-full bg-[#27141f]/95 hover:bg-[#351a2a] border border-[#7c3d52]/80 text-xs font-semibold text-[#e7a6b6] transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e7a6b6]'
+                    ? 'h-[36px] px-4 rounded-full bg-[#3d1726]/95 hover:bg-[#521e33] border border-[#c85a7f]/80 text-xs font-semibold text-[#f8c7d4] shadow-[0_2px_12px_rgba(200,90,127,0.22)] transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#f8c7d4]'
                     : 'h-[36px] px-5 rounded-full bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 text-xs font-semibold text-[#1b1416] transition shadow-[0_2px_12px_rgba(201,120,116,0.2)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#f3e1c9]'
                 }
               >

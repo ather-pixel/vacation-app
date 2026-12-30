@@ -23,15 +23,13 @@ import {
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
-import { VacationRequest } from '../lib/vacationRules';
+import { VacationRequest, validatePasswordClient } from '../lib/vacationRules';
 
 interface RegisteredUser {
   email: string;
   fullName: string;
   hireDate: string;
 }
-
-const PASSWORD_REGEX = /^(?=.*[A-Za-zА-Яа-яІіЇїЄєҐґ])(?=.*\d).{8,}$/;
 
 function SnowflakeIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -748,6 +746,7 @@ function HomeContent() {
   const handleReject = async (id: string, comment: string) => {
     const ok = await sendMutation({ action: 'reject_request', id, comment });
     if (ok) toast.info('Заявку відхилено.');
+    return ok;
   };
 
   const handleCancelOrDeleteRequest = async (id: string) => {
@@ -845,8 +844,9 @@ function HomeContent() {
     setSecurityError(null);
     setSecuritySuccess(null);
 
-    if (!PASSWORD_REGEX.test(newPassInput)) {
-      setSecurityError('Новий пароль має містити щонайменше 8 символів, літери та цифри.');
+    const strength = validatePasswordClient(newPassInput);
+    if (!strength.valid) {
+      setSecurityError(strength.error || 'Некоректний пароль.');
       return;
     }
 
@@ -893,9 +893,12 @@ function HomeContent() {
     e.preventDefault();
     setAuthError(null);
 
-    if (authMode === 'register' && !PASSWORD_REGEX.test(passwordInput)) {
-      setAuthError('Пароль має містити щонайменше 8 символів, літери та цифри.');
-      return;
+    if (authMode === 'register') {
+      const strength = validatePasswordClient(passwordInput);
+      if (!strength.valid) {
+        setAuthError(strength.error || 'Некоректний пароль.');
+        return;
+      }
     }
 
     setIsSubmittingAuth(true);

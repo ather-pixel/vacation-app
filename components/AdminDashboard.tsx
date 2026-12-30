@@ -1,14 +1,17 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { VacationRequest } from '../lib/vacationRules';
+import {
+  VacationRequest,
+  getKyivTodayStr,
+  isValidFullDateString,
+  validatePasswordClient,
+} from '../lib/vacationRules';
 import { useSeasonTheme } from '../lib/seasonTheme';
 import { SeasonCardOverlay } from './SeasonCardOverlay';
 import { useFeedback } from './FeedbackProvider';
 
 const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';
-const PASSWORD_REGEX = /^(?=.*[A-Za-zА-Яа-яІіЇїЄєҐґ])(?=.*\d).{8,}$/;
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 interface RegisteredUser {
   email: string;
@@ -22,7 +25,7 @@ interface AdminDashboardProps {
   leadEmails: string[];
   allowedEmails: string[];
   onApprove: (id: string) => void | Promise<void>;
-  onReject: (id: string, comment: string) => void | Promise<void>;
+  onReject: (id: string, comment: string) => void | boolean | Promise<boolean | void>;
   onDeleteRequest: (id: string) => void | Promise<void>;
   onGrantLeadRole: (email: string) => void | Promise<void>;
   onRemoveLeadRole: (email: string) => void | Promise<void>;
@@ -44,13 +47,6 @@ function formatUkDate(dateStr: string): string {
   if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
   const [y, m, d] = parts;
   return `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`;
-}
-
-function getTodayIsoDate(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-    now.getDate()
-  ).padStart(2, '0')}`;
 }
 
 function CrownIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
@@ -254,8 +250,9 @@ export default function AdminDashboard({
   };
 
   const handlePasswordResetSubmit = async (email: string) => {
-    if (!PASSWORD_REGEX.test(resetPasswordValue)) {
-      toast.warning('Новий пароль має містити щонайменше 8 символів, літери та цифри.');
+    const strength = validatePasswordClient(resetPasswordValue);
+    if (!strength.valid) {
+      toast.warning(strength.error || 'Некоректний пароль.');
       return;
     }
     setIsResettingPassword(true);
@@ -281,15 +278,13 @@ export default function AdminDashboard({
   };
 
   const handleHireDateChange = async (email: string, value: string) => {
-    if (!DATE_REGEX.test(value)) return;
-    const year = Number(value.slice(0, 4));
-    if (year < 1990 || year > 2100) return;
+    if (!isValidFullDateString(value)) return;
     await onUpdateUserHireDate(email, value);
   };
 
   const handleDeleteUserClick = async (u: RegisteredUser) => {
     const cleanEmail = u.email.trim().toLowerCase();
-    const today = getTodayIsoDate();
+    const today = getKyivTodayStr();
 
     const userRequests = requests.filter(
       (r) => r.user_email.trim().toLowerCase() === cleanEmail
@@ -350,7 +345,8 @@ export default function AdminDashboard({
     const comment = (rejectComment[id] || '').trim() || 'Відхилено Тімлідом';
     setBusyRequestId(id);
     try {
-      await onReject(id, comment);
+      const result = await onReject(id, comment);
+      if (result === false) return;
       setRejectComment((prev) => {
         const next = { ...prev };
         delete next[id];
