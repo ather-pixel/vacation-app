@@ -24,20 +24,20 @@ export function BrandIcon({
       fill="none"
       aria-hidden="true"
       className={`shrink-0 select-none ${className}`}
-      style={
-        glow
+      style={{
+        opacity: 0.88,
+        ...(glow
           ? {
-              filter:
-                'drop-shadow(0 0 9px rgba(244, 63, 142, 0.38)) drop-shadow(0 0 14px rgba(252, 211, 125, 0.22))',
+              filter: 'drop-shadow(0 0 5px rgba(190, 85, 130, 0.18))',
             }
-          : undefined
-      }
+          : {}),
+      }}
     >
       <defs>
         <linearGradient id={neonId} x1="8" y1="56" x2="56" y2="8" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#f43f8e" />
-          <stop offset="48%" stopColor="#ff6b6b" />
-          <stop offset="100%" stopColor="#fcd37d" />
+          <stop offset="0%" stopColor="#be5582" />
+          <stop offset="48%" stopColor="#c97874" />
+          <stop offset="100%" stopColor="#cbb07b" />
         </linearGradient>
         <linearGradient id={bgId} x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#192136" />
@@ -53,7 +53,7 @@ export function BrandIcon({
         rx="15"
         fill={`url(#${bgId})`}
         stroke={`url(#${neonId})`}
-        strokeWidth="3.2"
+        strokeWidth="2.6"
       />
 
       <g transform="translate(0.6 0)">
@@ -66,7 +66,7 @@ export function BrandIcon({
             rx="2.6"
             fill="#131a2b"
             stroke={`url(#${neonId})`}
-            strokeWidth="2.1"
+            strokeWidth="2"
           />
           <rect
             x="31.5"
@@ -75,23 +75,23 @@ export function BrandIcon({
             height="12.5"
             rx="1.2"
             stroke={`url(#${neonId})`}
-            strokeWidth="1.6"
+            strokeWidth="1.5"
           />
           <path
             d="M32.2 27.6 L36.8 21.8 L40.9 26 L44.1 22.8 L47.4 27.6"
             stroke={`url(#${neonId})`}
-            strokeWidth="1.6"
+            strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <circle cx="43.8" cy="19.3" r="1.6" fill={`url(#${neonId})`} />
+          <circle cx="43.8" cy="19.3" r="1.5" fill={`url(#${neonId})`} />
         </g>
 
         <path
           d="M14.5 29.5 H19.2 L21.2 25 H28.8 L30.8 29.5 H39.2 C41.6 29.5 43.5 31.4 43.5 33.8 V45.2 C43.5 47.6 41.6 49.5 39.2 49.5 H14.5 C12.1 49.5 10.2 47.6 10.2 45.2 V33.8 C10.2 31.4 12.1 29.5 14.5 29.5 Z"
           fill="#131a2b"
           stroke={`url(#${neonId})`}
-          strokeWidth="2.4"
+          strokeWidth="2.2"
           strokeLinejoin="round"
         />
         <rect x="13.5" y="26" width="4.4" height="2.6" rx="1" fill={`url(#${neonId})`} />
@@ -102,10 +102,10 @@ export function BrandIcon({
           height="3.2"
           rx="1"
           stroke={`url(#${neonId})`}
-          strokeWidth="1.5"
+          strokeWidth="1.4"
         />
-        <circle cx="25.8" cy="39.8" r="6.8" stroke={`url(#${neonId})`} strokeWidth="2.2" />
-        <circle cx="25.8" cy="39.8" r="3.6" stroke={`url(#${neonId})`} strokeWidth="1.7" />
+        <circle cx="25.8" cy="39.8" r="6.8" stroke={`url(#${neonId})`} strokeWidth="2.1" />
+        <circle cx="25.8" cy="39.8" r="3.6" stroke={`url(#${neonId})`} strokeWidth="1.6" />
 
         <path
           d="M21.8 12.2 L22.8 15.6 L26.2 16.6 L22.8 17.6 L21.8 21 L20.8 17.6 L17.4 16.6 L20.8 15.6 Z"
@@ -125,7 +125,7 @@ export function BrandIcon({
 }
 
 export function BrandLogo({
-  subtitle,
+  subtitle = 'Збережені спогади',
   className = '',
 }: {
   subtitle?: string;
@@ -139,7 +139,7 @@ export function BrandLogo({
           Мої відпустки
         </span>
         {subtitle && (
-          <span className="block text-[11px] font-medium text-slate-400 truncate">
+          <span className="block text-[11px] font-medium tracking-wide text-slate-400 truncate mt-0.5">
             {subtitle}
           </span>
         )}
