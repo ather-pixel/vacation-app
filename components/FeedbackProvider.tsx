@@ -149,6 +149,16 @@ const FEEDBACK_KEYFRAMES = `
       transform: translateY(0) scale(1);
     }
   }
+  @media (prefers-reduced-motion: reduce) {
+    @keyframes mvToastIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes mvModalIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+  }
 `;
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
@@ -158,6 +168,10 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const nextIdRef = useRef(1);
   const timersRef = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const resolverRef = useRef<((value: boolean) => void) | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const dismissToast = useCallback((id: number) => {
     const timer = timersRef.current.get(id);
@@ -168,20 +182,31 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const pushToast = useCallback(
-    (message: string, variant: ToastVariant) => {
-      const id = nextIdRef.current++;
-      setToasts((prev) => [...prev.slice(-3), { id, message, variant }]);
+  const pushToast = useCallback((message: string, variant: ToastVariant) => {
+    const id = nextIdRef.current++;
+    setToasts((prev) => {
+      const next = [...prev, { id, message, variant }];
+      const trimmed = next.slice(-4);
+      if (next.length > 4) {
+        const dropped = next.slice(0, next.length - 4);
+        dropped.forEach((item) => {
+          const t = timersRef.current.get(item.id);
+          if (t) {
+            clearTimeout(t);
+            timersRef.current.delete(item.id);
+          }
+        });
+      }
+      return trimmed;
+    });
 
-      const timer = setTimeout(() => {
-        timersRef.current.delete(id);
-        setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 4000);
+    const timer = setTimeout(() => {
+      timersRef.current.delete(id);
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 4000);
 
-      timersRef.current.set(id, timer);
-    },
-    []
-  );
+    timersRef.current.set(id, timer);
+  }, []);
 
   const closeConfirm = useCallback((result: boolean) => {
     setConfirmState(null);
@@ -193,6 +218,12 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const confirm = useCallback((options: ConfirmOptions) => {
     if (resolverRef.current) {
       resolverRef.current(false);
+    }
+    if (typeof document !== 'undefined') {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
     }
     setConfirmState(options);
     return new Promise<boolean>((resolve) => {
@@ -214,11 +245,57 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!confirmState) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    // Для небезпечних дій фокус ставимо на «Скасувати», щоб випадковий Enter не видалив дані
+    const focusTarget = confirmState.danger
+      ? cancelBtnRef.current
+      : confirmBtnRef.current;
+    focusTarget?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeConfirm(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeConfirm(false);
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (active === last || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
     };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      const toRestore = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (toRestore && typeof toRestore.focus === 'function') {
+        toRestore.focus();
+      }
+    };
   }, [confirmState, closeConfirm]);
 
   const contextValue: FeedbackContextValue = React.useMemo(
@@ -259,14 +336,14 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               >
                 <ToastIcon variant={item.variant} />
               </span>
-              <span className="flex-1 text-xs font-medium text-slate-100 leading-snug">
+              <span className="flex-1 min-w-0 break-words text-xs font-medium text-slate-100 leading-snug">
                 {item.message}
               </span>
               <button
                 type="button"
                 aria-label="Закрити сповіщення"
                 onClick={() => dismissToast(item.id)}
-                className="inline-flex items-center justify-center w-6 h-6 -mr-1 rounded-full text-[#8b95a8] hover:text-slate-100 hover:bg-white/10 transition shrink-0"
+                className="inline-flex items-center justify-center w-6 h-6 -mr-1 rounded-full text-[#8b95a8] hover:text-slate-100 hover:bg-white/10 transition shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#cbb07b]"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -292,10 +369,12 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="mv-confirm-title"
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#070b14]/70 backdrop-blur-sm"
+          aria-describedby={confirmState.description ? 'mv-confirm-desc' : undefined}
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#070b14]/70 backdrop-blur-sm overflow-y-auto"
           onClick={() => closeConfirm(false)}
         >
           <div
+            ref={dialogRef}
             style={{ animation: 'mvModalIn 180ms ease-out' }}
             className="relative w-full max-w-sm p-6 rounded-2xl bg-[#0f1523]/90 backdrop-blur-md border border-[#2a3348] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
             onClick={(e) => e.stopPropagation()}
@@ -306,31 +385,35 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             />
             <h3
               id="mv-confirm-title"
-              className="text-sm font-bold text-white leading-snug"
+              className="text-sm font-bold text-white leading-snug break-words"
             >
               {confirmState.title}
             </h3>
             {confirmState.description && (
-              <p className="text-xs text-[#9aa4b8] mt-2 leading-relaxed">
+              <p
+                id="mv-confirm-desc"
+                className="text-xs text-[#9aa4b8] mt-2 leading-relaxed break-words"
+              >
                 {confirmState.description}
               </p>
             )}
             <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
+                ref={cancelBtnRef}
                 type="button"
                 onClick={() => closeConfirm(false)}
-                className="h-[36px] px-4 rounded-full bg-[#141a2a]/80 hover:bg-[#1e263b] border border-[#2d364d] text-xs font-medium text-[#c5ccd9] transition"
+                className="h-[36px] px-4 rounded-full bg-[#141a2a]/80 hover:bg-[#1e263b] border border-[#2d364d] text-xs font-medium text-[#c5ccd9] transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#cbb07b]"
               >
                 {confirmState.cancelText || 'Скасувати'}
               </button>
               <button
+                ref={confirmBtnRef}
                 type="button"
-                autoFocus
                 onClick={() => closeConfirm(true)}
                 className={
                   confirmState.danger
-                    ? 'h-[36px] px-4 rounded-full bg-[#27141f]/95 hover:bg-[#351a2a] border border-[#7c3d52]/80 text-xs font-semibold text-[#e7a6b6] transition'
-                    : 'h-[36px] px-5 rounded-full bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 text-xs font-semibold text-[#1b1416] transition shadow-[0_2px_12px_rgba(201,120,116,0.2)]'
+                    ? 'h-[36px] px-4 rounded-full bg-[#27141f]/95 hover:bg-[#351a2a] border border-[#7c3d52]/80 text-xs font-semibold text-[#e7a6b6] transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e7a6b6]'
+                    : 'h-[36px] px-5 rounded-full bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 text-xs font-semibold text-[#1b1416] transition shadow-[0_2px_12px_rgba(201,120,116,0.2)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#f3e1c9]'
                 }
               >
                 {confirmState.confirmText || 'Підтвердити'}

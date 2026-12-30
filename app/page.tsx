@@ -20,7 +20,7 @@ import {
   SeasonPreference,
   SeasonQuarter,
 } from '../lib/seasonTheme';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
 import { VacationRequest } from '../lib/vacationRules';
@@ -30,6 +30,8 @@ interface RegisteredUser {
   fullName: string;
   hireDate: string;
 }
+
+const PASSWORD_REGEX = /^(?=.*[A-Za-zА-Яа-яІіЇїЄєҐґ])(?=.*\d).{8,}$/;
 
 function SnowflakeIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -497,7 +499,7 @@ function SeasonBackground({ season }: { season: SeasonQuarter | null }) {
       {season === 'q3' && <SummerBackground />}
       {season === 'q4' && <AutumnBackground />}
 
-      {/* Глобальний місяць на фоні зліва вгорі — рендериться лише коли сезон увімкнено */}
+      {/* Глобальний місяць на фоні зліва вгорі — на всіх увімкнених сезонах */}
       <img
         src="/seasons/q1-moon.webp"
         alt=""
@@ -563,7 +565,6 @@ function HomeContent() {
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [activeTab, setActiveTab] = useState<'booking' | 'admin'>('booking');
 
-  // Стан панелі зміни пароля та керування сесіями
   const [showSecurityPanel, setShowSecurityPanel] = useState(false);
   const [currentPassInput, setCurrentPassInput] = useState('');
   const [newPassInput, setNewPassInput] = useState('');
@@ -571,6 +572,9 @@ function HomeContent() {
   const [securityError, setSecurityError] = useState<string | null>(null);
   const [securitySuccess, setSecuritySuccess] = useState<string | null>(null);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
+  const syncSeqRef = useRef(0);
+  const mutationSeqRef = useRef(0);
 
   const commitMessage = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0]?.trim();
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
@@ -581,7 +585,7 @@ function HomeContent() {
     [requests]
   );
 
-  const resetClientSession = () => {
+  const resetClientSession = useCallback(() => {
     setUser(null);
     setIsLead(false);
     setRequests([]);
@@ -590,17 +594,26 @@ function HomeContent() {
     setAllowedEmails([]);
     setActiveTab('booking');
     setShowSecurityPanel(false);
-  };
+  }, []);
 
-  const syncWithServer = async () => {
+  const syncWithServer = useCallback(async () => {
+    const reqSeq = ++syncSeqRef.current;
+    const mutationAtStart = mutationSeqRef.current;
+
     try {
       const res = await fetch('/api/vacations', { cache: 'no-store' });
+      if (reqSeq !== syncSeqRef.current) return;
+
       if (res.status === 401) {
         resetClientSession();
         return;
       }
       if (res.ok) {
         const data = await res.json();
+        if (reqSeq !== syncSeqRef.current || mutationSeqRef.current !== mutationAtStart) {
+          return;
+        }
+
         if (typeof data.isLead === 'boolean') {
           setIsLead(data.isLead);
           if (!data.isLead) setActiveTab('booking');
@@ -611,9 +624,9 @@ function HomeContent() {
           setUser((prev) => {
             if (!prev) return null;
             const freshSelf = data.registeredUsers.find(
-              (u: RegisteredUser) => u.email.toLowerCase() === prev.email.toLowerCase()
+              (u: RegisteredUser) => u.email.trim().toLowerCase() === prev.email.trim().toLowerCase()
             );
-            return freshSelf || null;
+            return freshSelf || prev;
           });
         }
         if (Array.isArray(data.leadEmails)) setLeadEmails(data.leadEmails);
@@ -622,9 +635,10 @@ function HomeContent() {
     } catch (err) {
       console.error('Помилка синхронізації:', err);
     }
-  };
+  }, [resetClientSession]);
 
-  const sendMutation = async (payload: Record<string, unknown>) => {
+  const sendMutation = useCallback(async (payload: Record<string, unknown>) => {
+    mutationSeqRef.current += 1;
     try {
       const res = await fetch('/api/vacations', {
         method: 'POST',
@@ -645,9 +659,21 @@ function HomeContent() {
         return false;
       }
 
-      if (typeof data.isLead === 'boolean') setIsLead(data.isLead);
+      if (typeof data.isLead === 'boolean') {
+        setIsLead(data.isLead);
+        if (!data.isLead) setActiveTab('booking');
+      }
       if (Array.isArray(data.requests)) setRequests(data.requests);
-      if (Array.isArray(data.registeredUsers)) setRegisteredUsers(data.registeredUsers);
+      if (Array.isArray(data.registeredUsers)) {
+        setRegisteredUsers(data.registeredUsers);
+        setUser((prev) => {
+          if (!prev) return null;
+          const freshSelf = data.registeredUsers.find(
+            (u: RegisteredUser) => u.email.trim().toLowerCase() === prev.email.trim().toLowerCase()
+          );
+          return freshSelf || prev;
+        });
+      }
       if (Array.isArray(data.leadEmails)) setLeadEmails(data.leadEmails);
       if (Array.isArray(data.allowedEmails)) setAllowedEmails(data.allowedEmails);
       return true;
@@ -656,7 +682,7 @@ function HomeContent() {
       toast.error('Помилка зʼєднання із сервером.');
       return false;
     }
-  };
+  }, [resetClientSession, syncWithServer, toast]);
 
   useEffect(() => {
     const initSession = async () => {
@@ -680,13 +706,29 @@ function HomeContent() {
     };
 
     initSession();
-  }, []);
+  }, [syncWithServer]);
 
   useEffect(() => {
     if (!user) return;
-    const interval = setInterval(syncWithServer, 4000);
-    return () => clearInterval(interval);
-  }, [user?.email]);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncWithServer();
+      }
+    };
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncWithServer();
+      }
+    }, 5000);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [user?.email, syncWithServer]);
 
   const handleAddRequest = async (reqData: Omit<VacationRequest, 'id' | 'status'>) => {
     const ok = await sendMutation({
@@ -695,6 +737,7 @@ function HomeContent() {
       end_date: reqData.end_date,
     });
     if (ok) toast.success('Заявку успішно створено!');
+    return ok;
   };
 
   const handleApprove = async (id: string) => {
@@ -748,9 +791,7 @@ function HomeContent() {
   };
 
   const handleResetUserPassword = async (email: string, newPassword: string) => {
-    const ok = await sendMutation({ action: 'reset_user_password', email, newPassword });
-    if (ok) toast.success('Пароль користувача скинуто.');
-    return ok;
+    return sendMutation({ action: 'reset_user_password', email, newPassword });
   };
 
   const handleToggleLockRequest = async (id: string, locked: boolean) => {
@@ -804,8 +845,8 @@ function HomeContent() {
     setSecurityError(null);
     setSecuritySuccess(null);
 
-    if (newPassInput.length < 8) {
-      setSecurityError('Новий пароль має містити щонайменше 8 символів (літери та цифри).');
+    if (!PASSWORD_REGEX.test(newPassInput)) {
+      setSecurityError('Новий пароль має містити щонайменше 8 символів, літери та цифри.');
       return;
     }
 
@@ -829,7 +870,7 @@ function HomeContent() {
       const data = await res.json();
       if (!res.ok || !data.success) {
         setSecurityError(data.error || 'Не вдалося змінити пароль.');
-        if (res.status === 401 && data.error?.includes('застаріла')) {
+        if (res.status === 401 && (data.sessionExpired || data.error?.includes('застаріла'))) {
           resetClientSession();
         }
         return;
@@ -851,6 +892,12 @@ function HomeContent() {
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+
+    if (authMode === 'register' && !PASSWORD_REGEX.test(passwordInput)) {
+      setAuthError('Пароль має містити щонайменше 8 символів, літери та цифри.');
+      return;
+    }
+
     setIsSubmittingAuth(true);
 
     try {
@@ -979,6 +1026,7 @@ function HomeContent() {
                     <MailIcon className="w-4 h-4 text-[#cbb07b] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
+                      autoComplete="email"
                       placeholder="name@gmail.com"
                       value={emailInput}
                       onChange={(e) => setEmailInput(e.target.value)}
@@ -998,6 +1046,7 @@ function HomeContent() {
                         <UserIcon className="w-4 h-4 text-[#cbb07b] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
+                          autoComplete="name"
                           placeholder="Іван Іванов"
                           value={fullNameInput}
                           onChange={(e) => setFullNameInput(e.target.value)}
@@ -1031,6 +1080,7 @@ function HomeContent() {
                     <LockIcon className="w-4 h-4 text-[#cbb07b] pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="password"
+                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                       placeholder={
                         authMode === 'register'
                           ? 'Мін. 8 символів (літери та цифри)'
@@ -1140,7 +1190,6 @@ function HomeContent() {
               </div>
             </div>
 
-            {/* Плавне розгортання / згортання панелі безпеки через grid-rows */}
             <div
               className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
                 showSecurityPanel
@@ -1162,6 +1211,7 @@ function HomeContent() {
                       </label>
                       <input
                         type="password"
+                        autoComplete="current-password"
                         value={currentPassInput}
                         onChange={(e) => setCurrentPassInput(e.target.value)}
                         placeholder="••••••"
@@ -1175,6 +1225,7 @@ function HomeContent() {
                       </label>
                       <input
                         type="password"
+                        autoComplete="new-password"
                         value={newPassInput}
                         onChange={(e) => setNewPassInput(e.target.value)}
                         placeholder="Новий пароль"
@@ -1188,6 +1239,7 @@ function HomeContent() {
                       </label>
                       <input
                         type="password"
+                        autoComplete="new-password"
                         value={confirmPassInput}
                         onChange={(e) => setConfirmPassInput(e.target.value)}
                         placeholder="Повторіть пароль"

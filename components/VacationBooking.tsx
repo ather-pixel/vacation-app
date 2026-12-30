@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   calculateVacationBalances,
   validateOccupancy,
@@ -16,8 +16,10 @@ import { useFeedback } from './FeedbackProvider';
 interface VacationBookingProps {
   user: { email: string; fullName: string; hireDate: string };
   requests: VacationRequest[];
-  onAddRequest: (req: Omit<VacationRequest, 'id' | 'status'>) => void;
-  onCancelRequest: (id: string) => void;
+  onAddRequest: (
+    req: Omit<VacationRequest, 'id' | 'status'>
+  ) => void | boolean | Promise<boolean | void>;
+  onCancelRequest: (id: string) => void | boolean | Promise<boolean | void>;
   season?: SeasonQuarter | null;
 }
 
@@ -27,6 +29,89 @@ const SEASON_RIGHT_ACCENT: Record<SeasonQuarter, string> = {
   q3: 'text-[#b5dce1]',
   q4: 'text-[#eac4ab]',
 };
+
+const MONTHS = [
+  'Січень',
+  'Лютий',
+  'Березень',
+  'Квітень',
+  'Травень',
+  'Червень',
+  'Липень',
+  'Серпень',
+  'Вересень',
+  'Жовтень',
+  'Листопад',
+  'Грудень',
+];
+
+function parseLocalDate(dateStr: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (
+    dt.getFullYear() !== y ||
+    dt.getMonth() !== m - 1 ||
+    dt.getDate() !== d
+  ) {
+    return null;
+  }
+  return dt;
+}
+
+function formatDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function formatUkDate(dateStr: string): string {
+  const dt = parseLocalDate(dateStr);
+  return dt ? dt.toLocaleDateString('uk-UA') : dateStr;
+}
+
+function diffCalendarDaysInclusive(start: Date, end: Date): number {
+  const utcStart = Date.UTC(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate()
+  );
+  const utcEnd = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.round((utcEnd - utcStart) / 86400000) + 1;
+}
+
+function rangeIncludesJanuary(start: Date, end: Date): boolean {
+  const cursor = new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate()
+  );
+  const endTime = new Date(
+    end.getFullYear(),
+    end.getMonth(),
+    end.getDate()
+  ).getTime();
+  let guard = 0;
+  while (cursor.getTime() <= endTime && guard < 400) {
+    if (cursor.getMonth() === 0) return true;
+    cursor.setDate(cursor.getDate() + 1);
+    guard += 1;
+  }
+  return false;
+}
+
+function countDaysByYear(start: Date, end: Date): Record<number, number> {
+  const map: Record<number, number> = {};
+  const startY = start.getFullYear();
+  const endY = end.getFullYear();
+  for (let y = startY; y <= endY; y += 1) {
+    const segStart = y === startY ? start : new Date(y, 0, 1);
+    const segEnd = y === endY ? end : new Date(y, 11, 31);
+    map[y] = diffCalendarDaysInclusive(segStart, segEnd);
+  }
+  return map;
+}
 
 function LockIcon({ className = 'w-3 h-3' }: { className?: string }) {
   return (
@@ -84,15 +169,54 @@ export default function VacationBooking({
   const [endDate, setEndDate] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [isRequestsExpanded, setIsRequestsExpanded] = useState(false);
 
-  const myRequests = requests.filter((r) => r.user_id === user.email);
-  const balances = calculateVacationBalances(user.hireDate, selectedYear, myRequests);
+  const normalizedUserEmail = user.email.trim().toLowerCase();
 
-  const months = [
-    'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
-    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень',
-  ];
+  const myRequests = useMemo(
+    () =>
+      requests.filter(
+        (r) => (r.user_id || '').trim().toLowerCase() === normalizedUserEmail
+      ),
+    [requests, normalizedUserEmail]
+  );
+
+  const balances = useMemo(
+    () => calculateVacationBalances(user.hireDate, selectedYear, myRequests),
+    [user.hireDate, selectedYear, myRequests]
+  );
+
+  const now = new Date();
+  const todayStr = formatDateKey(now);
+
+  // Кешуємо зайняті минулі дати, щоб не обходити масив заявок 365 разів на рендер
+  const pastVacationDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of requests) {
+      if (r.status === 'rejected') continue;
+      if (r.start_date >= todayStr) continue;
+      const start = parseLocalDate(r.start_date);
+      const end = parseLocalDate(r.end_date);
+      if (!start || !end || end < start) continue;
+      const cursor = new Date(
+        start.getFullYear(),
+        start.getMonth(),
+        start.getDate()
+      );
+      const limit = end.getTime();
+      let guard = 0;
+      while (cursor.getTime() <= limit && guard < 400) {
+        const key = formatDateKey(cursor);
+        if (key >= todayStr) break;
+        set.add(key);
+        cursor.setDate(cursor.getDate() + 1);
+        guard += 1;
+      }
+    }
+    return set;
+  }, [requests, todayStr]);
 
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
     const [, m] = dateStr.split('-').map(Number);
@@ -104,7 +228,9 @@ export default function VacationBooking({
     }
 
     if (isLocked) {
-      setErrorMessage('Заявки на цей місяць заблоковано (дедлайн — 20 число попереднього місяця)!');
+      setErrorMessage(
+        'Заявки на цей місяць заблоковано (дедлайн — 20 число попереднього місяця)!'
+      );
       setSuccessMessage(null);
       return;
     }
@@ -115,119 +241,145 @@ export default function VacationBooking({
     if (!startDate || (startDate && endDate)) {
       setStartDate(dateStr);
       setEndDate('');
+    } else if (dateStr < startDate) {
+      setStartDate(dateStr);
+      setEndDate('');
     } else {
-      if (new Date(dateStr) < new Date(startDate)) {
-        setStartDate(dateStr);
-        setEndDate('');
-      } else {
-        setEndDate(dateStr);
-      }
+      setEndDate(dateStr);
     }
   };
 
   let daysRequested = 0;
-  let selectedMonthInfo: { monthName: string; monthCap: number; usedUpToMonth: number; available: number } | null = null;
+  let selectedMonthInfo: {
+    monthName: string;
+    year: number;
+    monthCap: number;
+    usedUpToMonth: number;
+    available: number;
+  } | null = null;
 
-  if (startDate) {
-    const [sY, sM, sD] = startDate.split('-').map(Number);
-    const start = new Date(sY, sM - 1, sD);
-    const actualEndStr = endDate || startDate;
-    const [eY, eM, eD] = actualEndStr.split('-').map(Number);
-    const end = new Date(eY, eM - 1, eD);
+  const parsedStart = startDate ? parseLocalDate(startDate) : null;
+  const actualEndStr = endDate || startDate;
+  const parsedEnd = actualEndStr ? parseLocalDate(actualEndStr) : null;
 
-    if (end >= start) {
-      const diffTime = Math.abs(end.getTime() - start.getTime());
-      daysRequested = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    }
-
-    if (sY === selectedYear) {
-      const info = balances.getAvailableForMonth(sM);
-      selectedMonthInfo = {
-        monthName: months[sM - 1],
-        ...info,
-      };
-    }
+  if (parsedStart && parsedEnd && parsedEnd >= parsedStart) {
+    daysRequested = diffCalendarDaysInclusive(parsedStart, parsedEnd);
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  if (parsedStart) {
+    const sY = parsedStart.getFullYear();
+    const sM = parsedStart.getMonth() + 1;
+    const monthBalances =
+      sY === selectedYear
+        ? balances
+        : calculateVacationBalances(user.hireDate, sY, myRequests);
+    const info = monthBalances.getAvailableForMonth(sM);
+    selectedMonthInfo = {
+      monthName: MONTHS[sM - 1],
+      year: sY,
+      ...info,
+    };
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     setErrorMessage(null);
     setSuccessMessage(null);
-
-    const actualEnd = endDate || startDate;
 
     if (!startDate) {
       setErrorMessage('Оберіть дату початку відпустки.');
       return;
     }
 
-    const [sY, sM, sD] = startDate.split('-').map(Number);
-    const [eY, eM, eD] = actualEnd.split('-').map(Number);
-    const start = new Date(sY, sM - 1, sD);
-    const end = new Date(eY, eM - 1, eD);
+    const start = parseLocalDate(startDate);
+    const end = parseLocalDate(endDate || startDate);
+    const normalizedEndStr = endDate || startDate;
+
+    if (!start || !end) {
+      setErrorMessage('Некоректний формат дати.');
+      return;
+    }
 
     if (end < start) {
       setErrorMessage('Дата завершення не може бути раніше дати початку.');
       return;
     }
 
-    if (sM === 1 || eM === 1) {
+    if (rangeIncludesJanuary(start, end)) {
       setErrorMessage('Бронювання відпустки на січень заблоковано!');
       return;
     }
 
-    if (isRequestLocked(startDate, actualEnd)) {
-      setErrorMessage('Заявки на цей місяць заблоковано (дедлайн — 20 число попереднього місяця)!');
+    if (isRequestLocked(startDate, normalizedEndStr)) {
+      setErrorMessage(
+        'Заявки на цей місяць заблоковано (дедлайн — 20 число попереднього місяця)!'
+      );
       return;
     }
 
-    if (daysRequested > balances.remainingAnnual) {
-      setErrorMessage(`Перевищено річний баланс! Запитано: ${daysRequested} дн., залишок на рік: ${balances.remainingAnnual} дн.`);
-      return;
+    const totalDays = diffCalendarDaysInclusive(start, end);
+    const daysByYear = countDaysByYear(start, end);
+    for (const [yearStr, yearDays] of Object.entries(daysByYear)) {
+      const yearNum = Number(yearStr);
+      const yearBalance =
+        yearNum === selectedYear
+          ? balances
+          : calculateVacationBalances(user.hireDate, yearNum, myRequests);
+      if (yearDays > yearBalance.remainingAnnual) {
+        setErrorMessage(
+          `Перевищено річний баланс за ${yearNum} рік! Запитано: ${yearDays} дн., залишок на рік: ${yearBalance.remainingAnnual} дн.`
+        );
+        return;
+      }
     }
 
-    const occupancyCheck = validateOccupancy(start, end, requests, user.email, user.hireDate);
+    const occupancyCheck = validateOccupancy(
+      start,
+      end,
+      requests,
+      user.email,
+      user.hireDate
+    );
     if (!occupancyCheck.isValid) {
       setErrorMessage(occupancyCheck.error || 'Дата недоступна.');
       return;
     }
 
-    const requiresApproval = Boolean(occupancyCheck.isFirstWeek || occupancyCheck.isSecondPerson);
-
-    onAddRequest({
-      user_id: user.email,
-      user_email: user.email,
-      user_name: user.fullName,
-      start_date: startDate,
-      end_date: actualEnd,
-      days_count: daysRequested,
-      is_first_week: occupancyCheck.isFirstWeek || false,
-      is_second_person: occupancyCheck.isSecondPerson || false,
-    });
-
-    setSuccessMessage(
-      requiresApproval
-        ? 'Заявку надіслано на погодження Тімліду.'
-        : 'Відпустку успішно подано та підтверджено!'
+    const requiresApproval = Boolean(
+      occupancyCheck.isFirstWeek || occupancyCheck.isSecondPerson
     );
 
-    setStartDate('');
-    setEndDate('');
-  };
+    setIsSubmitting(true);
+    try {
+      const result = await onAddRequest({
+        user_id: user.email,
+        user_email: user.email,
+        user_name: user.fullName,
+        start_date: startDate,
+        end_date: normalizedEndStr,
+        days_count: totalDays,
+        is_first_week: occupancyCheck.isFirstWeek || false,
+        is_second_person: occupancyCheck.isSecondPerson || false,
+      });
 
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      // Якщо сервер відхилив запит (result === false), не очищаємо форму і не показуємо успіх
+      if (result === false) {
+        return;
+      }
 
-  const formatUkDate = (dateStr: string) => {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('uk-UA');
-  };
+      setSuccessMessage(
+        requiresApproval
+          ? 'Заявку надіслано на погодження Тімліду.'
+          : 'Відпустку успішно подано та підтверджено!'
+      );
 
-  const isDateInPastVacation = (dateStr: string) => {
-    if (dateStr >= todayStr) return false;
-    return requests.some(
-      (r) => r.status !== 'rejected' && r.start_date <= dateStr && r.end_date >= dateStr
-    );
+      setStartDate('');
+      setEndDate('');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const activeMyRequests = myRequests.filter((r) => r.status !== 'rejected');
@@ -235,27 +387,41 @@ export default function VacationBooking({
   // Актуальні (майбутні та поточні): від найближчої дати до більш дальньої
   const upcomingMyRequests = activeMyRequests
     .filter((r) => r.end_date >= todayStr)
-    .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.end_date.localeCompare(b.end_date));
+    .sort(
+      (a, b) =>
+        a.start_date.localeCompare(b.start_date) ||
+        a.end_date.localeCompare(b.end_date)
+    );
 
   // Відгуляні: залишаються доступними лише у розгорнутому банері 2 (свіжіші зверху)
   const pastMyRequests = activeMyRequests
     .filter((r) => r.end_date < todayStr)
-    .sort((a, b) => b.start_date.localeCompare(a.start_date) || b.end_date.localeCompare(a.end_date));
+    .sort(
+      (a, b) =>
+        b.start_date.localeCompare(a.start_date) ||
+        b.end_date.localeCompare(a.end_date)
+    );
 
   const sidebarRequests = upcomingMyRequests.slice(0, 3);
-  const canExpandRequests = upcomingMyRequests.length > 3 || pastMyRequests.length > 0;
+  const canExpandRequests =
+    upcomingMyRequests.length > 3 || pastMyRequests.length > 0;
   const showSidebarBanner = !isRequestsExpanded && activeMyRequests.length > 0;
-  const hiddenCount = Math.max(0, upcomingMyRequests.length - 3) + pastMyRequests.length;
+  const hiddenCount =
+    Math.max(0, upcomingMyRequests.length - 3) + pastMyRequests.length;
 
   const handleCancelClick = async (req: VacationRequest) => {
+    if (cancellingId === req.id) return;
+
     if (req.locked_by_lead) {
-      const msg = 'Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.';
+      const msg =
+        'Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.';
       setErrorMessage(msg);
       toast.warning(msg);
       return;
     }
     if (isRequestLocked(req.start_date, req.end_date)) {
-      const msg = 'Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).';
+      const msg =
+        'Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).';
       setErrorMessage(msg);
       toast.warning(msg);
       return;
@@ -263,13 +429,20 @@ export default function VacationBooking({
 
     const confirmed = await confirm({
       title: 'Скасувати відпустку?',
-      description: `Період ${formatUkDate(req.start_date)} — ${formatUkDate(req.end_date)} (${req.days_count} дн.) буде видалено.`,
+      description: `Період ${formatUkDate(req.start_date)} — ${formatUkDate(
+        req.end_date
+      )} (${req.days_count} дн.) буде видалено.`,
       confirmText: 'Так, скасувати',
       cancelText: 'Залишити',
       danger: true,
     });
-    if (confirmed) {
-      onCancelRequest(req.id);
+    if (!confirmed) return;
+
+    setCancellingId(req.id);
+    try {
+      await onCancelRequest(req.id);
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -279,6 +452,7 @@ export default function VacationBooking({
     const isLockedByLead = Boolean(req.locked_by_lead);
     const isLockedByDeadline = isRequestLocked(req.start_date, req.end_date);
     const isCancelLocked = isPast || isLockedByLead || isLockedByDeadline;
+    const isCancelling = cancellingId === req.id;
 
     return (
       <div
@@ -320,7 +494,11 @@ export default function VacationBooking({
             isPast ? 'border-[#222b40]/40' : 'border-[#232c42]/70'
           }`}
         >
-          <span className={`text-[11px] font-medium ${isPast ? 'text-slate-500' : 'text-[#9aa4b8]'}`}>
+          <span
+            className={`text-[11px] font-medium ${
+              isPast ? 'text-slate-500' : 'text-[#9aa4b8]'
+            }`}
+          >
             {req.days_count} дн.
           </span>
           {isCancelLocked ? (
@@ -345,16 +523,22 @@ export default function VacationBooking({
           ) : (
             <button
               type="button"
+              disabled={isCancelling}
               onClick={() => handleCancelClick(req)}
-              className="px-2.5 py-1 bg-[#27141f]/90 hover:bg-[#351a2a] text-[#e7a6b6] border border-[#7c3d52]/75 rounded-lg font-medium text-[10px] transition"
+              className="px-2.5 py-1 bg-[#27141f]/90 hover:bg-[#351a2a] disabled:opacity-50 text-[#e7a6b6] border border-[#7c3d52]/75 rounded-lg font-medium text-[10px] transition"
             >
-              Скасувати відпустку
+              {isCancelling ? 'Скасування...' : 'Скасувати відпустку'}
             </button>
           )}
         </div>
       </div>
     );
   };
+
+  const rangeExceedsSelectedBalance =
+    parsedStart &&
+    parsedStart.getFullYear() === selectedYear &&
+    daysRequested > balances.remainingAnnual;
 
   return (
     <div className="space-y-5">
@@ -364,18 +548,24 @@ export default function VacationBooking({
             aria-hidden="true"
             className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#cbb07b]/35 to-transparent"
           />
-          {activeSeason && <SeasonCardOverlay season={activeSeason} variant="balanceLeft" />}
+          {activeSeason && (
+            <SeasonCardOverlay season={activeSeason} variant="balanceLeft" />
+          )}
           <div className="relative z-10">
             <div className="text-2xl font-extrabold text-[#cbb07b] mb-0.5 tracking-tight">
               {balances.remainingAnnual}{' '}
-              <span className="text-sm font-normal text-[#8b95a8]">/ {balances.annualCap} дн.</span>
+              <span className="text-sm font-normal text-[#8b95a8]">
+                / {balances.annualCap} дн.
+              </span>
             </div>
             <div className="text-xs font-semibold uppercase text-slate-200 tracking-wider">
               Річний баланс відпустки
             </div>
             <div className="text-[11px] text-[#8b95a8] mt-1">
               Використано за {selectedYear} рік:{' '}
-              <span className="text-slate-100 font-semibold">{balances.usedDays} дн.</span>
+              <span className="text-slate-100 font-semibold">
+                {balances.usedDays} дн.
+              </span>
             </div>
           </div>
         </div>
@@ -385,26 +575,37 @@ export default function VacationBooking({
             aria-hidden="true"
             className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#c97874]/35 to-transparent"
           />
-          {activeSeason && <SeasonCardOverlay season={activeSeason} variant="balanceRight" />}
+          {activeSeason && (
+            <SeasonCardOverlay season={activeSeason} variant="balanceRight" />
+          )}
           <div className="relative z-10">
             {selectedMonthInfo ? (
               <>
-                <div className={`text-2xl font-extrabold ${rightAccentText} mb-0.5 tracking-tight`}>
+                <div
+                  className={`text-2xl font-extrabold ${rightAccentText} mb-0.5 tracking-tight`}
+                >
                   {selectedMonthInfo.available} дн.{' '}
                   <span className="text-sm font-normal text-[#8b95a8]">
                     / {selectedMonthInfo.monthCap} дн.
                   </span>
                 </div>
                 <div className="text-xs font-semibold uppercase text-slate-200 tracking-wider">
-                  Доступно для бронювання ({selectedMonthInfo.monthName})
+                  Доступно для бронювання ({selectedMonthInfo.monthName}
+                  {selectedMonthInfo.year !== selectedYear
+                    ? ` ${selectedMonthInfo.year}`
+                    : ''}
+                  )
                 </div>
                 <div className="text-[11px] text-[#8b95a8] mt-1">
-                  Накопичено до кінця місяця: {selectedMonthInfo.monthCap} дн. (вже використано: {selectedMonthInfo.usedUpToMonth} дн.)
+                  Накопичено до кінця місяця: {selectedMonthInfo.monthCap} дн.
+                  (вже використано: {selectedMonthInfo.usedUpToMonth} дн.)
                 </div>
               </>
             ) : (
               <>
-                <div className={`text-2xl font-extrabold ${rightAccentText} mb-0.5 tracking-tight`}>
+                <div
+                  className={`text-2xl font-extrabold ${rightAccentText} mb-0.5 tracking-tight`}
+                >
                   +2 дн. / міс.
                 </div>
                 <div className="text-xs font-semibold uppercase text-slate-200 tracking-wider">
@@ -423,13 +624,18 @@ export default function VacationBooking({
       <div className="flex flex-col xl:flex-row gap-4 xl:items-start">
         <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
           <div className="relative z-10 w-full bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-4">
-            {activeSeason && <SeasonCardOverlay season={activeSeason} variant="calendar" />}
+            {activeSeason && (
+              <SeasonCardOverlay season={activeSeason} variant="calendar" />
+            )}
             <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#232c42]/70 pb-3">
               <div className="flex items-center gap-3">
-                <h3 className="text-base font-bold text-white tracking-tight">Календар відпусток</h3>
+                <h3 className="text-base font-bold text-white tracking-tight">
+                  Календар відпусток
+                </h3>
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  aria-label="Оберіть рік"
                   className={`h-[32px] px-3 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs font-semibold ${rightAccentText} outline-none focus:border-[#c97874]/75 transition cursor-pointer [color-scheme:dark]`}
                 >
                   <option value={2027}>2027 рік</option>
@@ -452,12 +658,30 @@ export default function VacationBooking({
             </div>
 
             <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {months.map((mName, mIdx) => {
+              {MONTHS.map((mName, mIdx) => {
                 const isLocked = isMonthLocked(selectedYear, mIdx + 1);
-                const daysInMonth = new Date(selectedYear, mIdx + 1, 0).getDate();
+                const isJanuary = mIdx === 0;
+                const daysInMonth = new Date(
+                  selectedYear,
+                  mIdx + 1,
+                  0
+                ).getDate();
 
                 const rawFirstDay = new Date(selectedYear, mIdx, 1).getDay();
                 const firstDayOffset = rawFirstDay === 0 ? 6 : rawFirstDay - 1;
+
+                const minS =
+                  startDate && endDate
+                    ? startDate < endDate
+                      ? startDate
+                      : endDate
+                    : '';
+                const maxS =
+                  startDate && endDate
+                    ? startDate > endDate
+                      ? startDate
+                      : endDate
+                    : '';
 
                 return (
                   <div
@@ -469,19 +693,29 @@ export default function VacationBooking({
                     }`}
                   >
                     <div className="flex justify-between items-center mb-1.5 px-0.5">
-                      <span className="text-xs font-semibold text-slate-100">{mName}</span>
+                      <span className="text-xs font-semibold text-slate-100">
+                        {mName}
+                      </span>
                       {isLocked ? (
                         <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-[#e59aab]">
                           <LockIcon className="w-2.5 h-2.5 shrink-0" />
                           <span>Закрито</span>
                         </span>
                       ) : (
-                        <span className="text-[9px] font-mono text-[#7c879c]">до {(mIdx + 1) * 2} дн.</span>
+                        <span className="text-[9px] font-mono text-[#7c879c]">
+                          до {(mIdx + 1) * 2} дн.
+                        </span>
                       )}
                     </div>
 
                     <div className="grid grid-cols-7 gap-0.5 text-[9px] text-[#7c879c] text-center font-semibold mb-1">
-                      <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
+                      <span>Пн</span>
+                      <span>Вт</span>
+                      <span>Ср</span>
+                      <span>Чт</span>
+                      <span>Пт</span>
+                      <span>Сб</span>
+                      <span>Нд</span>
                     </div>
 
                     <div className="grid grid-cols-7 gap-0.5 text-[10px] text-center">
@@ -492,36 +726,60 @@ export default function VacationBooking({
                       {Array.from({ length: daysInMonth }, (_, i) => {
                         const dayNum = i + 1;
                         const dateObj = new Date(selectedYear, mIdx, dayNum);
-                        const formattedStr = `${selectedYear}-${String(mIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                        const formattedStr = `${selectedYear}-${String(
+                          mIdx + 1
+                        ).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
 
                         const isStart = startDate === formattedStr;
                         const isEnd = endDate === formattedStr;
                         const isSelected = isStart || isEnd;
+                        const isInRange = Boolean(
+                          minS &&
+                            maxS &&
+                            formattedStr > minS &&
+                            formattedStr < maxS
+                        );
 
-                        let isInRange = false;
-                        if (startDate && endDate) {
-                          const tCur = new Date(formattedStr).getTime();
-                          const tStart = new Date(startDate).getTime();
-                          const tEnd = new Date(endDate).getTime();
-                          const minT = Math.min(tStart, tEnd);
-                          const maxT = Math.max(tStart, tEnd);
-                          isInRange = tCur > minT && tCur < maxT;
-                        }
-
-                        const isPastVacationDay = isDateInPastVacation(formattedStr);
+                        const isPastVacationDay =
+                          pastVacationDates.has(formattedStr);
                         const colorClass = isPastVacationDay
                           ? 'bg-[#1a2234]/50 text-slate-500 border-[#252f44]/50 opacity-60 line-through'
-                          : getDayStatusColor(dateObj, requests, isSelected, isInRange);
+                          : getDayStatusColor(
+                              dateObj,
+                              requests,
+                              isSelected,
+                              isInRange
+                            );
 
                         return (
-                          <div
-                            key={i}
-                            title={isPastVacationDay ? 'Відгуляна відпустка' : undefined}
-                            className={`py-0.5 rounded border transition cursor-pointer ${colorClass}`}
-                            onClick={() => handleDateClick(formattedStr, isLocked)}
+                          <button
+                            key={dayNum}
+                            type="button"
+                            aria-label={`${dayNum} ${mName} ${selectedYear}${
+                              isPastVacationDay
+                                ? ' (відгуляна відпустка)'
+                                : isLocked || isJanuary
+                                  ? ' (заблоковано)'
+                                  : ''
+                            }`}
+                            aria-pressed={isSelected}
+                            aria-disabled={isLocked || isJanuary}
+                            title={
+                              isPastVacationDay
+                                ? 'Відгуляна відпустка'
+                                : undefined
+                            }
+                            className={`w-full py-0.5 rounded border transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#cbb07b] ${
+                              isLocked || isJanuary
+                                ? 'cursor-not-allowed'
+                                : 'cursor-pointer'
+                            } ${colorClass}`}
+                            onClick={() =>
+                              handleDateClick(formattedStr, isLocked)
+                            }
                           >
                             {dayNum}
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -558,7 +816,19 @@ export default function VacationBooking({
                   <input
                     type="date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setStartDate(next);
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
+                      const dt = parseLocalDate(next);
+                      if (dt) {
+                        const y = dt.getFullYear();
+                        if (y === 2027 || y === 2028 || y === 2029) {
+                          setSelectedYear(y);
+                        }
+                      }
+                    }}
                     className="w-full h-[40px] px-3.5 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs text-slate-100 focus:border-[#c97874]/75 outline-none transition [color-scheme:dark]"
                     required
                   />
@@ -570,7 +840,11 @@ export default function VacationBooking({
                   <input
                     type="date"
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onChange={(e) => {
+                      setEndDate(e.target.value);
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
+                    }}
                     className="w-full h-[40px] px-3.5 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs text-slate-100 focus:border-[#c97874]/75 outline-none transition [color-scheme:dark]"
                   />
                 </div>
@@ -581,7 +855,15 @@ export default function VacationBooking({
                       <CalendarMiniIcon className="w-3.5 h-3.5 text-[#cbb07b] shrink-0" />
                       <span>Обрано днів:</span>
                     </span>
-                    <span className={`font-bold ${rightAccentText}`}>{daysRequested} дн.</span>
+                    <span
+                      className={`font-bold ${
+                        rangeExceedsSelectedBalance
+                          ? 'text-[#f1a9ba]'
+                          : rightAccentText
+                      }`}
+                    >
+                      {daysRequested} дн.
+                    </span>
                   </div>
                 )}
 
@@ -599,14 +881,18 @@ export default function VacationBooking({
 
                 <button
                   type="submit"
-                  disabled={balances.remainingAnnual === 0}
+                  disabled={isSubmitting || balances.remainingAnnual === 0}
                   className={`w-full h-[40px] font-semibold text-xs rounded-full transition duration-150 ${
-                    balances.remainingAnnual === 0
+                    isSubmitting || balances.remainingAnnual === 0
                       ? 'bg-[#1a2234]/75 text-slate-500 border border-[#2a3348] cursor-not-allowed'
                       : 'bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 active:scale-[0.99] text-[#1b1416] shadow-[0_4px_16px_rgba(201,120,116,0.22)]'
                   }`}
                 >
-                  {balances.remainingAnnual === 0 ? 'Річний ліміт днів вичерпано' : 'Подати'}
+                  {isSubmitting
+                    ? 'Надсилання...'
+                    : balances.remainingAnnual === 0
+                      ? 'Річний ліміт днів вичерпано'
+                      : 'Подати'}
                 </button>
               </form>
             </div>
@@ -623,7 +909,11 @@ export default function VacationBooking({
               {activeMyRequests.length > 0 && (
                 <div className="relative z-10 bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-3">
                   {activeSeason && (
-                    <SeasonCardOverlay season={activeSeason} variant="myRequests" hangBottom />
+                    <SeasonCardOverlay
+                      season={activeSeason}
+                      variant="myRequests"
+                      hangBottom
+                    />
                   )}
                   <div className="relative z-10 flex items-center justify-between gap-2">
                     <h4 className="text-xs font-bold text-white uppercase tracking-wider">
@@ -631,7 +921,9 @@ export default function VacationBooking({
                     </h4>
                     {canExpandRequests && (
                       <span className="px-2 py-0.5 rounded-full bg-[#c85a7f]/15 border border-[#c85a7f]/35 text-[10px] font-bold text-[#e6a4b4]">
-                        {upcomingMyRequests.length > 0 ? `+${hiddenCount}` : pastMyRequests.length}
+                        {upcomingMyRequests.length > 0
+                          ? `+${hiddenCount}`
+                          : pastMyRequests.length}
                       </span>
                     )}
                   </div>
@@ -688,11 +980,21 @@ export default function VacationBooking({
             : 'grid-rows-[0fr] opacity-0 translate-y-3 pointer-events-none !mt-0'
         }`}
       >
-        <div className={isRequestsExpanded && activeMyRequests.length > 0 ? '' : 'overflow-hidden'}>
+        <div
+          className={
+            isRequestsExpanded && activeMyRequests.length > 0
+              ? ''
+              : 'overflow-hidden'
+          }
+        >
           {activeMyRequests.length > 0 && (
             <div className="relative z-10 w-full bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-4">
               {activeSeason && (
-                <SeasonCardOverlay season={activeSeason} variant="overflowRequests" hangBottom />
+                <SeasonCardOverlay
+                  season={activeSeason}
+                  variant="overflowRequests"
+                  hangBottom
+                />
               )}
               <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[#232c42]/70 pb-3">
                 <div className="flex items-center gap-2">

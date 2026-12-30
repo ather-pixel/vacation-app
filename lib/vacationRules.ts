@@ -17,11 +17,115 @@ export interface VacationRequest {
 }
 
 const MAX_CAP = 24;
+const KYIV_TIME_ZONE = 'Europe/Kyiv';
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const MONTH_NAMES = [
   'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
   'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
 ];
+
+export interface KyivDateParts {
+  year: number;
+  month: number; // 1..12
+  day: number;   // 1..31
+  hour: number;  // 0..23
+  minute: number;
+  second: number;
+}
+
+/**
+ * Повертає поточну дату/час у часовому поясі Europe/Kyiv незалежно від поясу сервера (Vercel UTC) чи браузера.
+ */
+export function getKyivDateParts(now: Date = new Date()): KyivDateParts {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: KYIV_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  const parts = formatter.formatToParts(now);
+  const pick = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)?.value || 0);
+
+  const rawHour = pick('hour');
+  return {
+    year: pick('year'),
+    month: pick('month'),
+    day: pick('day'),
+    hour: rawHour === 24 ? 0 : rawHour,
+    minute: pick('minute'),
+    second: pick('second'),
+  };
+}
+
+/**
+ * Поточна дата в Києві у форматі YYYY-MM-DD.
+ */
+export function getKyivTodayStr(now: Date = new Date()): string {
+  const p = getKyivDateParts(now);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
+export function isValidFullDateString(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (y < 1950 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return (
+    dt.getFullYear() === y &&
+    dt.getMonth() === m - 1 &&
+    dt.getDate() === d
+  );
+}
+
+export function formatUkDate(dateStr: string): string {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    const [y, m, d] = parts;
+    if (y.length === 4 && !Number.isNaN(Number(y)) && !Number.isNaN(Number(m)) && !Number.isNaN(Number(d))) {
+      return `${d.padStart(2, '0')}.${m.padStart(2, '0')}.${y}`;
+    }
+  }
+  return dateStr;
+}
+
+function formatDateObjUk(date: Date): string {
+  const d = String(date.getDate()).padStart(2, '0');
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const y = date.getFullYear();
+  return `${d}.${m}.${y}`;
+}
+
+export function validatePasswordClient(password: string): { valid: boolean; error?: string } {
+  if (password.length < 8) {
+    return {
+      valid: false,
+      error: 'Пароль має містити щонайменше 8 символів (літери та цифри).',
+    };
+  }
+  if (password.length > 128) {
+    return {
+      valid: false,
+      error: 'Пароль занадто довгий (максимум 128 символів).',
+    };
+  }
+  const hasLetter = /[a-zA-Zа-яА-ЯіІїЇєЄґҐ]/.test(password);
+  const hasDigit = /\d/.test(password);
+  if (!hasLetter || !hasDigit) {
+    return {
+      valid: false,
+      error: 'Пароль має містити і літери, і цифри.',
+    };
+  }
+  return { valid: true };
+}
 
 export function parsePureDate(dateStr: string): number {
   const parts = dateStr.split('-');
@@ -31,18 +135,65 @@ export function parsePureDate(dateStr: string): number {
   return new Date(dateStr).getTime();
 }
 
+function parsePureDateUTC(dateStr: string): number {
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    return Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+  const d = new Date(dateStr);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
 /**
- * Перевіряє, чи заблокований місяць (targetMonth: 1..12) для бронювання або скасування:
+ * Безпечний підрахунок кількості календарних днів включно (не залежить від переходу на літній/зимовий час).
+ */
+export function getDaysBetweenInclusive(startStr: string, endStr: string): number {
+  const startUtc = parsePureDateUTC(startStr);
+  const endUtc = parsePureDateUTC(endStr);
+  if (Number.isNaN(startUtc) || Number.isNaN(endUtc) || endUtc < startUtc) return 0;
+  return Math.round((endUtc - startUtc) / MS_PER_DAY) + 1;
+}
+
+/**
+ * Перевіряє, чи потрапляє хоча б один день діапазону на січень (включно з переходами через рік).
+ */
+export function hasJanuaryOverlap(startDateStr: string, endDateStr: string): boolean {
+  const startUtc = parsePureDateUTC(startDateStr);
+  const endUtc = parsePureDateUTC(endDateStr);
+  if (Number.isNaN(startUtc) || Number.isNaN(endUtc) || endUtc < startUtc) return false;
+
+  const cur = new Date(startUtc);
+  while (cur.getTime() <= endUtc) {
+    if (cur.getUTCMonth() === 0) return true;
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return false;
+}
+
+/**
+ * Перевіряє, чи заблокований місяць (targetMonth: 1..12) для бронювання або скасування (за часом Europe/Kyiv):
  * 1. Січень (1) заблокований завжди.
- * 2. Будь-який інший місяць блокується після 20-го числа ПОПЕРЕДНЬОГО місяця (з 21-го числа).
- *    Наприклад, для лютого (targetMonth = 2) дедлайн — 20.01 о 23:59:59; 21.01 вже заблоковано.
+ * 2. Будь-який інший місяць блокується після 20-го числа ПОПЕРЕДНЬОГО місяця (з 21-го числа 00:00:00 за Києвом).
+ *    Наприклад, для лютого (targetMonth = 2) дедлайн — 20.01 о 23:59:59 Europe/Kyiv; 21.01 вже заблоковано.
  */
 export function isMonthLocked(targetYear: number, targetMonth: number, now: Date = new Date()): boolean {
   if (targetMonth === 1) {
     return true;
   }
-  const deadline = new Date(targetYear, targetMonth - 2, 20, 23, 59, 59);
-  return now > deadline;
+  const deadlineYear = targetYear;
+  const deadlineMonth = targetMonth - 1; // 1..11 (оскільки targetMonth 2..12)
+  const kyiv = getKyivDateParts(now);
+
+  const kyivNowAsUtc = Date.UTC(
+    kyiv.year,
+    kyiv.month - 1,
+    kyiv.day,
+    kyiv.hour,
+    kyiv.minute,
+    kyiv.second
+  );
+  const deadlineAsUtc = Date.UTC(deadlineYear, deadlineMonth - 1, 20, 23, 59, 59);
+  return kyivNowAsUtc > deadlineAsUtc;
 }
 
 /**
@@ -50,10 +201,14 @@ export function isMonthLocked(targetYear: number, targetMonth: number, now: Date
  * (якщо хоча б один день відпустки припадає на заблокований місяць).
  */
 export function isRequestLocked(startDateStr: string, endDateStr?: string, now: Date = new Date()): boolean {
-  const cur = new Date(parsePureDate(startDateStr));
+  const startMs = parsePureDate(startDateStr);
   const endTime = parsePureDate(endDateStr || startDateStr);
+  if (Number.isNaN(startMs) || Number.isNaN(endTime)) return false;
 
-  while (cur.getTime() <= endTime) {
+  const cur = new Date(startMs);
+  const limit = endTime >= startMs ? endTime : startMs;
+
+  while (cur.getTime() <= limit) {
     if (isMonthLocked(cur.getFullYear(), cur.getMonth() + 1, now)) {
       return true;
     }
@@ -166,15 +321,33 @@ export function calculateVacationBalances(
 }
 
 /**
- * Перевірка лімітів днів, дедлайнів та зайнятості слотів.
+ * Перевірка лімітів днів, дедлайнів (Europe/Kyiv) та зайнятості слотів.
  */
 export function validateOccupancy(
   startDate: Date,
   endDate: Date,
   existingRequests: VacationRequest[],
   currentUserId: string,
-  hireDateStr?: string
+  hireDateStr?: string,
+  now: Date = new Date()
 ) {
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    return {
+      isValid: false,
+      error: 'Некоректна дата відпустки.',
+    };
+  }
+
+  const reqStartTime = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
+  const reqEndTime = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
+
+  if (reqEndTime < reqStartTime) {
+    return {
+      isValid: false,
+      error: 'Дата завершення не може бути раніше дати початку.',
+    };
+  }
+
   if (startDate.getFullYear() !== endDate.getFullYear()) {
     return {
       isValid: false,
@@ -183,10 +356,9 @@ export function validateOccupancy(
   }
 
   const selectedYear = startDate.getFullYear();
-  const reqStartTime = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
-  const reqEndTime = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
+  const normalizedUserId = currentUserId.trim().toLowerCase();
 
-  // 0. Перевірка блокування січня та дедлайну 20-го числа попереднього місяця
+  // 0. Перевірка блокування січня та дедлайну 20-го числа попереднього місяця (Europe/Kyiv)
   const lockCheckCur = new Date(reqStartTime);
   while (lockCheckCur.getTime() <= reqEndTime) {
     const m = lockCheckCur.getMonth() + 1;
@@ -196,7 +368,7 @@ export function validateOccupancy(
         error: 'Бронювання відпустки на січень заблоковано!',
       };
     }
-    if (isMonthLocked(lockCheckCur.getFullYear(), m)) {
+    if (isMonthLocked(lockCheckCur.getFullYear(), m, now)) {
       return {
         isValid: false,
         error: `Бронювання на місяць "${MONTH_NAMES[m - 1]}" закрито (дедлайн — 20 число попереднього місяця)!`,
@@ -213,7 +385,7 @@ export function validateOccupancy(
     if (startCompare < eligibilityDate) {
       return {
         isValid: false,
-        error: `Початок відпустки можливий лише після 6 повністю відпрацьованих місяців (з ${eligibilityDate.toLocaleDateString('uk-UA')}).`,
+        error: `Початок відпустки можливий лише після 6 повністю відпрацьованих місяців (з ${formatDateObjUk(eligibilityDate)}).`,
       };
     }
   }
@@ -221,7 +393,7 @@ export function validateOccupancy(
   // 2. Перевірка персонального перекриття дат
   const myOverlap = existingRequests.some((r) => {
     if (r.status === 'rejected') return false;
-    if (r.user_id.toLowerCase() !== currentUserId.toLowerCase()) return false;
+    if (r.user_id.trim().toLowerCase() !== normalizedUserId) return false;
     const rStart = parsePureDate(r.start_date);
     const rEnd = parsePureDate(r.end_date);
     return Math.max(rStart, reqStartTime) <= Math.min(rEnd, reqEndTime);
@@ -237,7 +409,7 @@ export function validateOccupancy(
   // 3. Перевірка накопичувального ліміту днів по місяцях (2 дн./міс., макс. 24 дн./рік)
   if (hireDateStr) {
     const myYearRequests = existingRequests.filter(
-      (r) => r.status !== 'rejected' && r.user_id.toLowerCase() === currentUserId.toLowerCase()
+      (r) => r.status !== 'rejected' && r.user_id.trim().toLowerCase() === normalizedUserId
     );
     const existingMonthly = getMonthlyBookedCounts(myYearRequests, selectedYear);
 
@@ -289,14 +461,14 @@ export function validateOccupancy(
       if (peopleOnDay.length >= 1) {
         return {
           isValid: false,
-          error: `На дату ${cur.toLocaleDateString('uk-UA')} (1–7 число місяця) вже є бронювання. Ліміт — 1 людина!`,
+          error: `На дату ${formatDateObjUk(cur)} (1–7 число місяця) вже є бронювання. Ліміт — 1 людина!`,
         };
       }
     } else {
       if (peopleOnDay.length >= 2) {
         return {
           isValid: false,
-          error: `На дату ${cur.toLocaleDateString('uk-UA')} (8–31 число місяця) вже є 2 людини у відпустці. Ліміт вичерпано!`,
+          error: `На дату ${formatDateObjUk(cur)} (8–31 число місяця) вже є 2 людини у відпустці. Ліміт вичерпано!`,
         };
       }
       if (peopleOnDay.length === 1) {
@@ -318,17 +490,22 @@ export function getDayStatusColor(
   date: Date,
   requests: VacationRequest[],
   isSelected: boolean,
-  isInRange: boolean
+  isInRange: boolean,
+  now: Date = new Date()
 ) {
   const year = date.getFullYear();
   const month = date.getMonth();
 
-  if (isMonthLocked(year, month + 1)) {
-    return 'bg-[#0B0F19]/70 text-slate-600 border-[#1E2A45]/30 cursor-not-allowed';
+  if (isMonthLocked(year, month + 1, now)) {
+    return 'bg-[#0b0f19]/50 text-slate-600 border-[#20293d]/40 cursor-not-allowed';
   }
 
-  if (isSelected || isInRange) {
-    return 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md shadow-amber-400/30 rounded-lg scale-105 z-10';
+  if (isSelected) {
+    return 'bg-[#cfb077] text-[#1b1416] border-[#e6cf9f] font-bold shadow-sm shadow-[#cfb077]/25 rounded-lg scale-105 z-10';
+  }
+
+  if (isInRange) {
+    return 'bg-[#cfb077]/30 text-[#f5ead4] border-[#cfb077]/55 font-semibold rounded-lg';
   }
 
   const day = date.getDate();
@@ -344,20 +521,20 @@ export function getDayStatusColor(
   const isFirstWeek = day >= 1 && day <= 7;
 
   if (isFirstWeek && count >= 1) {
-    return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
+    return 'bg-[#9e3f5b]/35 text-[#f0b4c2] border-[#c85a7f]/45 font-semibold rounded-lg';
   }
 
   if (!isFirstWeek && count >= 2) {
-    return 'bg-rose-600/90 text-white border-rose-500 font-bold rounded-lg shadow-sm';
+    return 'bg-[#9e3f5b]/35 text-[#f0b4c2] border-[#c85a7f]/45 font-semibold rounded-lg';
   }
 
   if (!isFirstWeek && count === 1) {
-    return 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold rounded-lg shadow-sm';
+    return 'bg-teal-500/20 text-[#9ad5c8] border-teal-400/35 font-semibold rounded-lg';
   }
 
   if (isFirstWeek && count === 0) {
-    return 'bg-purple-900/40 text-purple-200 border-purple-700/60 hover:bg-purple-800/60 rounded-lg';
+    return 'bg-purple-500/15 text-purple-200 border-purple-400/35 hover:bg-purple-500/25 rounded-lg';
   }
 
-  return 'bg-[#0B0F19] text-slate-300 border-[#1E2A45] hover:border-cyan-500/60 rounded-lg';
+  return 'bg-[#141a2a]/80 text-slate-300 border-[#2b344b] hover:border-[#c97874]/60 rounded-lg';
 }

@@ -29,6 +29,7 @@ import {
 } from '../../../lib/serverSecurity';
 
 const KV_KEY = 'shifton_vacation_data';
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 
 const DEFAULT_DATA: PortalData = {
   requests: [],
@@ -36,6 +37,19 @@ const DEFAULT_DATA: PortalData = {
   leadEmails: [PROTECTED_LEAD_EMAIL],
   allowedEmails: [PROTECTED_LEAD_EMAIL],
 };
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function isUserLeadEmail(email: string, leadEmails: unknown): boolean {
+  const clean = email.trim().toLowerCase();
+  if (clean === PROTECTED_LEAD_EMAIL) return true;
+  if (!Array.isArray(leadEmails)) return false;
+  return leadEmails.some(
+    (e) => typeof e === 'string' && e.trim().toLowerCase() === clean
+  );
+}
 
 export async function GET(request: Request) {
   try {
@@ -45,34 +59,44 @@ export async function GET(request: Request) {
     if (!session) {
       return NextResponse.json(
         { authenticated: false, user: null, isLead: false },
-        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        { headers: NO_STORE_HEADERS }
       );
     }
 
     const data = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
-    const foundUser = (data.registeredUsers || []).find(
+    const registeredUsers = Array.isArray(data.registeredUsers)
+      ? data.registeredUsers
+      : [];
+    const foundUser = registeredUsers.find(
       (u) => u.email.trim().toLowerCase() === session.email
     );
 
     const currentVersion = foundUser?.sessionVersion ?? 1;
 
     if (!foundUser || session.version !== currentVersion) {
-      const res = NextResponse.json({ authenticated: false, user: null, isLead: false });
-      res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
+      const res = NextResponse.json(
+        { authenticated: false, user: null, isLead: false },
+        { headers: NO_STORE_HEADERS }
+      );
+      res.cookies.set(SESSION_COOKIE_NAME, '', {
+        ...getSessionCookieOptions(),
+        maxAge: 0,
+      });
       return res;
     }
 
-    const isLead =
-      session.email === PROTECTED_LEAD_EMAIL ||
-      (data.leadEmails || []).map((e) => e.trim().toLowerCase()).includes(session.email);
+    const isLead = isUserLeadEmail(session.email, data.leadEmails);
 
     return NextResponse.json(
       { authenticated: true, user: sanitizeUser(foundUser), isLead },
-      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+      { headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error('Auth GET Error:', error);
-    return NextResponse.json({ authenticated: false, user: null, isLead: false }, { status: 500 });
+    return NextResponse.json(
+      { authenticated: false, user: null, isLead: false },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }
 
@@ -81,18 +105,40 @@ export async function POST(request: Request) {
     if (!verifySameOrigin(request)) {
       return NextResponse.json(
         { success: false, error: 'Неприпустиме джерело запиту.' },
-        { status: 403 }
+        { status: 403, headers: NO_STORE_HEADERS }
       );
     }
 
-    const body = await request.json();
-    const action = body?.action;
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return NextResponse.json(
+          { success: false, error: 'Некоректний формат запиту.' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Некоректний формат JSON.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const action = asString(body.action);
     const clientIp = getClientIp(request);
 
     // 1. Вихід із поточного пристрою
     if (action === 'logout') {
-      const res = NextResponse.json({ success: true });
-      res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
+      const res = NextResponse.json(
+        { success: true },
+        { headers: NO_STORE_HEADERS }
+      );
+      res.cookies.set(SESSION_COOKIE_NAME, '', {
+        ...getSessionCookieOptions(),
+        maxAge: 0,
+      });
       return res;
     }
 
@@ -106,20 +152,32 @@ export async function POST(request: Request) {
           const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
           if (!Array.isArray(currentData.registeredUsers)) return;
 
+          let changed = false;
           currentData.registeredUsers = currentData.registeredUsers.map((u) => {
             if (u.email.trim().toLowerCase() !== session.email) return u;
+            // Захист: відкликаний старий токен не має інкрементувати версію нової сесії
+            if ((u.sessionVersion ?? 1) !== session.version) return u;
+            changed = true;
             return {
               ...u,
               sessionVersion: (u.sessionVersion ?? 1) + 1,
             };
           });
 
-          await kv.set(KV_KEY, currentData);
+          if (changed) {
+            await kv.set(KV_KEY, currentData);
+          }
         });
       }
 
-      const res = NextResponse.json({ success: true });
-      res.cookies.set(SESSION_COOKIE_NAME, '', { ...getSessionCookieOptions(), maxAge: 0 });
+      const res = NextResponse.json(
+        { success: true },
+        { headers: NO_STORE_HEADERS }
+      );
+      res.cookies.set(SESSION_COOKIE_NAME, '', {
+        ...getSessionCookieOptions(),
+        maxAge: 0,
+      });
       return res;
     }
 
@@ -131,7 +189,7 @@ export async function POST(request: Request) {
       if (!session) {
         return NextResponse.json(
           { success: false, error: 'Необхідна авторизація.' },
-          { status: 401 }
+          { status: 401, headers: NO_STORE_HEADERS }
         );
       }
 
@@ -139,24 +197,31 @@ export async function POST(request: Request) {
       if (rateCheck.blocked) {
         return NextResponse.json(
           { success: false, error: rateCheck.error },
-          { status: 429 }
+          { status: 429, headers: NO_STORE_HEADERS }
         );
       }
 
-      const currentPassword = String(body?.currentPassword || '');
-      const newPassword = String(body?.newPassword || '');
+      const currentPassword = asString(body.currentPassword);
+      const newPassword = asString(body.newPassword);
 
       if (!currentPassword || !newPassword) {
         return NextResponse.json(
           { success: false, error: 'Заповніть поточний і новий паролі.' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      if (currentPassword.length > 128 || newPassword.length > 128) {
+        return NextResponse.json(
+          { success: false, error: 'Пароль занадто довгий.' },
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
       if (currentPassword === newPassword) {
         return NextResponse.json(
           { success: false, error: 'Новий пароль має відрізнятися від поточного.' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
@@ -164,21 +229,29 @@ export async function POST(request: Request) {
       if (!strength.valid) {
         return NextResponse.json(
           { success: false, error: strength.error },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
       const lockResult = await withDataLock(async () => {
         const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
         if (!Array.isArray(currentData.registeredUsers)) {
-          return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
+          return {
+            ok: false as const,
+            status: 404,
+            error: 'Користувача не знайдено.',
+          };
         }
 
         const idx = currentData.registeredUsers.findIndex(
           (u) => u.email.trim().toLowerCase() === session.email
         );
         if (idx === -1) {
-          return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
+          return {
+            ok: false as const,
+            status: 404,
+            error: 'Користувача не знайдено.',
+          };
         }
 
         const userRecord = currentData.registeredUsers[idx];
@@ -194,7 +267,11 @@ export async function POST(request: Request) {
 
         const passCheck = await verifyPassword(currentPassword, userRecord);
         if (!passCheck.valid) {
-          return { ok: false as const, status: 401, wrongCurrentPassword: true };
+          return {
+            ok: false as const,
+            status: 401,
+            wrongCurrentPassword: true,
+          };
         }
 
         const { hash, salt } = await hashPassword(newPassword);
@@ -214,48 +291,54 @@ export async function POST(request: Request) {
       });
 
       if (!lockResult.ok) {
-        if ('wrongCurrentPassword' in lockResult && lockResult.wrongCurrentPassword) {
+        if (
+          'wrongCurrentPassword' in lockResult &&
+          lockResult.wrongCurrentPassword
+        ) {
           const failMsg = await recordFailedLogin(session.email, clientIp);
           return NextResponse.json(
             { success: false, error: `Невірний поточний пароль. ${failMsg}` },
-            { status: 401 }
+            { status: 401, headers: NO_STORE_HEADERS }
           );
         }
         return NextResponse.json(
           { success: false, error: lockResult.error },
-          { status: lockResult.status }
+          { status: lockResult.status, headers: NO_STORE_HEADERS }
         );
       }
 
       await clearLoginRateLimit(session.email, clientIp);
 
       const newToken = createSessionToken(session.email, lockResult.nextVersion);
-      const res = NextResponse.json({ success: true });
+      const res = NextResponse.json(
+        { success: true },
+        { headers: NO_STORE_HEADERS }
+      );
       res.cookies.set(SESSION_COOKIE_NAME, newToken, getSessionCookieOptions());
       return res;
     }
 
-    const cleanEmail = String(body?.email || '').trim().toLowerCase();
-    const password = String(body?.password || '');
+    const cleanEmail = asString(body.email).trim().toLowerCase();
+    const password = asString(body.password);
 
     if (!cleanEmail || !password) {
       return NextResponse.json(
         { success: false, error: 'Вкажіть email та пароль.' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
     if (!isValidEmail(cleanEmail)) {
       return NextResponse.json(
         { success: false, error: 'Некоректний формат email.' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
     if (password.length > 128) {
       return NextResponse.json(
         { success: false, error: 'Пароль занадто довгий.' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -265,7 +348,7 @@ export async function POST(request: Request) {
       if (regRateCheck.blocked) {
         return NextResponse.json(
           { success: false, error: regRateCheck.error },
-          { status: 429 }
+          { status: 429, headers: NO_STORE_HEADERS }
         );
       }
 
@@ -274,33 +357,42 @@ export async function POST(request: Request) {
         await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: strength.error },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
-      const fullName = String(body?.fullName || '').trim().slice(0, 100);
-      if (!fullName) {
+      const fullName = asString(body.fullName)
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 100);
+      if (fullName.length < 2) {
         await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: 'Вкажіть ваше ПІБ.' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
-      const hireDate = String(body?.hireDate || '').trim();
+      const hireDate = asString(body.hireDate).trim();
       if (!isValidDateString(hireDate)) {
         await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: 'Некоректна дата початку роботи.' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
       const lockResult = await withDataLock(async () => {
         const currentData = (await kv.get<PortalData>(KV_KEY)) || DEFAULT_DATA;
-        if (!Array.isArray(currentData.registeredUsers)) currentData.registeredUsers = [];
-        if (!Array.isArray(currentData.requests)) currentData.requests = [];
-        if (!Array.isArray(currentData.leadEmails)) currentData.leadEmails = [PROTECTED_LEAD_EMAIL];
+        if (!Array.isArray(currentData.registeredUsers)) {
+          currentData.registeredUsers = [];
+        }
+        if (!Array.isArray(currentData.requests)) {
+          currentData.requests = [];
+        }
+        if (!Array.isArray(currentData.leadEmails)) {
+          currentData.leadEmails = [PROTECTED_LEAD_EMAIL];
+        }
 
         const allowedList = getEffectiveAllowedEmails(currentData);
         if (!allowedList.includes(cleanEmail)) {
@@ -337,9 +429,7 @@ export async function POST(request: Request) {
         currentData.registeredUsers.push(newUser);
         await kv.set(KV_KEY, currentData);
 
-        const isLead =
-          cleanEmail === PROTECTED_LEAD_EMAIL ||
-          currentData.leadEmails.map((e) => e.trim().toLowerCase()).includes(cleanEmail);
+        const isLead = isUserLeadEmail(cleanEmail, currentData.leadEmails);
 
         return { ok: true as const, user: newUser, isLead };
       });
@@ -348,18 +438,21 @@ export async function POST(request: Request) {
         await recordFailedRegister(clientIp);
         return NextResponse.json(
           { success: false, error: lockResult.error },
-          { status: lockResult.status }
+          { status: lockResult.status, headers: NO_STORE_HEADERS }
         );
       }
 
       await clearLoginRateLimit(cleanEmail, clientIp);
 
       const token = createSessionToken(cleanEmail, 1);
-      const res = NextResponse.json({
-        success: true,
-        user: sanitizeUser(lockResult.user),
-        isLead: lockResult.isLead,
-      });
+      const res = NextResponse.json(
+        {
+          success: true,
+          user: sanitizeUser(lockResult.user),
+          isLead: lockResult.isLead,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
       res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
       return res;
     }
@@ -370,7 +463,7 @@ export async function POST(request: Request) {
       if (rateCheck.blocked) {
         return NextResponse.json(
           { success: false, error: rateCheck.error },
-          { status: 429 }
+          { status: 429, headers: NO_STORE_HEADERS }
         );
       }
 
@@ -386,13 +479,19 @@ export async function POST(request: Request) {
       if (!userRecord) {
         await performDummyPasswordCheck(password);
         const failMsg = await recordFailedLogin(cleanEmail, clientIp);
-        return NextResponse.json({ success: false, error: failMsg }, { status: 401 });
+        return NextResponse.json(
+          { success: false, error: failMsg },
+          { status: 401, headers: NO_STORE_HEADERS }
+        );
       }
 
       const check = await verifyPassword(password, userRecord);
       if (!check.valid) {
         const failMsg = await recordFailedLogin(cleanEmail, clientIp);
-        return NextResponse.json({ success: false, error: failMsg }, { status: 401 });
+        return NextResponse.json(
+          { success: false, error: failMsg },
+          { status: 401, headers: NO_STORE_HEADERS }
+        );
       }
 
       await clearLoginRateLimit(cleanEmail, clientIp);
@@ -407,42 +506,58 @@ export async function POST(request: Request) {
           const idx = freshData.registeredUsers.findIndex(
             (u) => u.email.trim().toLowerCase() === cleanEmail
           );
-          if (idx !== -1) {
-            const target = freshData.registeredUsers[idx];
-            freshData.registeredUsers[idx] = {
-              email: target.email,
-              fullName: target.fullName,
-              hireDate: target.hireDate,
-              sessionVersion: target.sessionVersion ?? 1,
-              passwordHash: hash,
-              passwordSalt: salt,
-            };
-            await kv.set(KV_KEY, freshData);
+          if (idx === -1) return;
+
+          const target = freshData.registeredUsers[idx];
+          // Захист: не перезаписуємо пароль, якщо він або sessionVersion встигли змінитись паралельно
+          if ((target.sessionVersion ?? 1) !== sessionVersion) return;
+          if (
+            target.passwordHash !== userRecord.passwordHash ||
+            target.passwordSalt !== userRecord.passwordSalt
+          ) {
+            return;
           }
+
+          freshData.registeredUsers[idx] = {
+            email: target.email,
+            fullName: target.fullName,
+            hireDate: target.hireDate,
+            sessionVersion: target.sessionVersion ?? 1,
+            passwordHash: hash,
+            passwordSalt: salt,
+          };
+          await kv.set(KV_KEY, freshData);
         });
       }
 
-      const isLead =
-        cleanEmail === PROTECTED_LEAD_EMAIL ||
-        (currentData.leadEmails || []).map((e) => e.trim().toLowerCase()).includes(cleanEmail);
+      const isLead = isUserLeadEmail(cleanEmail, currentData.leadEmails);
 
       const token = createSessionToken(cleanEmail, sessionVersion);
-      const res = NextResponse.json({
-        success: true,
-        user: sanitizeUser(userRecord),
-        isLead,
-      });
+      const res = NextResponse.json(
+        {
+          success: true,
+          user: sanitizeUser(userRecord),
+          isLead,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
       res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
       return res;
     }
 
-    return NextResponse.json({ success: false, error: 'Невідома дія.' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Невідома дія.' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   } catch (error) {
     console.error('Auth POST Error:', error);
     const message =
       error instanceof Error && error.message.includes('тимчасово зайнятий')
         ? error.message
         : 'Помилка сервера при авторизації.';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: message },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

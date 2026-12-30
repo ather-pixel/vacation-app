@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { VacationRequest } from '../lib/vacationRules';
 import { useSeasonTheme } from '../lib/seasonTheme';
 import { SeasonCardOverlay } from './SeasonCardOverlay';
 import { useFeedback } from './FeedbackProvider';
 
 const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';
+const PASSWORD_REGEX = /^(?=.*[A-Za-zА-Яа-яІіЇїЄєҐґ])(?=.*\d).{8,}$/;
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 interface RegisteredUser {
   email: string;
@@ -19,17 +21,36 @@ interface AdminDashboardProps {
   registeredUsers: RegisteredUser[];
   leadEmails: string[];
   allowedEmails: string[];
-  onApprove: (id: string) => void;
-  onReject: (id: string, comment: string) => void;
-  onDeleteRequest: (id: string) => void;
-  onGrantLeadRole: (email: string) => void;
-  onRemoveLeadRole: (email: string) => void;
-  onAddAllowedEmail: (email: string) => void;
-  onRemoveAllowedEmail: (email: string) => void;
-  onDeleteUser: (email: string) => void;
-  onUpdateUserHireDate: (email: string, newHireDate: string) => void;
+  onApprove: (id: string) => void | Promise<void>;
+  onReject: (id: string, comment: string) => void | Promise<void>;
+  onDeleteRequest: (id: string) => void | Promise<void>;
+  onGrantLeadRole: (email: string) => void | Promise<void>;
+  onRemoveLeadRole: (email: string) => void | Promise<void>;
+  onAddAllowedEmail: (email: string) => void | Promise<void>;
+  onRemoveAllowedEmail: (email: string) => void | Promise<void>;
+  onDeleteUser: (email: string) => void | Promise<void>;
+  onUpdateUserHireDate: (email: string, newHireDate: string) => void | Promise<void>;
   onResetUserPassword: (email: string, newPassword: string) => Promise<boolean>;
   onToggleLockRequest: (id: string, locked: boolean) => Promise<boolean>;
+}
+
+const MONTH_NAMES = [
+  'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
+  'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень',
+];
+
+function formatUkDate(dateStr: string): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
+  const [y, m, d] = parts;
+  return `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`;
+}
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
 }
 
 function CrownIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
@@ -199,9 +220,10 @@ export default function AdminDashboard({
   const { toast, confirm } = useFeedback();
   const { season } = useSeasonTheme(true);
   const isWinter = season === 'q1';
+
   const [newLeadEmail, setNewLeadEmail] = useState('');
   const [newAllowedEmail, setNewAllowedEmail] = useState('');
-  const [rejectComment, setRejectComment] = useState<{ [key: string]: string }>({});
+  const [rejectComment, setRejectComment] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<'pending' | 'approved'>('pending');
 
   const [resetTargetEmail, setResetTargetEmail] = useState<string | null>(null);
@@ -209,38 +231,43 @@ export default function AdminDashboard({
   const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [busyUserEmail, setBusyUserEmail] = useState<string | null>(null);
 
   const isLeadEmailAddress = (email: string) => {
     const clean = email.trim().toLowerCase();
     return leadEmails.some((e) => e.trim().toLowerCase() === clean);
   };
 
-  const handleGrant = (e: React.FormEvent) => {
+  const handleGrant = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLeadEmail) return;
-    onGrantLeadRole(newLeadEmail.trim().toLowerCase());
+    if (!newLeadEmail.trim()) return;
+    await onGrantLeadRole(newLeadEmail.trim().toLowerCase());
     setNewLeadEmail('');
   };
 
-  const handleAddAllowed = (e: React.FormEvent) => {
+  const handleAddAllowed = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAllowedEmail) return;
-    onAddAllowedEmail(newAllowedEmail.trim().toLowerCase());
+    if (!newAllowedEmail.trim()) return;
+    await onAddAllowedEmail(newAllowedEmail.trim().toLowerCase());
     setNewAllowedEmail('');
   };
 
   const handlePasswordResetSubmit = async (email: string) => {
-    if (resetPasswordValue.length < 8) {
-      toast.warning('Новий пароль має містити щонайменше 8 символів (літери та цифри).');
+    if (!PASSWORD_REGEX.test(resetPasswordValue)) {
+      toast.warning('Новий пароль має містити щонайменше 8 символів, літери та цифри.');
       return;
     }
     setIsResettingPassword(true);
-    const ok = await onResetUserPassword(email, resetPasswordValue);
-    setIsResettingPassword(false);
-    if (ok) {
-      toast.success(`Пароль для ${email} успішно оновлено! Старі сесії користувача завершено.`);
-      setResetTargetEmail(null);
-      setResetPasswordValue('');
+    try {
+      const ok = await onResetUserPassword(email, resetPasswordValue);
+      if (ok) {
+        toast.success(`Пароль для ${email} успішно оновлено! Старі сесії користувача завершено.`);
+        setResetTargetEmail(null);
+        setResetPasswordValue('');
+      }
+    } finally {
+      setIsResettingPassword(false);
     }
   };
 
@@ -253,16 +280,84 @@ export default function AdminDashboard({
     }
   };
 
-  const handleDeleteUserClick = async (email: string) => {
+  const handleHireDateChange = async (email: string, value: string) => {
+    if (!DATE_REGEX.test(value)) return;
+    const year = Number(value.slice(0, 4));
+    if (year < 1990 || year > 2100) return;
+    await onUpdateUserHireDate(email, value);
+  };
+
+  const handleDeleteUserClick = async (u: RegisteredUser) => {
+    const cleanEmail = u.email.trim().toLowerCase();
+    const today = getTodayIsoDate();
+
+    const userRequests = requests.filter(
+      (r) => r.user_email.trim().toLowerCase() === cleanEmail
+    );
+    const pendingUserReqs = userRequests.filter((r) => r.status === 'pending');
+    const futureApprovedReqs = userRequests.filter(
+      (r) => r.status === 'approved' && r.end_date >= today
+    );
+
+    const hasReservations = pendingUserReqs.length > 0 || futureApprovedReqs.length > 0;
+    const reservationDetails = hasReservations
+      ? [
+          pendingUserReqs.length > 0
+            ? `очікують погодження: ${pendingUserReqs.length}`
+            : null,
+          futureApprovedReqs.length > 0
+            ? `зарезервовані погоджені відпустки: ${futureApprovedReqs
+                .map((r) => `${formatUkDate(r.start_date)}–${formatUkDate(r.end_date)}`)
+                .join(', ')}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join('; ')
+      : null;
+
     const confirmed = await confirm({
-      title: 'Видалити акаунт?',
-      description: `Акаунт ${email} буде безповоротно видалено з порталу.`,
-      confirmText: 'Так, видалити',
+      title: hasReservations
+        ? 'У користувача є зарезервовані відпустки'
+        : 'Видалити акаунт?',
+      description: hasReservations
+        ? `Акаунт ${u.email} (${u.fullName}) має активні резерви (${reservationDetails}). При видаленні ці заявки та майбутні погоджені слоти буде знято, а календар команди звільниться. Продовжити?`
+        : `Акаунт ${u.email} буде безповоротно видалено з порталу.`,
+      confirmText: hasReservations ? 'Видалити та звільнити слоти' : 'Так, видалити',
       cancelText: 'Скасувати',
       danger: true,
     });
-    if (confirmed) {
-      onDeleteUser(email);
+
+    if (!confirmed) return;
+
+    setBusyUserEmail(cleanEmail);
+    try {
+      await onDeleteUser(u.email);
+    } finally {
+      setBusyUserEmail(null);
+    }
+  };
+
+  const handleApproveClick = async (id: string) => {
+    setBusyRequestId(id);
+    try {
+      await onApprove(id);
+    } finally {
+      setBusyRequestId(null);
+    }
+  };
+
+  const handleRejectClick = async (id: string) => {
+    const comment = (rejectComment[id] || '').trim() || 'Відхилено Тімлідом';
+    setBusyRequestId(id);
+    try {
+      await onReject(id, comment);
+      setRejectComment((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    } finally {
+      setBusyRequestId(null);
     }
   };
 
@@ -277,34 +372,49 @@ export default function AdminDashboard({
       cancelText: 'Залишити',
       danger: true,
     });
-    if (confirmed) {
-      onDeleteRequest(req.id);
+    if (!confirmed) return;
+
+    setBusyRequestId(req.id);
+    try {
+      await onDeleteRequest(req.id);
+    } finally {
+      setBusyRequestId(null);
     }
   };
 
-  const sortedUsers = [...registeredUsers].sort((a, b) => {
-    const aIsLead = isLeadEmailAddress(a.email);
-    const bIsLead = isLeadEmailAddress(b.email);
-    if (aIsLead && !bIsLead) return -1;
-    if (!aIsLead && bIsLead) return 1;
-    return a.fullName.localeCompare(b.fullName);
-  });
+  const sortedUsers = useMemo(() => {
+    return [...registeredUsers].sort((a, b) => {
+      const aIsLead = isLeadEmailAddress(a.email);
+      const bIsLead = isLeadEmailAddress(b.email);
+      if (aIsLead && !bIsLead) return -1;
+      if (!aIsLead && bIsLead) return 1;
+      return a.fullName.localeCompare(b.fullName, 'uk');
+    });
+  }, [registeredUsers, leadEmails]);
 
-  const pendingRequests = requests.filter((r) => r.status === 'pending');
-  const approvedRequests = requests.filter((r) => r.status === 'approved');
+  const pendingRequests = useMemo(
+    () => requests.filter((r) => r.status === 'pending'),
+    [requests]
+  );
 
-  const monthNames = [
-    'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
-    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень',
-  ];
+  const approvedRequests = useMemo(
+    () =>
+      requests
+        .filter((r) => r.status === 'approved')
+        .sort((a, b) => a.start_date.localeCompare(b.start_date)),
+    [requests]
+  );
 
-  const groupedApproved = approvedRequests.reduce((acc, req) => {
-    const [y, m] = req.start_date.split('-').map(Number);
-    const monthKey = `${monthNames[m - 1]} ${y}`;
-    if (!acc[monthKey]) acc[monthKey] = [];
-    acc[monthKey].push(req);
-    return acc;
-  }, {} as { [key: string]: VacationRequest[] });
+  const groupedApproved = useMemo(() => {
+    const groups: Record<string, VacationRequest[]> = {};
+    for (const req of approvedRequests) {
+      const [y, m] = req.start_date.split('-').map(Number);
+      const monthKey = `${MONTH_NAMES[(m || 1) - 1]} ${y}`;
+      if (!groups[monthKey]) groups[monthKey] = [];
+      groups[monthKey].push(req);
+    }
+    return groups;
+  }, [approvedRequests]);
 
   return (
     <div className="space-y-6">
@@ -375,7 +485,7 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        {/* Картка «Дозволені email для реєстрації» — варіант 1 */}
+        {/* Картка «Дозволені email для реєстрації» */}
         <div
           className={`relative p-5 ${isWinter ? 'pt-8' : ''} bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl shadow-xl`}
         >
@@ -478,6 +588,7 @@ export default function AdminDashboard({
                   const isUserLead = isLeadEmailAddress(cleanEmail);
                   const isProtectedUser = cleanEmail === PROTECTED_LEAD_EMAIL;
                   const isResettingThisUser = resetTargetEmail === u.email;
+                  const isBusyUser = busyUserEmail === cleanEmail;
 
                   return (
                     <tr
@@ -515,7 +626,7 @@ export default function AdminDashboard({
                           <input
                             type="date"
                             value={u.hireDate}
-                            onChange={(e) => onUpdateUserHireDate(u.email, e.target.value)}
+                            onChange={(e) => handleHireDateChange(u.email, e.target.value)}
                             className="h-[32px] px-2.5 bg-[#141a2a]/80 border border-[#2d364d] hover:border-[#c97874]/70 rounded-lg text-xs text-slate-200 font-mono outline-none focus:border-[#c97874]/80 cursor-pointer transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-75 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
                             title="Натисніть щоб змінити дату найму"
                           />
@@ -529,6 +640,15 @@ export default function AdminDashboard({
                               placeholder="Мін. 8 симв. (літери + цифри)"
                               value={resetPasswordValue}
                               onChange={(e) => setResetPasswordValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handlePasswordResetSubmit(u.email);
+                                } else if (e.key === 'Escape') {
+                                  setResetTargetEmail(null);
+                                  setResetPasswordValue('');
+                                }
+                              }}
                               className="h-[30px] px-2.5 bg-[#141a2a]/85 border border-[#cbb07b]/60 rounded-lg text-xs text-slate-100 placeholder:text-[#6f7b91] w-52 outline-none"
                               autoFocus
                             />
@@ -555,11 +675,12 @@ export default function AdminDashboard({
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
+                              disabled={isBusyUser}
                               onClick={() => {
                                 setResetTargetEmail(u.email);
                                 setResetPasswordValue('');
                               }}
-                              className="h-[30px] px-3.5 bg-[#141a2a]/80 hover:bg-[#1e263b] text-[#e6d5b2] border border-[#cbb07b]/55 rounded-full text-xs font-medium transition whitespace-nowrap"
+                              className="h-[30px] px-3.5 bg-[#141a2a]/80 hover:bg-[#1e263b] disabled:opacity-50 text-[#e6d5b2] border border-[#cbb07b]/55 rounded-full text-xs font-medium transition whitespace-nowrap"
                             >
                               Скинути пароль
                             </button>
@@ -571,8 +692,9 @@ export default function AdminDashboard({
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => handleDeleteUserClick(u.email)}
-                                className="h-[30px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] text-[#fcf1f4] rounded-full text-xs font-semibold transition whitespace-nowrap"
+                                disabled={isBusyUser}
+                                onClick={() => handleDeleteUserClick(u)}
+                                className="h-[30px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] disabled:opacity-50 text-[#fcf1f4] rounded-full text-xs font-semibold transition whitespace-nowrap"
                               >
                                 Видалити акаунт
                               </button>
@@ -655,68 +777,70 @@ export default function AdminDashboard({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#232c42]/70">
-                      {pendingRequests.map((req) => (
-                        <tr key={req.id} className="hover:bg-[#141a2a]/45 transition">
-                          <td className="p-3 font-medium text-slate-100">
-                            {req.user_name}
-                            <span className="block text-xs font-normal text-[#7f8a9f]">
-                              {req.user_email}
-                            </span>
-                          </td>
-                          <td className="p-3 text-slate-200 whitespace-nowrap">
-                            {new Date(req.start_date).toLocaleDateString('uk-UA')} —{' '}
-                            {new Date(req.end_date).toLocaleDateString('uk-UA')}
-                          </td>
-                          <td className="p-3 font-bold text-[#cbb07b] whitespace-nowrap">
-                            {req.days_count} дн.
-                          </td>
-                          <td className="p-3">
-                            <div className="flex flex-wrap gap-1.5">
-                              {req.is_first_week && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-purple-500/15 text-purple-200 border border-purple-400/35 rounded-full text-xs font-medium whitespace-nowrap">
-                                  <BoltIcon className="w-3 h-3 shrink-0" />
-                                  <span>1–7 дні місяця</span>
-                                </span>
-                              )}
-                              {req.is_second_person && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70 rounded-full text-xs font-medium whitespace-nowrap">
-                                  <UsersIcon className="w-3 h-3 shrink-0" />
-                                  <span>2-га людина (8–31 дні)</span>
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-3">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => onApprove(req.id)}
-                                className="h-[32px] px-3.5 bg-[#468c7d] hover:bg-[#529c8c] text-[#f1faf7] font-semibold rounded-full text-xs transition whitespace-nowrap"
-                              >
-                                Затвердити
-                              </button>
-                              <input
-                                type="text"
-                                placeholder="Причина..."
-                                value={rejectComment[req.id] || ''}
-                                onChange={(e) =>
-                                  setRejectComment({ ...rejectComment, [req.id]: e.target.value })
-                                }
-                                className="h-[32px] px-3 bg-[#141a2a]/80 border border-[#2d364d] rounded-lg text-xs text-slate-100 placeholder:text-[#6f7b91] w-32 outline-none focus:border-[#c97874]/75 transition"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onReject(req.id, rejectComment[req.id] || 'Відхилено Тімлідом')
-                                }
-                                className="h-[32px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] text-[#fcf1f4] font-semibold rounded-full text-xs transition whitespace-nowrap"
-                              >
-                                Відхилити
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                      {pendingRequests.map((req) => {
+                        const isBusy = busyRequestId === req.id;
+                        return (
+                          <tr key={req.id} className="hover:bg-[#141a2a]/45 transition">
+                            <td className="p-3 font-medium text-slate-100">
+                              {req.user_name}
+                              <span className="block text-xs font-normal text-[#7f8a9f]">
+                                {req.user_email}
+                              </span>
+                            </td>
+                            <td className="p-3 text-slate-200 whitespace-nowrap">
+                              {formatUkDate(req.start_date)} — {formatUkDate(req.end_date)}
+                            </td>
+                            <td className="p-3 font-bold text-[#cbb07b] whitespace-nowrap">
+                              {req.days_count} дн.
+                            </td>
+                            <td className="p-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                {req.is_first_week && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-purple-500/15 text-purple-200 border border-purple-400/35 rounded-full text-xs font-medium whitespace-nowrap">
+                                    <BoltIcon className="w-3 h-3 shrink-0" />
+                                    <span>1–7 дні місяця</span>
+                                  </span>
+                                )}
+                                {req.is_second_person && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70 rounded-full text-xs font-medium whitespace-nowrap">
+                                    <UsersIcon className="w-3 h-3 shrink-0" />
+                                    <span>2-га людина (8–31 дні)</span>
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="p-3">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleApproveClick(req.id)}
+                                  className="h-[32px] px-3.5 bg-[#468c7d] hover:bg-[#529c8c] disabled:opacity-50 text-[#f1faf7] font-semibold rounded-full text-xs transition whitespace-nowrap"
+                                >
+                                  Затвердити
+                                </button>
+                                <input
+                                  type="text"
+                                  placeholder="Причина..."
+                                  value={rejectComment[req.id] || ''}
+                                  onChange={(e) =>
+                                    setRejectComment({ ...rejectComment, [req.id]: e.target.value })
+                                  }
+                                  className="h-[32px] px-3 bg-[#141a2a]/80 border border-[#2d364d] rounded-lg text-xs text-slate-100 placeholder:text-[#6f7b91] w-32 outline-none focus:border-[#c97874]/75 transition"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleRejectClick(req.id)}
+                                  className="h-[32px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] disabled:opacity-50 text-[#fcf1f4] font-semibold rounded-full text-xs transition whitespace-nowrap"
+                                >
+                                  Відхилити
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -752,68 +876,71 @@ export default function AdminDashboard({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#232c42]/70">
-                          {monthReqs.map((req) => (
-                            <tr key={req.id} className="hover:bg-[#141a2a]/45 transition">
-                              <td className="p-3 font-medium text-slate-100">
-                                {req.user_name}
-                                <span className="block text-xs font-normal text-[#7f8a9f]">
-                                  {req.user_email}
-                                </span>
-                              </td>
-                              <td className="p-3 text-slate-200 whitespace-nowrap">
-                                {new Date(req.start_date).toLocaleDateString('uk-UA')} —{' '}
-                                {new Date(req.end_date).toLocaleDateString('uk-UA')}
-                              </td>
-                              <td className="p-3 font-bold text-[#cbb07b] whitespace-nowrap">
-                                {req.days_count} дн.
-                              </td>
-                              <td className="p-3">
-                                {req.locked_by_lead ? (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70 rounded-full text-xs font-semibold whitespace-nowrap">
-                                    <LockIcon className="w-3 h-3 shrink-0" />
-                                    <span>Зафіксовано</span>
+                          {monthReqs.map((req) => {
+                            const isBusy = busyRequestId === req.id;
+                            return (
+                              <tr key={req.id} className="hover:bg-[#141a2a]/45 transition">
+                                <td className="p-3 font-medium text-slate-100">
+                                  {req.user_name}
+                                  <span className="block text-xs font-normal text-[#7f8a9f]">
+                                    {req.user_email}
                                   </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#122622]/80 text-[#8fd3c2] border border-[#2f6b5f]/70 rounded-full text-xs font-semibold whitespace-nowrap">
-                                    <CheckCircleIcon className="w-3 h-3 shrink-0" />
-                                    <span>Схвалено</span>
-                                  </span>
-                                )}
-                              </td>
-                              <td className="p-3">
-                                <label
-                                  className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium cursor-pointer select-none whitespace-nowrap transition ${
-                                    req.locked_by_lead
-                                      ? 'bg-[#2b2014]/75 border-[#7c582b]/75 text-[#e7c48e]'
-                                      : 'bg-[#141a2a]/80 border-[#2d364d] text-[#9aa4b8] hover:border-[#cbb07b]/55 hover:text-slate-100'
-                                  } ${togglingLockId === req.id ? 'opacity-50 pointer-events-none' : ''}`}
-                                  title={
-                                    req.locked_by_lead
-                                      ? 'Зніміть галочку, щоб знову дозволити співробітнику скасувати відпустку'
-                                      : 'Поставте галочку, щоб заборонити співробітнику скасовувати цю відпустку'
-                                  }
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={Boolean(req.locked_by_lead)}
-                                    disabled={togglingLockId === req.id}
-                                    onChange={(e) => handleToggleLock(req.id, e.target.checked)}
-                                    className="w-3.5 h-3.5 accent-[#cbb07b] rounded cursor-pointer"
-                                  />
-                                  <span>{req.locked_by_lead ? 'Заблоковано' : 'Заблокувати'}</span>
-                                </label>
-                              </td>
-                              <td className="p-3">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteRequestClick(req)}
-                                  className="h-[30px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] text-[#fcf1f4] rounded-full text-xs font-semibold transition whitespace-nowrap"
-                                >
-                                  Скасувати / Видалити
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
+                                </td>
+                                <td className="p-3 text-slate-200 whitespace-nowrap">
+                                  {formatUkDate(req.start_date)} — {formatUkDate(req.end_date)}
+                                </td>
+                                <td className="p-3 font-bold text-[#cbb07b] whitespace-nowrap">
+                                  {req.days_count} дн.
+                                </td>
+                                <td className="p-3">
+                                  {req.locked_by_lead ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70 rounded-full text-xs font-semibold whitespace-nowrap">
+                                      <LockIcon className="w-3 h-3 shrink-0" />
+                                      <span>Зафіксовано</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#122622]/80 text-[#8fd3c2] border border-[#2f6b5f]/70 rounded-full text-xs font-semibold whitespace-nowrap">
+                                      <CheckCircleIcon className="w-3 h-3 shrink-0" />
+                                      <span>Схвалено</span>
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="p-3">
+                                  <label
+                                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium cursor-pointer select-none whitespace-nowrap transition ${
+                                      req.locked_by_lead
+                                        ? 'bg-[#2b2014]/75 border-[#7c582b]/75 text-[#e7c48e]'
+                                        : 'bg-[#141a2a]/80 border-[#2d364d] text-[#9aa4b8] hover:border-[#cbb07b]/55 hover:text-slate-100'
+                                    } ${togglingLockId === req.id ? 'opacity-50 pointer-events-none' : ''}`}
+                                    title={
+                                      req.locked_by_lead
+                                        ? 'Зніміть галочку, щоб знову дозволити співробітнику скасувати відпустку'
+                                        : 'Поставте галочку, щоб заборонити співробітнику скасовувати цю відпустку'
+                                    }
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(req.locked_by_lead)}
+                                      disabled={togglingLockId === req.id}
+                                      onChange={(e) => handleToggleLock(req.id, e.target.checked)}
+                                      className="w-3.5 h-3.5 accent-[#cbb07b] rounded cursor-pointer"
+                                    />
+                                    <span>{req.locked_by_lead ? 'Заблоковано' : 'Заблокувати'}</span>
+                                  </label>
+                                </td>
+                                <td className="p-3">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleDeleteRequestClick(req)}
+                                    className="h-[30px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] disabled:opacity-50 text-[#fcf1f4] rounded-full text-xs font-semibold transition whitespace-nowrap"
+                                  >
+                                    Скасувати / Видалити
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

@@ -1,4 +1,5 @@
 // app/api/vacations/route.ts
+import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import {
@@ -24,6 +25,11 @@ import {
   validateOccupancy,
   isRequestLocked,
   calculateVacationBalances,
+  getDaysBetweenInclusive,
+  getKyivTodayStr,
+  isValidFullDateString,
+  parsePureDate,
+  formatUkDate,
 } from '../../../lib/vacationRules';
 
 const KV_KEY = 'shifton_vacation_data';
@@ -110,6 +116,44 @@ function buildScopedPayload(
   };
 }
 
+function checkApprovedSlotConflict(
+  targetReq: VacationRequest,
+  allRequests: VacationRequest[]
+): string | null {
+  const startTime = parsePureDate(targetReq.start_date);
+  const endTime = parsePureDate(targetReq.end_date);
+  if (Number.isNaN(startTime) || Number.isNaN(endTime) || endTime < startTime) {
+    return 'Некоректний діапазон дат у заявці.';
+  }
+
+  const otherApproved = allRequests.filter(
+    (r) => r.id !== targetReq.id && r.status === 'approved'
+  );
+  const cur = new Date(startTime);
+
+  while (cur.getTime() <= endTime) {
+    const day = cur.getDate();
+    const curTime = cur.getTime();
+    const approvedOnDay = otherApproved.filter((r) => {
+      const rStart = parsePureDate(r.start_date);
+      const rEnd = parsePureDate(r.end_date);
+      return curTime >= rStart && curTime <= rEnd;
+    }).length;
+
+    const dateStr = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (day >= 1 && day <= 7 && approvedOnDay >= 1) {
+      return `Неможливо погодити: на ${formatUkDate(dateStr)} (1–7 число) вже є погоджена відпустка.`;
+    }
+    if (day > 7 && approvedOnDay >= 2) {
+      return `Неможливо погодити: на ${formatUkDate(dateStr)} (8–31 число) вже погоджено 2 відпустки.`;
+    }
+
+    cur.setDate(cur.getDate() + 1);
+  }
+
+  return null;
+}
+
 export async function GET(request: Request) {
   try {
     let data = await kv.get<PortalData>(KV_KEY);
@@ -188,7 +232,12 @@ export async function POST(request: Request) {
         const startDateStr = String(body?.start_date || '').trim();
         const endDateStr = String(body?.end_date || startDateStr).trim();
 
-        if (!isValidDateString(startDateStr) || !isValidDateString(endDateStr)) {
+        if (
+          !isValidDateString(startDateStr) ||
+          !isValidDateString(endDateStr) ||
+          !isValidFullDateString(startDateStr) ||
+          !isValidFullDateString(endDateStr)
+        ) {
           return {
             ok: false as const,
             status: 400,
@@ -205,8 +254,11 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 400, error: 'Некоректний діапазон дат.' };
         }
 
-        const daysCount =
-          Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+        const daysCount = getDaysBetweenInclusive(startDateStr, endDateStr);
+        if (daysCount <= 0) {
+          return { ok: false as const, status: 400, error: 'Некоректний діапазон дат.' };
+        }
+
         const myRequests = currentData.requests.filter(
           (r) => r.user_id.trim().toLowerCase() === sessionEmail
         );
@@ -239,7 +291,7 @@ export async function POST(request: Request) {
         const autoApprove = !occupancy.isFirstWeek && !occupancy.isSecondPerson;
 
         const newReq: VacationRequest = {
-          id: String(Date.now()),
+          id: randomUUID(),
           user_id: sessionUser.email,
           user_email: sessionUser.email,
           user_name: sessionUser.fullName,
@@ -298,6 +350,24 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
         const reqId = String(body?.id || '').trim();
+        const targetReq = currentData.requests.find((r) => r.id === reqId);
+
+        if (!targetReq) {
+          return { ok: false as const, status: 404, error: 'Заявку не знайдено.' };
+        }
+        if (targetReq.status !== 'pending') {
+          return {
+            ok: false as const,
+            status: 400,
+            error: 'Погодити можна лише заявку, що очікує на розгляд.',
+          };
+        }
+
+        const conflict = checkApprovedSlotConflict(targetReq, currentData.requests);
+        if (conflict) {
+          return { ok: false as const, status: 400, error: conflict };
+        }
+
         currentData.requests = currentData.requests.map((r) =>
           r.id === reqId ? { ...r, status: 'approved' as const } : r
         );
@@ -310,6 +380,12 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
         }
         const reqId = String(body?.id || '').trim();
+        const targetReq = currentData.requests.find((r) => r.id === reqId);
+
+        if (!targetReq) {
+          return { ok: false as const, status: 404, error: 'Заявку не знайдено.' };
+        }
+
         const comment = String(body?.comment || 'Відхилено Тімлідом').trim().slice(0, 200);
         currentData.requests = currentData.requests.map((r) =>
           r.id === reqId
@@ -419,7 +495,7 @@ export async function POST(request: Request) {
         await kv.set(KV_KEY, currentData);
       }
 
-      // 9. Видалення акаунту користувача (тільки Тімлід, із захистом головного Тімліда)
+      // 9. Видалення акаунту користувача + видалення його pending і майбутніх/поточних approved відпусток (минулі лишаються в історії)
       else if (action === 'delete_user') {
         if (!isLead) {
           return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
@@ -442,14 +518,19 @@ export async function POST(request: Request) {
           };
         }
 
+        const todayStr = getKyivTodayStr();
+
         currentData.registeredUsers = currentData.registeredUsers.filter(
           (u) => u.email.trim().toLowerCase() !== targetEmail
         );
         currentData.leadEmails = currentData.leadEmails.filter((e) => e !== targetEmail);
         currentData.allowedEmails = currentData.allowedEmails.filter((e) => e !== targetEmail);
-        currentData.requests = currentData.requests.filter(
-          (r) => !(r.user_id.trim().toLowerCase() === targetEmail && r.status === 'pending')
-        );
+        currentData.requests = currentData.requests.filter((r) => {
+          if (r.user_id.trim().toLowerCase() !== targetEmail) return true;
+          if (r.status === 'pending') return false;
+          if (r.status === 'approved' && r.end_date >= todayStr) return false;
+          return true;
+        });
         await kv.set(KV_KEY, currentData);
       }
 
@@ -461,8 +542,15 @@ export async function POST(request: Request) {
         const targetEmail = String(body?.email || '').trim().toLowerCase();
         const newHireDate = String(body?.hireDate || '').trim();
 
-        if (!isValidDateString(newHireDate)) {
+        if (!isValidDateString(newHireDate) || !isValidFullDateString(newHireDate)) {
           return { ok: false as const, status: 400, error: 'Некоректний формат дати найму.' };
+        }
+
+        const userExists = currentData.registeredUsers.some(
+          (u) => u.email.trim().toLowerCase() === targetEmail
+        );
+        if (!userExists) {
+          return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
         }
 
         if (currentData.leadEmails.includes(targetEmail)) {
