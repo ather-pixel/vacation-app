@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLogo } from '../components/BrandLogo';
 import {
   WinterBackground,
   WinterSnowBank,
@@ -199,25 +200,6 @@ function SeasonFooterBank({
   if (season === 'q2') return <SpringHillBank treePlacement={treePlacement} />;
   if (season === 'q3') return <SummerShoreBank treePlacement={treePlacement} />;
   return <AutumnHillBank treePlacement={treePlacement} />;
-}
-
-function BrandTitle({ className = 'text-base sm:text-lg' }: { className?: string }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className="w-7 h-7 rounded-xl bg-cyan-400/10 border border-cyan-300/25 flex items-center justify-center text-sm shadow-[0_0_16px_rgba(103,232,249,0.18)] shrink-0"
-      >
-        🗓️
-      </span>
-      <h1 className={`${className} font-black tracking-tight text-white`}>
-        Графіки{' '}
-        <span className="bg-gradient-to-r from-cyan-100 via-cyan-300 to-violet-300 bg-clip-text text-transparent">
-          та відпустки
-        </span>
-      </h1>
-    </div>
-  );
 }
 
 export default function Home() {
@@ -588,7 +570,7 @@ export default function Home() {
 
               <div>
                 {authMode === 'login' ? (
-                  <BrandTitle className="text-lg sm:text-xl" />
+                  <BrandLogo/>
                 ) : (
                   <h2 className="text-xl font-black text-white">Реєстрація співробітника</h2>
                 )}
@@ -697,7 +679,7 @@ export default function Home() {
         <div className="relative z-20">
           <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
             <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-              <BrandTitle />
+              <BrandLogo/>
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <span className="text-xs font-bold text-slate-200">
                   {user.fullName} ({user.email})

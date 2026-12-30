@@ -160,9 +160,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[164px] sm:w-[192px]',
-        shiftX: 22,
-        shiftY: 23,
+        widthClass: 'w-[158px] sm:w-[184px]',
+        shiftX: 10,
+        shiftY: 11,
       },
     ],
     background:
@@ -182,9 +182,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[126px] sm:w-[146px]',
-        shiftX: 22,
-        shiftY: 23,
+        widthClass: 'w-[124px] sm:w-[142px]',
+        shiftX: 10,
+        shiftY: 11,
         filter: 'brightness(0.96)',
       },
       {
@@ -204,7 +204,7 @@ const SPRING_LAYOUTS: Record<
         asset: '5',
         edge: 'top',
         align: 'center', // відцентровано по лінії
-        shiftY: -15,     // у 5.webp мох у верхній третині кадру (-15 сідає на рамку)
+        shiftY: -3,     // у 5.webp мох у верхній третині кадру (-15 сідає на рамку)
         widthClass: 'w-[200px] sm:w-[240px]',
         opacity: 0.95,
       },
@@ -282,9 +282,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[144px] sm:w-[166px]',
-        shiftX: 22,
-        shiftY: 23,
+        widthClass: 'w-[138px] sm:w-[158px]',
+        shiftX: 10,
+        shiftY: 11,
         filter: 'brightness(0.95)',
       },
       {
@@ -362,9 +362,9 @@ const SPRING_LAYOUTS: Record<
       {
         asset: '10',
         corner: 'tr',
-        widthClass: 'w-[144px] sm:w-[166px]',
-        shiftX: 22,
-        shiftY: 23,
+        widthClass: 'w-[138px] sm:w-[158px]',
+        shiftX: 10,
+        shiftY: 11,
         filter: 'hue-rotate(6deg) saturate(0.94)',
       },
       {
