@@ -27,24 +27,188 @@ interface RegisteredUser {
   hireDate: string;
 }
 
-const SEASON_META: Record<
-  SeasonQuarter,
-  { icon: string; label: string; title: string }
-> = {
-  q1: { icon: '❄️', label: 'Зима', title: 'Зима (грудень–лютий)' },
-  q2: { icon: '🌸', label: 'Весна', title: 'Весна (березень–травень)' },
-  q3: { icon: '🌊', label: 'Літо', title: 'Літо (червень–серпень)' },
-  q4: { icon: '🍂', label: 'Осінь', title: 'Осінь (вересень–листопад)' },
+function SnowflakeIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07" />
+      <path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M4.5 9.5 7 12l-2.5 2.5M19.5 9.5 17 12l2.5 2.5" />
+    </svg>
+  );
+}
+
+function SakuraIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {[0, 72, 144, 216, 288].map((deg) => (
+        <path
+          key={deg}
+          d="M12 10.1C8.8 7.6 8.2 4.2 10.2 2.9c.7-.4 1.3.1 1.8.8.5-.7 1.1-1.2 1.8-.8 2 1.3 1.4 4.7-1.8 7.2Z"
+          transform={`rotate(${deg} 12 12)`}
+        />
+      ))}
+      <circle cx="12" cy="12" r="1.2" />
+    </svg>
+  );
+}
+
+function WaveIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M2.5 13.5c2.4 0 3.7-1.6 4.8-3.8C8.6 7.1 11.4 5.8 14 6.3c2.1.4 3.3 1.9 2.8 3.5-.4 1.1-1.6 1.5-2.4 1" />
+      <path d="M14.5 13.5c2.1 0 3.8-.7 7-1.9" />
+      <path d="M2.5 17.5c2.6 0 3.9-1.6 6.4-1.6s3.8 1.6 6.3 1.6 3.7-1.6 6.3-1.6" />
+    </svg>
+  );
+}
+
+function LeafIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 2.5 10.1 6.4 7.5 5.4l.6 3.4-4-1.3 1.2 2.3L2.8 12l3.8 2.6-.7 2.4 6.1-1 6.1 1-.7-2.4 3.8-2.6-2.5-2.2 1.2-2.3-4 1.3.6-3.4-2.6 1L12 2.5Z" />
+      <path d="M12 10.5v11" />
+    </svg>
+  );
+}
+
+function UserCircleIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.25" />
+      <circle cx="12" cy="9.2" r="3" />
+      <path d="M6.4 18.7c1.2-2.4 3.3-3.7 5.6-3.7s4.4 1.3 5.6 3.7" />
+    </svg>
+  );
+}
+
+function KeyIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="15.5" cy="8.5" r="4" />
+      <path d="m12.7 11.3-7.8 7.8M6.5 17.5l2.2 2.2M8.8 15.2l2 2" />
+    </svg>
+  );
+}
+
+function LogoutDoorIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M10 4.5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h4" />
+      <path d="M15.5 8.5 19 12l-3.5 3.5" />
+      <path d="M9.5 12H19" />
+    </svg>
+  );
+}
+
+function SeasonIcon({
+  season,
+  className = 'w-4 h-4',
+}: {
+  season: SeasonQuarter;
+  className?: string;
+}) {
+  if (season === 'q1') return <SnowflakeIcon className={className} />;
+  if (season === 'q2') return <SakuraIcon className={className} />;
+  if (season === 'q3') return <WaveIcon className={className} />;
+  return <LeafIcon className={className} />;
+}
+
+const SEASON_META: Record<SeasonQuarter, { label: string; title: string }> = {
+  q1: { label: 'Зима', title: 'Зима (грудень–лютий)' },
+  q2: { label: 'Весна', title: 'Весна (березень–травень)' },
+  q3: { label: 'Літо', title: 'Літо (червень–серпень)' },
+  q4: { label: 'Осінь', title: 'Осінь (вересень–листопад)' },
 };
 
-const SEASON_OPTIONS: { value: SeasonPreference; label: string; title: string }[] = [
-  { value: 'auto', label: 'Авто', title: 'Автоматично за поточною порою року' },
-  { value: 'q1', label: '❄️', title: 'Зима (грудень–лютий)' },
-  { value: 'q2', label: '🌸', title: 'Весна (березень–травень)' },
-  { value: 'q3', label: '🌊', title: 'Літо (червень–серпень)' },
-  { value: 'q4', label: '🍂', title: 'Осінь (вересень–листопад)' },
-  { value: 'off', label: 'Оф', title: 'Вимкнути сезонне оформлення' },
-];
+const SEASON_QUARTERS: SeasonQuarter[] = ['q1', 'q2', 'q3', 'q4'];
+
+const SEASON_SWITCHER_ICON_STYLE: Record<
+  SeasonQuarter,
+  { inactive: string; active: string }
+> = {
+  q1: {
+    inactive: 'text-[#7f9fbe] hover:text-[#b6d2eb]',
+    active:
+      'text-[#c7dff5] bg-[#7aa6cf]/18 border-[#7aa6cf]/65 shadow-[0_0_10px_rgba(122,166,207,0.24)]',
+  },
+  q2: {
+    inactive: 'text-[#c58293] hover:text-[#e3a8b8]',
+    active:
+      'text-[#f0c0ce] bg-[#c9788b]/20 border-[#c9788b]/70 shadow-[0_0_12px_rgba(201,120,139,0.28)]',
+  },
+  q3: {
+    inactive: 'text-[#729ea4] hover:text-[#a4cfd5]',
+    active:
+      'text-[#b5dce1] bg-[#6ea6ad]/20 border-[#6ea6ad]/65 shadow-[0_0_10px_rgba(110,166,173,0.24)]',
+  },
+  q4: {
+    inactive: 'text-[#bc8564] hover:text-[#deb295]',
+    active:
+      'text-[#eac4ab] bg-[#c07f5b]/20 border-[#c07f5b]/65 shadow-[0_0_10px_rgba(192,127,91,0.24)]',
+  },
+};
 
 const SEASON_STYLE: Record<
   SeasonQuarter,
@@ -54,25 +218,25 @@ const SEASON_STYLE: Record<
     mainBg: 'bg-[#0B0F19]',
     bar: 'bg-[#070b14] border-cyan-950/60',
     text: 'text-cyan-400',
-    activePill: 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50',
+    activePill: 'bg-[#7aa6cf]/18 text-[#c7dff5] border-[#7aa6cf]/60',
   },
   q2: {
     mainBg: 'bg-[#0B1218]',
     bar: 'bg-[#060c10] border-emerald-950/35',
     text: 'text-emerald-300',
-    activePill: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50',
+    activePill: 'bg-[#c9788b]/20 text-[#f0c0ce] border-[#c9788b]/65',
   },
   q3: {
     mainBg: 'bg-[#0C101D]',
     bar: 'bg-[#070a14] border-teal-950/60',
     text: 'text-teal-300',
-    activePill: 'bg-teal-500/25 text-teal-200 border-teal-400/50',
+    activePill: 'bg-[#6ea6ad]/20 text-[#b5dce1] border-[#6ea6ad]/60',
   },
   q4: {
     mainBg: 'bg-[#120E10]',
     bar: 'bg-[#0c080a] border-amber-950/60',
     text: 'text-amber-300',
-    activePill: 'bg-amber-500/25 text-amber-200 border-amber-400/50',
+    activePill: 'bg-[#c07f5b]/20 text-[#eac4ab] border-[#c07f5b]/60',
   },
 };
 
@@ -80,8 +244,28 @@ const OFF_STYLE = {
   mainBg: 'bg-[#0B0F19]',
   bar: 'bg-[#070b14] border-cyan-950/60',
   text: 'text-cyan-400',
-  activePill: 'bg-slate-700/40 text-slate-200 border-slate-500/50',
+  activePill: 'bg-[#20293d]/80 text-slate-200 border-[#434f68]/80',
 };
+
+function UserProfileChip({ fullName }: { fullName: string }) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  const firstName = parts[0] || '';
+  const restName = parts.slice(1).join(' ');
+
+  return (
+    <div className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/50 via-[#c97874]/45 to-[#cbb07b]/58 shrink-0">
+      <div className="inline-flex items-center gap-2 h-[32px] px-3.5 rounded-full bg-[#121826]/95 whitespace-nowrap">
+        <UserCircleIcon className="w-4 h-4 text-[#cbb07b] shrink-0" />
+        <span className="text-xs leading-none">
+          <span className="font-semibold text-white">{firstName}</span>
+          {restName && (
+            <span className="font-normal text-[#9aa4b8]"> {restName}</span>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function SeasonSwitcher({
   preference,
@@ -94,33 +278,73 @@ function SeasonSwitcher({
   onChange: (next: SeasonPreference) => void;
   className?: string;
 }) {
-  const activeStyle = season ? SEASON_STYLE[season].activePill : OFF_STYLE.activePill;
+  const isAuto = preference === 'auto';
+  const isOff = preference === 'off';
 
   return (
     <div
-      className={`inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[#0B0F19]/90 border border-[#1E2A45] backdrop-blur-md ${className}`}
+      className={`inline-flex items-center h-[34px] gap-1 px-1.5 rounded-full bg-[#101624]/90 border border-[#2a3348] backdrop-blur-md ${className}`}
       role="group"
       aria-label="Вибір сезону"
     >
-      {SEASON_OPTIONS.map((opt) => {
-        const active = preference === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            title={opt.title}
-            aria-pressed={active}
-            onClick={() => onChange(opt.value)}
-            className={`px-2 py-1 rounded-full text-[11px] font-bold transition ${
-              active
-                ? `${activeStyle} border`
-                : 'text-slate-400 border border-transparent hover:text-slate-200'
-            }`}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
+      <button
+        type="button"
+        title="Автоматично за поточною порою року"
+        aria-pressed={isAuto}
+        onClick={() => onChange('auto')}
+        className={`h-[26px] px-2.5 rounded-full text-[11px] font-medium transition border ${
+          isAuto
+            ? 'bg-[#20293d]/85 text-slate-100 border-[#434f68]/80'
+            : 'text-[#8b95a8] border-transparent hover:text-slate-200'
+        }`}
+      >
+        Авто
+      </button>
+
+      <span className="w-px h-4 bg-[#2a3348] shrink-0" aria-hidden="true" />
+
+      <div className="inline-flex items-center gap-0.5">
+        {SEASON_QUARTERS.map((q) => {
+          const isExplicitActive = preference === q;
+          const isAutoActive = isAuto && season === q;
+          const isHighlighted = isExplicitActive || isAutoActive;
+          const palette = SEASON_SWITCHER_ICON_STYLE[q];
+
+          return (
+            <button
+              key={q}
+              type="button"
+              title={SEASON_META[q].title}
+              aria-label={SEASON_META[q].label}
+              aria-pressed={isExplicitActive}
+              onClick={() => onChange(q)}
+              className={`inline-flex items-center justify-center w-8 h-[26px] rounded-full border transition ${
+                isHighlighted
+                  ? palette.active
+                  : `border-transparent ${palette.inactive}`
+              }`}
+            >
+              <SeasonIcon season={q} className="w-4 h-4" />
+            </button>
+          );
+        })}
+      </div>
+
+      <span className="w-px h-4 bg-[#2a3348] shrink-0" aria-hidden="true" />
+
+      <button
+        type="button"
+        title="Вимкнути сезонне оформлення"
+        aria-pressed={isOff}
+        onClick={() => onChange('off')}
+        className={`h-[26px] px-2.5 rounded-full text-[11px] font-medium transition border ${
+          isOff
+            ? 'bg-[#20293d]/85 text-slate-100 border-[#434f68]/80'
+            : 'text-[#8b95a8] border-transparent hover:text-slate-200'
+        }`}
+      >
+        Вимк.
+      </button>
     </div>
   );
 }
@@ -149,13 +373,14 @@ function SeasonToggleButton({
           : `Увімкнути оформлення (${meta.label})`
       }
       aria-pressed={isEnabled}
-      className={`px-3 py-1 rounded-full text-xs font-bold border transition backdrop-blur-md ${
+      className={`inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-full text-xs font-medium border transition backdrop-blur-md ${
         isEnabled
           ? `${activePill} hover:brightness-110`
-          : 'bg-[#0B0F19]/90 text-slate-400 border-[#1E2A45] hover:text-slate-200'
+          : 'bg-[#101624]/90 text-[#8b95a8] border-[#2a3348] hover:text-slate-200'
       } ${className}`}
     >
-      {meta.icon} {isEnabled ? meta.label : 'Оф'}
+      <SeasonIcon season={autoSeason} className="w-3.5 h-3.5" />
+      <span>{isEnabled ? meta.label : 'Вимк.'}</span>
     </button>
   );
 }
@@ -570,7 +795,7 @@ export default function Home() {
 
               <div>
                 {authMode === 'login' ? (
-                  <BrandLogo/>
+                  <BrandLogo />
                 ) : (
                   <h2 className="text-xl font-black text-white">Реєстрація співробітника</h2>
                 )}
@@ -677,13 +902,12 @@ export default function Home() {
         <SeasonBackground season={season} />
 
         <div className="relative z-20">
-          <header className="bg-[#101726]/90 border-b border-[#1E2A45] sticky top-0 z-50 backdrop-blur-md">
+          <header className="bg-[#0f1523]/92 border-b border-[#232c42] sticky top-0 z-50 backdrop-blur-md">
             <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-              <BrandLogo/>
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <span className="text-xs font-bold text-slate-200">
-                  {user.fullName} ({user.email})
-                </span>
+              <BrandLogo />
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                <UserProfileChip fullName={user.fullName} />
+
                 {isLead ? (
                   <SeasonSwitcher
                     preference={preference}
@@ -699,25 +923,31 @@ export default function Home() {
                     className="shrink-0"
                   />
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSecurityPanel((prev) => !prev);
-                    setSecurityError(null);
-                    setSecuritySuccess(null);
-                  }}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border transition shrink-0 ${
-                    showSecurityPanel
-                      ? 'bg-cyan-500 text-slate-950 border-cyan-400'
-                      : 'bg-[#0B0F19] hover:bg-slate-800 text-cyan-300 border-[#1E2A45]'
-                  }`}
-                >
-                  🔑 Безпека
-                </button>
+
+                <div className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/55 via-[#c97874]/48 to-[#cbb07b]/62 shrink-0">
+                  <button
+                    type="button"
+                    aria-expanded={showSecurityPanel}
+                    onClick={() => {
+                      setShowSecurityPanel((prev) => !prev);
+                      setSecurityError(null);
+                      setSecuritySuccess(null);
+                    }}
+                    className={`inline-flex items-center gap-1.5 h-[32px] px-3.5 rounded-full text-xs font-medium transition whitespace-nowrap ${
+                      showSecurityPanel
+                        ? 'bg-[#211a25] text-[#f3e1c9] shadow-[0_0_12px_rgba(201,120,116,0.22)]'
+                        : 'bg-[#121826]/95 hover:bg-[#1b2234] text-slate-100'
+                    }`}
+                  >
+                    <KeyIcon className="w-3.5 h-3.5 text-[#cbb07b] shrink-0" />
+                    <span>Безпека</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="px-3 py-1 bg-rose-950 hover:bg-rose-900 text-rose-300 rounded-full text-xs font-bold border border-rose-800 transition shrink-0"
+                  className="inline-flex items-center justify-center h-[34px] px-4 bg-[#27141f]/90 hover:bg-[#351a2a] text-[#e7a6b6] rounded-full text-xs font-medium border border-[#7c3d52]/75 transition shrink-0"
                 >
                   Вийти
                 </button>
@@ -725,11 +955,11 @@ export default function Home() {
             </div>
 
             {showSecurityPanel && (
-              <div className="border-t border-[#1E2A45] bg-[#0B0F19]/95">
+              <div className="border-t border-[#232c42] bg-[#0e1422]/95">
                 <div className="max-w-[1500px] mx-auto px-4 py-4 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
                   <form onSubmit={handleChangeOwnPassword} className="flex flex-wrap items-end gap-3 flex-1">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#9aa4b8] mb-1.5">
                         Поточний пароль
                       </label>
                       <input
@@ -737,12 +967,12 @@ export default function Home() {
                         value={currentPassInput}
                         onChange={(e) => setCurrentPassInput(e.target.value)}
                         placeholder="••••••"
-                        className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
+                        className="h-[36px] px-3.5 bg-[#141a2a] border border-[#2d364d] rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-44"
                         required
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#9aa4b8] mb-1.5">
                         Новий пароль (мін. 8, літери + цифри)
                       </label>
                       <input
@@ -750,12 +980,12 @@ export default function Home() {
                         value={newPassInput}
                         onChange={(e) => setNewPassInput(e.target.value)}
                         placeholder="Новий пароль"
-                        className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-52"
+                        className="h-[36px] px-3.5 bg-[#141a2a] border border-[#2d364d] rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-52"
                         required
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-[#9aa4b8] mb-1.5">
                         Підтвердіть новий пароль
                       </label>
                       <input
@@ -763,31 +993,32 @@ export default function Home() {
                         value={confirmPassInput}
                         onChange={(e) => setConfirmPassInput(e.target.value)}
                         placeholder="Повторіть пароль"
-                        className="px-3 py-1.5 bg-[#101726] border border-[#1E2A45] rounded-xl text-xs text-slate-200 outline-none focus:border-cyan-400 w-44"
+                        className="h-[36px] px-3.5 bg-[#141a2a] border border-[#2d364d] rounded-xl text-xs text-slate-200 placeholder:text-[#667085] outline-none focus:border-[#c97874]/75 transition w-44"
                         required
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={isUpdatingPassword}
-                      className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold text-xs rounded-xl transition"
+                      className="h-[36px] px-5 bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 active:scale-[0.98] disabled:opacity-50 text-[#1b1416] font-semibold text-xs rounded-full transition shadow-[0_2px_12px_rgba(201,120,116,0.2)] whitespace-nowrap"
                     >
                       {isUpdatingPassword ? 'Збереження...' : 'Змінити пароль'}
                     </button>
                   </form>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleLogoutAllDevices}
-                      className="px-3.5 py-1.5 bg-amber-950/60 hover:bg-amber-900/70 text-amber-300 border border-amber-800/70 rounded-xl text-xs font-bold transition"
+                      className="inline-flex items-center gap-1.5 h-[36px] px-3.5 bg-[#2a1914]/90 hover:bg-[#38211a] text-[#e09d72] border border-[#6e3d28]/80 rounded-xl text-xs font-medium transition whitespace-nowrap"
                     >
-                      🚪 Вийти з усіх пристроїв
+                      <LogoutDoorIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>Вийти з усіх пристроїв</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowSecurityPanel(false)}
-                      className="px-3 py-1.5 bg-[#101726] hover:bg-slate-800 text-slate-400 border border-[#1E2A45] rounded-xl text-xs font-semibold transition"
+                      className="h-[36px] px-4 bg-[#141a2a] hover:bg-[#1e263b] text-[#c5ccd9] border border-[#2d364d] rounded-xl text-xs font-medium transition"
                     >
                       Закрити
                     </button>
@@ -797,12 +1028,12 @@ export default function Home() {
                 {(securityError || securitySuccess) && (
                   <div className="max-w-[1500px] mx-auto px-4 pb-3">
                     {securityError && (
-                      <div className="p-2.5 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-xl">
+                      <div className="p-2.5 bg-[#2a141d]/80 border border-[#7c3448]/70 text-[#f1a9ba] text-xs rounded-xl">
                         {securityError}
                       </div>
                     )}
                     {securitySuccess && (
-                      <div className="p-2.5 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs rounded-xl">
+                      <div className="p-2.5 bg-[#122622]/80 border border-[#2f6b5f]/70 text-[#8fd3c2] text-xs rounded-xl">
                         {securitySuccess}
                       </div>
                     )}
