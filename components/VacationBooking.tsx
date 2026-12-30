@@ -11,6 +11,7 @@ import {
 } from '../lib/vacationRules';
 import { useActiveSeason, type SeasonQuarter } from '../lib/seasonTheme';
 import { SeasonCardOverlay } from './SeasonCardOverlay';
+import { useFeedback } from './FeedbackProvider';
 
 interface VacationBookingProps {
   user: { email: string; fullName: string; hireDate: string };
@@ -20,6 +21,49 @@ interface VacationBookingProps {
   season?: SeasonQuarter | null;
 }
 
+const SEASON_RIGHT_ACCENT: Record<SeasonQuarter, string> = {
+  q1: 'text-[#c7dff5]',
+  q2: 'text-[#f0c0ce]',
+  q3: 'text-[#b5dce1]',
+  q4: 'text-[#eac4ab]',
+};
+
+function LockIcon({ className = 'w-3 h-3' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+      <path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" />
+    </svg>
+  );
+}
+
+function CalendarMiniIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+    </svg>
+  );
+}
+
 export default function VacationBooking({
   user,
   requests,
@@ -27,9 +71,13 @@ export default function VacationBooking({
   onCancelRequest,
   season,
 }: VacationBookingProps) {
+  const { toast, confirm } = useFeedback();
   const contextSeason = useActiveSeason();
   const activeSeason: SeasonQuarter | null =
     season !== undefined ? season : contextSeason;
+  const rightAccentText = activeSeason
+    ? SEASON_RIGHT_ACCENT[activeSeason]
+    : 'text-[#c7dff5]';
 
   const [selectedYear, setSelectedYear] = useState(2027);
   const [startDate, setStartDate] = useState('');
@@ -43,7 +91,7 @@ export default function VacationBooking({
 
   const months = [
     'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
-    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
+    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень',
   ];
 
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
@@ -199,6 +247,32 @@ export default function VacationBooking({
   const showSidebarBanner = !isRequestsExpanded && activeMyRequests.length > 0;
   const hiddenCount = Math.max(0, upcomingMyRequests.length - 3) + pastMyRequests.length;
 
+  const handleCancelClick = async (req: VacationRequest) => {
+    if (req.locked_by_lead) {
+      const msg = 'Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.';
+      setErrorMessage(msg);
+      toast.warning(msg);
+      return;
+    }
+    if (isRequestLocked(req.start_date, req.end_date)) {
+      const msg = 'Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).';
+      setErrorMessage(msg);
+      toast.warning(msg);
+      return;
+    }
+
+    const confirmed = await confirm({
+      title: 'Скасувати відпустку?',
+      description: `Період ${formatUkDate(req.start_date)} — ${formatUkDate(req.end_date)} (${req.days_count} дн.) буде видалено.`,
+      confirmText: 'Так, скасувати',
+      cancelText: 'Залишити',
+      danger: true,
+    });
+    if (confirmed) {
+      onCancelRequest(req.id);
+    }
+  };
+
   const renderRequestItem = (req: VacationRequest, wrapperClassName = '') => {
     const isPast = req.end_date < todayStr;
     const isOngoing = !isPast && req.start_date <= todayStr;
@@ -211,25 +285,25 @@ export default function VacationBooking({
         key={req.id}
         className={`p-3 border rounded-xl text-xs flex flex-col gap-2 transition ${
           isPast
-            ? 'bg-[#0B0F19]/40 border-[#1E2A45]/50 opacity-60'
-            : 'bg-[#0B0F19] border-[#1E2A45]'
+            ? 'bg-[#0d121f]/45 border-[#222b40]/55 opacity-60'
+            : 'bg-[#131929]/80 border-[#2a3348]'
         } ${wrapperClassName}`}
       >
         <div className="flex justify-between items-center gap-2">
           <span
-            className={`font-bold whitespace-nowrap text-[11px] ${
-              isPast ? 'text-slate-500 line-through' : 'text-slate-200'
+            className={`font-semibold whitespace-nowrap text-[11px] ${
+              isPast ? 'text-slate-500 line-through' : 'text-slate-100'
             }`}
           >
             {formatUkDate(req.start_date)} — {formatUkDate(req.end_date)}
           </span>
           <span
-            className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
+            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap flex-shrink-0 ${
               isPast
-                ? 'bg-slate-800/70 text-slate-400 border border-slate-700/70'
+                ? 'bg-slate-800/60 text-slate-400 border border-slate-700/60'
                 : req.status === 'approved'
-                  ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                  : 'bg-amber-950 text-amber-400 border border-amber-800'
+                  ? 'bg-[#122622]/80 text-[#8fd3c2] border border-[#2f6b5f]/70'
+                  : 'bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70'
             }`}
           >
             {isPast
@@ -243,44 +317,36 @@ export default function VacationBooking({
         </div>
         <div
           className={`flex justify-between items-center pt-1.5 border-t ${
-            isPast ? 'border-[#1E2A45]/40' : 'border-[#1E2A45]/60'
+            isPast ? 'border-[#222b40]/40' : 'border-[#232c42]/70'
           }`}
         >
-          <span className={`text-[11px] font-medium ${isPast ? 'text-slate-500' : 'text-slate-400'}`}>
+          <span className={`text-[11px] font-medium ${isPast ? 'text-slate-500' : 'text-[#9aa4b8]'}`}>
             {req.days_count} дн.
           </span>
           {isCancelLocked ? (
             <span
-              className={`text-[10px] font-semibold whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 text-[10px] font-medium whitespace-nowrap ${
                 isPast
                   ? 'text-slate-500'
                   : isLockedByLead
-                    ? 'text-amber-400'
-                    : 'text-slate-500'
+                    ? 'text-[#e7c48e]'
+                    : 'text-[#8b95a8]'
               }`}
             >
-              {isPast
-                ? '🔒 Завершено'
-                : isLockedByLead
-                  ? '🔒 Зафіксовано Тімлідом'
-                  : '🔒 Скасування закрито'}
+              <LockIcon className="w-3 h-3 shrink-0" />
+              <span>
+                {isPast
+                  ? 'Завершено'
+                  : isLockedByLead
+                    ? 'Зафіксовано Тімлідом'
+                    : 'Скасування закрито'}
+              </span>
             </span>
           ) : (
             <button
-              onClick={() => {
-                if (req.locked_by_lead) {
-                  setErrorMessage('Цю відпустку вже зафіксовано Тімлідом — скасування неможливе.');
-                  return;
-                }
-                if (isRequestLocked(req.start_date, req.end_date)) {
-                  setErrorMessage('Термін скасування цієї відпустки вже минув (після 20-го числа попереднього місяця).');
-                  return;
-                }
-                if (confirm('Ви впевнені, що хочете скасувати та видалити цю відпустку?')) {
-                  onCancelRequest(req.id);
-                }
-              }}
-              className="px-2.5 py-1 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 rounded-lg font-semibold text-[10px] transition"
+              type="button"
+              onClick={() => handleCancelClick(req)}
+              className="px-2.5 py-1 bg-[#27141f]/90 hover:bg-[#351a2a] text-[#e7a6b6] border border-[#7c3d52]/75 rounded-lg font-medium text-[10px] transition"
             >
               Скасувати відпустку
             </button>
@@ -293,38 +359,60 @@ export default function VacationBooking({
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+        <div className="relative p-4 sm:p-5 bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl shadow-xl">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#cbb07b]/35 to-transparent"
+          />
           {activeSeason && <SeasonCardOverlay season={activeSeason} variant="balanceLeft" />}
           <div className="relative z-10">
-            <div className="text-2xl font-black text-indigo-400 mb-0.5">
-              {balances.remainingAnnual} <span className="text-sm font-normal text-slate-400">/ {balances.annualCap} дн.</span>
+            <div className="text-2xl font-extrabold text-[#cbb07b] mb-0.5 tracking-tight">
+              {balances.remainingAnnual}{' '}
+              <span className="text-sm font-normal text-[#8b95a8]">/ {balances.annualCap} дн.</span>
             </div>
-            <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Річний баланс відпустки</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Використано за {selectedYear} рік: <span className="text-slate-200 font-semibold">{balances.usedDays} дн.</span>
+            <div className="text-xs font-semibold uppercase text-slate-200 tracking-wider">
+              Річний баланс відпустки
+            </div>
+            <div className="text-[11px] text-[#8b95a8] mt-1">
+              Використано за {selectedYear} рік:{' '}
+              <span className="text-slate-100 font-semibold">{balances.usedDays} дн.</span>
             </div>
           </div>
         </div>
 
-        <div className="relative p-4 bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl">
+        <div className="relative p-4 sm:p-5 bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl shadow-xl">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#c97874]/35 to-transparent"
+          />
           {activeSeason && <SeasonCardOverlay season={activeSeason} variant="balanceRight" />}
           <div className="relative z-10">
             {selectedMonthInfo ? (
               <>
-                <div className="text-2xl font-black text-cyan-400 mb-0.5">
-                  {selectedMonthInfo.available} дн. <span className="text-sm font-normal text-slate-400">/ {selectedMonthInfo.monthCap} дн.</span>
+                <div className={`text-2xl font-extrabold ${rightAccentText} mb-0.5 tracking-tight`}>
+                  {selectedMonthInfo.available} дн.{' '}
+                  <span className="text-sm font-normal text-[#8b95a8]">
+                    / {selectedMonthInfo.monthCap} дн.
+                  </span>
                 </div>
-                <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">
+                <div className="text-xs font-semibold uppercase text-slate-200 tracking-wider">
                   Доступно для бронювання ({selectedMonthInfo.monthName})
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[#8b95a8] mt-1">
                   Накопичено до кінця місяця: {selectedMonthInfo.monthCap} дн. (вже використано: {selectedMonthInfo.usedUpToMonth} дн.)
                 </div>
               </>
             ) : (
               <>
-                <div className="text-2xl font-black text-cyan-400 mb-0.5">+2 дн. / міс.</div>
-                <div className="text-xs font-semibold uppercase text-slate-300 tracking-wider">Накопичення днів відпустки</div>
+                <div className={`text-2xl font-extrabold ${rightAccentText} mb-0.5 tracking-tight`}>
+                  +2 дн. / міс.
+                </div>
+                <div className="text-xs font-semibold uppercase text-slate-200 tracking-wider">
+                  Накопичення днів відпустки
+                </div>
+                <div className="text-[11px] text-[#8b95a8] mt-1">
+                  Оберіть дату в календарі, щоб побачити доступний залишок
+                </div>
               </>
             )}
           </div>
@@ -334,15 +422,15 @@ export default function VacationBooking({
       {/* xl:items-start прибирає порожню "діру" під календарем; у розгорнутому стані банер 2 йде нижче на всю ширину */}
       <div className="flex flex-col xl:flex-row gap-4 xl:items-start">
         <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
-          <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
+          <div className="relative z-10 w-full bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-4">
             {activeSeason && <SeasonCardOverlay season={activeSeason} variant="calendar" />}
-            <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#1E2A45] pb-3">
+            <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 border-b border-[#232c42]/70 pb-3">
               <div className="flex items-center gap-3">
-                <h3 className="text-base font-extrabold text-white">Календар відпусток</h3>
+                <h3 className="text-base font-bold text-white tracking-tight">Календар відпусток</h3>
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  className="px-3 py-1 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs font-bold text-cyan-400 outline-none focus:border-cyan-400"
+                  className={`h-[32px] px-3 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs font-semibold ${rightAccentText} outline-none focus:border-[#c97874]/75 transition cursor-pointer [color-scheme:dark]`}
                 >
                   <option value={2027}>2027 рік</option>
                   <option value={2028}>2028 рік</option>
@@ -351,13 +439,13 @@ export default function VacationBooking({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="px-3 py-1 bg-purple-900/60 text-purple-200 border border-purple-700/60 font-bold rounded-full">
+                <span className="px-3 py-1 bg-purple-500/15 text-purple-200 border border-purple-400/35 font-medium rounded-full">
                   1-7 дні: макс. 1 (за погодженням)
                 </span>
-                <span className="px-3 py-1 bg-emerald-500 text-slate-950 font-bold rounded-full">
+                <span className="px-3 py-1 bg-teal-500/20 text-[#9ad5c8] border border-teal-400/35 font-medium rounded-full">
                   8-31 дні: макс. 2 (2-га за погодженням)
                 </span>
-                <span className="px-3 py-1 bg-rose-600 text-white font-bold rounded-full">
+                <span className="px-3 py-1 bg-[#9e3f5b]/35 text-[#f0b4c2] border border-[#c85a7f]/45 font-medium rounded-full">
                   Зайнято
                 </span>
               </div>
@@ -375,19 +463,24 @@ export default function VacationBooking({
                   <div
                     key={mIdx}
                     className={`p-2.5 border rounded-xl transition ${
-                      isLocked ? 'bg-[#0B0F19]/40 border-[#1E2A45]/50 opacity-60' : 'bg-[#0B0F19] border-[#1E2A45]'
+                      isLocked
+                        ? 'bg-[#0b0f19]/45 border-[#20293d]/55 opacity-60'
+                        : 'bg-[#121928]/70 border-[#263047] hover:border-[#34415e]'
                     }`}
                   >
                     <div className="flex justify-between items-center mb-1.5 px-0.5">
-                      <span className="text-xs font-bold text-slate-200">{mName}</span>
+                      <span className="text-xs font-semibold text-slate-100">{mName}</span>
                       {isLocked ? (
-                        <span className="text-[9px] font-bold text-rose-400">Закрито</span>
+                        <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-[#e59aab]">
+                          <LockIcon className="w-2.5 h-2.5 shrink-0" />
+                          <span>Закрито</span>
+                        </span>
                       ) : (
-                        <span className="text-[9px] font-mono text-slate-500">до {(mIdx + 1) * 2} дн.</span>
+                        <span className="text-[9px] font-mono text-[#7c879c]">до {(mIdx + 1) * 2} дн.</span>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-7 gap-0.5 text-[9px] text-slate-500 text-center font-bold mb-1">
+                    <div className="grid grid-cols-7 gap-0.5 text-[9px] text-[#7c879c] text-center font-semibold mb-1">
                       <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
                     </div>
 
@@ -417,7 +510,7 @@ export default function VacationBooking({
 
                         const isPastVacationDay = isDateInPastVacation(formattedStr);
                         const colorClass = isPastVacationDay
-                          ? 'bg-slate-800/50 text-slate-500 border-[#1E2A45]/50 opacity-60 line-through'
+                          ? 'bg-[#1a2234]/50 text-slate-500 border-[#252f44]/50 opacity-60 line-through'
                           : getDayStatusColor(dateObj, requests, isSelected, isInRange);
 
                         return (
@@ -440,7 +533,11 @@ export default function VacationBooking({
         </div>
 
         <div className="w-full xl:w-[340px] flex-shrink-0 flex flex-col gap-4">
-          <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl">
+          <div className="relative z-10 bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#c97874]/45 to-transparent"
+            />
             {activeSeason && (
               <SeasonCardOverlay
                 season={activeSeason}
@@ -449,44 +546,53 @@ export default function VacationBooking({
               />
             )}
             <div className="relative z-10">
-              <h3 className="text-sm font-bold text-white mb-3">Обраний період відпустки</h3>
+              <h3 className="text-sm font-bold text-white mb-3.5 tracking-tight">
+                Обраний період відпустки
+              </h3>
 
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">Початок</label>
+                  <label className="block text-[11px] font-medium text-[#9aa4b8] mb-1.5">
+                    Початок
+                  </label>
                   <input
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
+                    className="w-full h-[40px] px-3.5 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs text-slate-100 focus:border-[#c97874]/75 outline-none transition [color-scheme:dark]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">Кінець</label>
+                  <label className="block text-[11px] font-medium text-[#9aa4b8] mb-1.5">
+                    Кінець
+                  </label>
                   <input
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-xs text-slate-200 focus:border-cyan-400 outline-none"
+                    className="w-full h-[40px] px-3.5 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs text-slate-100 focus:border-[#c97874]/75 outline-none transition [color-scheme:dark]"
                   />
                 </div>
 
                 {daysRequested > 0 && (
-                  <div className="px-3 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-[11px] text-slate-300 flex justify-between items-center">
-                    <span>Обрано днів:</span>
-                    <span className="font-bold text-cyan-400">{daysRequested} дн.</span>
+                  <div className="px-3.5 py-2.5 bg-[#131929]/80 border border-[#2c354c] rounded-xl text-[11px] text-[#c5ccd9] flex justify-between items-center">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarMiniIcon className="w-3.5 h-3.5 text-[#cbb07b] shrink-0" />
+                      <span>Обрано днів:</span>
+                    </span>
+                    <span className={`font-bold ${rightAccentText}`}>{daysRequested} дн.</span>
                   </div>
                 )}
 
                 {errorMessage && (
-                  <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-[11px] rounded-xl font-medium">
+                  <div className="p-3 bg-[#2a141d]/80 border border-[#7c3448]/70 text-[#f1a9ba] text-[11px] rounded-xl font-medium">
                     {errorMessage}
                   </div>
                 )}
 
                 {successMessage && (
-                  <div className="p-3 bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-[11px] rounded-xl font-medium">
+                  <div className="p-3 bg-[#122622]/80 border border-[#2f6b5f]/70 text-[#8fd3c2] text-[11px] rounded-xl font-medium">
                     {successMessage}
                   </div>
                 )}
@@ -494,10 +600,10 @@ export default function VacationBooking({
                 <button
                   type="submit"
                   disabled={balances.remainingAnnual === 0}
-                  className={`w-full py-2.5 font-bold text-xs rounded-xl border transition duration-150 ${
+                  className={`w-full h-[40px] font-semibold text-xs rounded-full transition duration-150 ${
                     balances.remainingAnnual === 0
-                      ? 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
-                      : 'bg-[#1E2A45] hover:bg-slate-700 text-white border-slate-600/50'
+                      ? 'bg-[#1a2234]/75 text-slate-500 border border-[#2a3348] cursor-not-allowed'
+                      : 'bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 active:scale-[0.99] text-[#1b1416] shadow-[0_4px_16px_rgba(201,120,116,0.22)]'
                   }`}
                 >
                   {balances.remainingAnnual === 0 ? 'Річний ліміт днів вичерпано' : 'Подати'}
@@ -515,7 +621,7 @@ export default function VacationBooking({
           >
             <div className={showSidebarBanner ? '' : 'overflow-hidden'}>
               {activeMyRequests.length > 0 && (
-                <div className="relative z-10 bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-3">
+                <div className="relative z-10 bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-3">
                   {activeSeason && (
                     <SeasonCardOverlay season={activeSeason} variant="myRequests" hangBottom />
                   )}
@@ -524,7 +630,7 @@ export default function VacationBooking({
                       Мої відпустки
                     </h4>
                     {canExpandRequests && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
+                      <span className="px-2 py-0.5 rounded-full bg-[#c85a7f]/15 border border-[#c85a7f]/35 text-[10px] font-bold text-[#e6a4b4]">
                         {upcomingMyRequests.length > 0 ? `+${hiddenCount}` : pastMyRequests.length}
                       </span>
                     )}
@@ -534,7 +640,7 @@ export default function VacationBooking({
                     {sidebarRequests.length > 0 ? (
                       sidebarRequests.map((req) => renderRequestItem(req))
                     ) : (
-                      <div className="p-3 bg-[#0B0F19]/40 border border-[#1E2A45]/50 rounded-xl text-[11px] text-slate-400 text-center">
+                      <div className="p-3 bg-[#131929]/55 border border-[#263047]/60 rounded-xl text-[11px] text-[#8b95a8] text-center">
                         Актуальних запланованих відпусток немає
                       </div>
                     )}
@@ -544,7 +650,7 @@ export default function VacationBooking({
                     <button
                       type="button"
                       onClick={() => setIsRequestsExpanded(true)}
-                      className="relative z-10 w-full py-1.5 flex items-center justify-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
+                      className="relative z-10 w-full py-2 flex items-center justify-center gap-1.5 bg-[#141a2a]/80 hover:bg-[#1e263b] border border-[#2d364d] rounded-xl text-[11px] font-medium text-[#cbb07b] transition"
                       title="Розгорнути всі відпустки"
                       aria-expanded={false}
                     >
@@ -584,23 +690,23 @@ export default function VacationBooking({
       >
         <div className={isRequestsExpanded && activeMyRequests.length > 0 ? '' : 'overflow-hidden'}>
           {activeMyRequests.length > 0 && (
-            <div className="relative z-10 w-full bg-[#101726] border border-[#1E2A45] rounded-2xl p-5 shadow-xl space-y-4">
+            <div className="relative z-10 w-full bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl p-5 shadow-xl space-y-4">
               {activeSeason && (
                 <SeasonCardOverlay season={activeSeason} variant="overflowRequests" hangBottom />
               )}
-              <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[#1E2A45]/70 pb-3">
+              <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[#232c42]/70 pb-3">
                 <div className="flex items-center gap-2">
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                     Мої відпустки
                   </h4>
-                  <span className="px-2 py-0.5 rounded-full bg-[#0B0F19] border border-[#1E2A45] text-[10px] font-bold text-cyan-300">
+                  <span className="px-2 py-0.5 rounded-full bg-[#141a2a]/80 border border-[#2d364d] text-[10px] font-bold text-[#cbb07b]">
                     {activeMyRequests.length}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsRequestsExpanded(false)}
-                  className="px-3 py-1 flex items-center gap-1.5 bg-[#0B0F19] hover:bg-[#1E2A45] border border-[#1E2A45] rounded-xl text-[11px] font-semibold text-cyan-300 transition"
+                  className="px-3 py-1.5 flex items-center gap-1.5 bg-[#141a2a]/80 hover:bg-[#1e263b] border border-[#2d364d] rounded-xl text-[11px] font-medium text-[#cbb07b] transition"
                   aria-expanded={true}
                 >
                   <span>Згорнути</span>
@@ -621,7 +727,7 @@ export default function VacationBooking({
 
               {upcomingMyRequests.length > 0 && (
                 <div className="relative z-10 space-y-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#9aa4b8]">
                     Заплановані ({upcomingMyRequests.length})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
@@ -632,7 +738,7 @@ export default function VacationBooking({
 
               {pastMyRequests.length > 0 && (
                 <div className="relative z-10 space-y-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#7c879c]">
                     Відгуляні ({pastMyRequests.length})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">

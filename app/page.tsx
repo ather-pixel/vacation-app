@@ -2,6 +2,10 @@
 
 import { BrandLogo, BrandIcon } from '../components/BrandLogo';
 import {
+  FeedbackProvider,
+  useFeedback,
+} from '../components/FeedbackProvider';
+import {
   WinterBackground,
   WinterSnowBank,
   FrostedCardOverlay,
@@ -308,34 +312,34 @@ const SEASON_STYLE: Record<
 > = {
   q1: {
     mainBg: 'bg-[#0B0F19]',
-    bar: 'bg-[#070b14]/60 border-cyan-950/60 backdrop-blur-md',
-    text: 'text-cyan-400',
+    bar: 'bg-[#0b0f19]/60 border-[#232c42]/70 backdrop-blur-md',
+    text: 'text-[#c7dff5]/85',
     activePill: 'bg-[#7aa6cf]/20 text-[#c7dff5] border-[#7aa6cf]/60',
   },
   q2: {
     mainBg: 'bg-[#0B1218]',
-    bar: 'bg-[#060c10]/60 border-emerald-950/35 backdrop-blur-md',
-    text: 'text-emerald-300',
+    bar: 'bg-[#0b0f19]/60 border-[#232c42]/70 backdrop-blur-md',
+    text: 'text-[#f0c0ce]/85',
     activePill: 'bg-[#c9788b]/20 text-[#f0c0ce] border-[#c9788b]/65',
   },
   q3: {
     mainBg: 'bg-[#0C101D]',
-    bar: 'bg-[#070a14]/60 border-teal-950/60 backdrop-blur-md',
-    text: 'text-teal-300',
+    bar: 'bg-[#0b0f19]/60 border-[#232c42]/70 backdrop-blur-md',
+    text: 'text-[#b5dce1]/85',
     activePill: 'bg-[#6ea6ad]/20 text-[#b5dce1] border-[#6ea6ad]/60',
   },
   q4: {
     mainBg: 'bg-[#120E10]',
-    bar: 'bg-[#0c080a]/60 border-amber-950/60 backdrop-blur-md',
-    text: 'text-amber-300',
+    bar: 'bg-[#0b0f19]/60 border-[#232c42]/70 backdrop-blur-md',
+    text: 'text-[#eac4ab]/85',
     activePill: 'bg-[#c07f5b]/20 text-[#eac4ab] border-[#c07f5b]/60',
   },
 };
 
 const OFF_STYLE = {
   mainBg: 'bg-[#0B0F19]',
-  bar: 'bg-[#070b14]/60 border-cyan-950/60 backdrop-blur-md',
-  text: 'text-cyan-400',
+  bar: 'bg-[#0b0f19]/60 border-[#232c42]/70 backdrop-blur-md',
+  text: 'text-[#9aa4b8]',
   activePill: 'bg-[#20293d]/80 text-slate-200 border-[#434f68]/80',
 };
 
@@ -345,13 +349,19 @@ function UserProfileChip({ fullName }: { fullName: string }) {
   const restName = parts.slice(1).join(' ');
 
   return (
-    <div className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/50 via-[#c97874]/45 to-[#cbb07b]/60 shrink-0">
+    <div
+      title={fullName}
+      className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/50 via-[#c97874]/45 to-[#cbb07b]/60 shrink-0"
+    >
       <div className="inline-flex items-center gap-2 h-[32px] px-3.5 rounded-full bg-[#121826]/90 whitespace-nowrap">
         <UserCircleIcon className="w-4 h-4 text-[#cbb07b] shrink-0" />
         <span className="text-xs leading-none">
           <span className="font-semibold text-white">{firstName}</span>
           {restName && (
-            <span className="font-normal text-[#9aa4b8]"> {restName}</span>
+            <span className="hidden sm:inline font-normal text-[#9aa4b8]">
+              {' '}
+              {restName}
+            </span>
           )}
         </span>
       </div>
@@ -519,7 +529,9 @@ function SeasonFooterBank({
   return <AutumnHillBank treePlacement={treePlacement} />;
 }
 
-export default function Home() {
+function HomeContent() {
+  const { toast, confirm } = useFeedback();
+
   const [isLoaded, setIsLoaded] = useState(false);
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [leadEmails, setLeadEmails] = useState<string[]>([]);
@@ -623,11 +635,12 @@ export default function Home() {
 
       if (res.status === 401) {
         resetClientSession();
+        toast.warning('Сесія завершилась. Увійдіть повторно.');
         return false;
       }
 
       if (!res.ok || !data.success) {
-        alert(data.error || 'Помилка виконання операції.');
+        toast.error(data.error || 'Помилка виконання операції.');
         await syncWithServer();
         return false;
       }
@@ -640,7 +653,7 @@ export default function Home() {
       return true;
     } catch (err) {
       console.error('Помилка запиту:', err);
-      alert('Помилка зʼєднання із сервером.');
+      toast.error('Помилка зʼєднання із сервером.');
       return false;
     }
   };
@@ -676,58 +689,74 @@ export default function Home() {
   }, [user?.email]);
 
   const handleAddRequest = async (reqData: Omit<VacationRequest, 'id' | 'status'>) => {
-    await sendMutation({
+    const ok = await sendMutation({
       action: 'add_request',
       start_date: reqData.start_date,
       end_date: reqData.end_date,
     });
+    if (ok) toast.success('Заявку успішно створено!');
   };
 
   const handleApprove = async (id: string) => {
-    await sendMutation({ action: 'approve_request', id });
+    const ok = await sendMutation({ action: 'approve_request', id });
+    if (ok) toast.success('Заявку погоджено.');
   };
 
   const handleReject = async (id: string, comment: string) => {
-    await sendMutation({ action: 'reject_request', id, comment });
+    const ok = await sendMutation({ action: 'reject_request', id, comment });
+    if (ok) toast.info('Заявку відхилено.');
   };
 
   const handleCancelOrDeleteRequest = async (id: string) => {
-    await sendMutation({ action: 'cancel_request', id });
+    const ok = await sendMutation({ action: 'cancel_request', id });
+    if (ok) toast.info('Заявку видалено.');
   };
 
   const handleGrantLeadRole = async (email: string) => {
-    await sendMutation({ action: 'grant_lead', email });
+    const ok = await sendMutation({ action: 'grant_lead', email });
+    if (ok) toast.success('Роль Тімліда надано.');
   };
 
   const handleRemoveLeadRole = async (email: string) => {
-    await sendMutation({ action: 'remove_lead', email });
+    const ok = await sendMutation({ action: 'remove_lead', email });
+    if (ok) toast.info('Роль Тімліда знято.');
   };
 
   const handleAddAllowedEmail = async (email: string) => {
-    await sendMutation({ action: 'add_allowed_email', email });
+    const ok = await sendMutation({ action: 'add_allowed_email', email });
+    if (ok) toast.success('Email додано до білого списку.');
   };
 
   const handleRemoveAllowedEmail = async (email: string) => {
-    await sendMutation({ action: 'remove_allowed_email', email });
+    const ok = await sendMutation({ action: 'remove_allowed_email', email });
+    if (ok) toast.info('Email видалено зі списку.');
   };
 
   const handleDeleteUser = async (email: string) => {
     const ok = await sendMutation({ action: 'delete_user', email });
-    if (ok && user && user.email.toLowerCase() === email.toLowerCase()) {
-      await handleLogout();
+    if (ok) {
+      toast.info('Користувача видалено.');
+      if (user && user.email.toLowerCase() === email.toLowerCase()) {
+        await handleLogout();
+      }
     }
   };
 
   const handleUpdateUserHireDate = async (email: string, newHireDate: string) => {
-    await sendMutation({ action: 'update_hire_date', email, hireDate: newHireDate });
+    const ok = await sendMutation({ action: 'update_hire_date', email, hireDate: newHireDate });
+    if (ok) toast.success('Дату найму оновлено.');
   };
 
   const handleResetUserPassword = async (email: string, newPassword: string) => {
-    return sendMutation({ action: 'reset_user_password', email, newPassword });
+    const ok = await sendMutation({ action: 'reset_user_password', email, newPassword });
+    if (ok) toast.success('Пароль користувача скинуто.');
+    return ok;
   };
 
   const handleToggleLockRequest = async (id: string, locked: boolean) => {
-    return sendMutation({ action: 'toggle_lock_request', id, locked });
+    const ok = await sendMutation({ action: 'toggle_lock_request', id, locked });
+    if (ok) toast.info(locked ? 'Період заблоковано.' : 'Період розблоковано.');
+    return ok;
   };
 
   const handleLogout = async () => {
@@ -745,17 +774,26 @@ export default function Home() {
   };
 
   const handleLogoutAllDevices = async () => {
-    if (!confirm('Завершити активні сесії на всіх інших пристроях і вийти з поточного?')) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: 'Завершити всі активні сесії?',
+      description:
+        'Сесії на всіх інших пристроях будуть завершені, і ви вийдете з поточного.',
+      confirmText: 'Вийти всюди',
+      cancelText: 'Скасувати',
+      danger: true,
+    });
+    if (!confirmed) return;
+
     try {
       await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'logout_all' }),
       });
+      toast.info('Усі сесії завершено.');
     } catch (e) {
       console.error(e);
+      toast.error('Помилка зʼєднання із сервером.');
     } finally {
       resetClientSession();
     }
@@ -798,6 +836,7 @@ export default function Home() {
       }
 
       setSecuritySuccess('Пароль успішно змінено! Сесії на інших пристроях завершено.');
+      toast.success('Пароль успішно змінено!');
       setCurrentPassInput('');
       setNewPassInput('');
       setConfirmPassInput('');
@@ -1034,7 +1073,7 @@ export default function Home() {
         <footer className="relative z-[12] w-full self-stretch mt-auto">
           <SeasonFooterBank season={season} treePlacement="auth" />
           <div className={`relative z-30 w-full border-t py-3 px-4 text-center text-xs ${seasonStyle.bar}`}>
-            <span className={`${seasonStyle.text} font-semibold`}>{buildName}</span>
+            <span className={`${seasonStyle.text} font-medium`}>{buildName}</span>
           </div>
         </footer>
       </main>
@@ -1101,8 +1140,20 @@ export default function Home() {
               </div>
             </div>
 
-            {showSecurityPanel && (
-              <div className="border-t border-[#232c42]/60 bg-transparent">
+            {/* Плавне розгортання / згортання панелі безпеки через grid-rows */}
+            <div
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                showSecurityPanel
+                  ? 'grid-rows-[1fr] opacity-100 border-t border-[#232c42]/60'
+                  : 'grid-rows-[0fr] opacity-0 border-t border-transparent pointer-events-none'
+              }`}
+              aria-hidden={!showSecurityPanel}
+            >
+              <div
+                className={`overflow-hidden bg-transparent transition-[visibility] duration-300 ${
+                  showSecurityPanel ? 'visible' : 'invisible'
+                }`}
+              >
                 <div className="max-w-[1500px] mx-auto px-4 py-4 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
                   <form onSubmit={handleChangeOwnPassword} className="flex flex-wrap items-end gap-3 flex-1">
                     <div>
@@ -1187,7 +1238,7 @@ export default function Home() {
                   </div>
                 )}
               </div>
-            )}
+            </div>
           </header>
 
           <div className="max-w-[1500px] mx-auto p-4 sm:p-6 pb-36 sm:pb-44 lg:pb-52 xl:pb-56 space-y-6">
@@ -1281,10 +1332,18 @@ export default function Home() {
             treePlacement={activeTab === 'admin' && isLead ? 'admin' : 'calendar'}
           />
           <div className={`relative z-30 w-full border-t py-3 px-4 text-center text-xs ${seasonStyle.bar}`}>
-            <span className={`${seasonStyle.text} font-semibold`}>{buildName}</span>
+            <span className={`${seasonStyle.text} font-medium`}>{buildName}</span>
           </div>
         </footer>
       </main>
     </SeasonAccessProvider>
+  );
+}
+
+export default function Home() {
+  return (
+    <FeedbackProvider>
+      <HomeContent />
+    </FeedbackProvider>
   );
 }

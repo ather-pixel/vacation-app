@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { VacationRequest } from '../lib/vacationRules';
 import { useSeasonTheme } from '../lib/seasonTheme';
 import { SeasonCardOverlay } from './SeasonCardOverlay';
+import { useFeedback } from './FeedbackProvider';
 
 const PROTECTED_LEAD_EMAIL = 'oleksii.shalda@checkbox.ua';
 
@@ -31,6 +32,153 @@ interface AdminDashboardProps {
   onToggleLockRequest: (id: string, locked: boolean) => Promise<boolean>;
 }
 
+function CrownIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.2 18H4.8L3 7.5Z" />
+      <path d="M5.5 20.5h13" />
+    </svg>
+  );
+}
+
+function ShieldIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 3.2 19 6v5.4c0 4.5-3 7.8-7 9.4-4-1.6-7-4.9-7-9.4V6l7-2.8Z" />
+      <path d="m9.2 12.1 1.9 1.9 3.7-3.8" />
+    </svg>
+  );
+}
+
+function HourglassIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M6.5 3.5h11M6.5 20.5h11" />
+      <path d="M7.5 3.5c0 4 4.5 5.8 4.5 8.5s-4.5 4.5-4.5 8.5" />
+      <path d="M16.5 3.5c0 4-4.5 5.8-4.5 8.5s4.5 4.5 4.5 8.5" />
+      <path d="M9.6 17.8h4.8" />
+    </svg>
+  );
+}
+
+function CheckCircleIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.6 12.2 2.3 2.3 4.6-4.7" />
+    </svg>
+  );
+}
+
+function LockIcon({ className = 'w-3 h-3' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+      <path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" />
+    </svg>
+  );
+}
+
+function BoltIcon({ className = 'w-3 h-3' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M13 2.8 5.2 13.5h6l-1 7.7 8.6-10.7h-6l.2-7.7Z" />
+    </svg>
+  );
+}
+
+function UsersIcon({ className = 'w-3 h-3' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="9.2" cy="8.5" r="3" />
+      <path d="M3.8 18.8a5.4 5.4 0 0 1 10.8 0" />
+      <circle cx="16.5" cy="9.5" r="2.3" />
+      <path d="M15.8 13.6a4.5 4.5 0 0 1 4.4 5.2" />
+    </svg>
+  );
+}
+
+function CalendarMiniIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+    </svg>
+  );
+}
+
 export default function AdminDashboard({
   requests,
   registeredUsers,
@@ -48,6 +196,7 @@ export default function AdminDashboard({
   onResetUserPassword,
   onToggleLockRequest,
 }: AdminDashboardProps) {
+  const { toast, confirm } = useFeedback();
   const { season } = useSeasonTheme(true);
   const isWinter = season === 'q1';
   const [newLeadEmail, setNewLeadEmail] = useState('');
@@ -60,6 +209,11 @@ export default function AdminDashboard({
   const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
+
+  const isLeadEmailAddress = (email: string) => {
+    const clean = email.trim().toLowerCase();
+    return leadEmails.some((e) => e.trim().toLowerCase() === clean);
+  };
 
   const handleGrant = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,14 +231,14 @@ export default function AdminDashboard({
 
   const handlePasswordResetSubmit = async (email: string) => {
     if (resetPasswordValue.length < 8) {
-      alert('Новий пароль має містити щонайменше 8 символів (літери та цифри).');
+      toast.warning('Новий пароль має містити щонайменше 8 символів (літери та цифри).');
       return;
     }
     setIsResettingPassword(true);
     const ok = await onResetUserPassword(email, resetPasswordValue);
     setIsResettingPassword(false);
     if (ok) {
-      alert(`Пароль для ${email} успішно оновлено! Старі сесії користувача завершено.`);
+      toast.success(`Пароль для ${email} успішно оновлено! Старі сесії користувача завершено.`);
       setResetTargetEmail(null);
       setResetPasswordValue('');
     }
@@ -99,9 +253,38 @@ export default function AdminDashboard({
     }
   };
 
+  const handleDeleteUserClick = async (email: string) => {
+    const confirmed = await confirm({
+      title: 'Видалити акаунт?',
+      description: `Акаунт ${email} буде безповоротно видалено з порталу.`,
+      confirmText: 'Так, видалити',
+      cancelText: 'Скасувати',
+      danger: true,
+    });
+    if (confirmed) {
+      onDeleteUser(email);
+    }
+  };
+
+  const handleDeleteRequestClick = async (req: VacationRequest) => {
+    const description = req.locked_by_lead
+      ? `Ця відпустка заблокована від скасування колегою. Все одно видалити її для ${req.user_name}?`
+      : `Скасувати погоджену відпустку для ${req.user_name}?`;
+    const confirmed = await confirm({
+      title: 'Видалити відпустку?',
+      description,
+      confirmText: 'Так, видалити',
+      cancelText: 'Залишити',
+      danger: true,
+    });
+    if (confirmed) {
+      onDeleteRequest(req.id);
+    }
+  };
+
   const sortedUsers = [...registeredUsers].sort((a, b) => {
-    const aIsLead = leadEmails.includes(a.email.toLowerCase());
-    const bIsLead = leadEmails.includes(b.email.toLowerCase());
+    const aIsLead = isLeadEmailAddress(a.email);
+    const bIsLead = isLeadEmailAddress(b.email);
     if (aIsLead && !bIsLead) return -1;
     if (!aIsLead && bIsLead) return 1;
     return a.fullName.localeCompare(b.fullName);
@@ -112,7 +295,7 @@ export default function AdminDashboard({
 
   const monthNames = [
     'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
-    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'
+    'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень',
   ];
 
   const groupedApproved = approvedRequests.reduce((acc, req) => {
@@ -127,42 +310,58 @@ export default function AdminDashboard({
     <div className="space-y-6">
       {/* 1. Управління Тімлідами та Дозволеними поштами для реєстрації */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className={`relative p-5 ${isWinter ? 'pt-8' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl`}>
+        <div
+          className={`relative p-5 ${isWinter ? 'pt-8' : ''} bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl shadow-xl`}
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#cbb07b]/35 to-transparent"
+          />
           {season && <SeasonCardOverlay season={season} variant="leads" />}
           <div className="relative z-10">
-            <h3 className="text-base font-bold text-white mb-1">Управління Тімлідами</h3>
-            <p className="text-xs text-slate-400 mb-4">Вкажіть email співробітника для надання прав погодження</p>
+            <h3 className="text-base font-bold text-white mb-1 tracking-tight">
+              Управління Тімлідами
+            </h3>
+            <p className="text-xs text-[#9aa4b8] mb-4">
+              Вкажіть email співробітника для надання прав погодження
+            </p>
 
-            <form onSubmit={handleGrant} className="flex gap-2 mb-4">
+            <form onSubmit={handleGrant} className="flex gap-2.5 mb-4">
               <input
                 type="email"
                 placeholder="lead@company.com"
                 value={newLeadEmail}
                 onChange={(e) => setNewLeadEmail(e.target.value)}
-                className="flex-1 px-3.5 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                className="flex-1 min-w-0 h-[40px] px-3.5 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-sm text-slate-100 placeholder:text-[#6f7b91] outline-none focus:border-[#c97874]/75 transition"
                 required
               />
-              <button type="submit" className="px-4 py-2 bg-[#1E2A45] hover:bg-slate-700 text-white font-bold text-xs rounded-xl border border-slate-600/50 transition whitespace-nowrap">
+              <button
+                type="submit"
+                className="h-[40px] px-5 bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 active:scale-[0.99] text-[#1b1416] font-semibold text-xs rounded-full shadow-[0_4px_16px_rgba(201,120,116,0.20)] transition whitespace-nowrap"
+              >
                 Надати доступ
               </button>
             </form>
 
             <div>
-              <span className="text-xs font-semibold text-slate-400 block mb-2">Активні Тімліди:</span>
+              <span className="text-xs font-medium text-[#9aa4b8] block mb-2">
+                Активні Тімліди:
+              </span>
               <div className="flex flex-wrap gap-2">
                 {leadEmails.map((email) => {
                   const isProtected = email.trim().toLowerCase() === PROTECTED_LEAD_EMAIL;
                   return (
                     <span
                       key={email}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-900/40 text-purple-200 border border-purple-700/60 rounded-full text-xs font-mono"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#261f33]/75 text-[#d7c6e8] border border-[#5d4875]/65 rounded-full text-xs font-mono"
                     >
-                      👑 {email}
+                      <CrownIcon className="w-3.5 h-3.5 text-[#cbb07b] shrink-0" />
+                      <span>{email}</span>
                       {!isProtected && (
                         <button
                           type="button"
                           onClick={() => onRemoveLeadRole(email)}
-                          className="text-purple-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
+                          className="text-[#a594ba] hover:text-[#f1a9ba] font-bold text-sm leading-none ml-1 transition"
                           title="Видалити роль"
                         >
                           ×
@@ -176,44 +375,62 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        <div className={`relative p-5 ${isWinter ? 'pt-8' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl`}>
+        {/* Картка «Дозволені email для реєстрації» — варіант 1 */}
+        <div
+          className={`relative p-5 ${isWinter ? 'pt-8' : ''} bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl shadow-xl`}
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#c97874]/40 to-transparent"
+          />
           {season && <SeasonCardOverlay season={season} variant="whitelist" />}
           <div className="relative z-10">
-            <h3 className="text-base font-bold text-white mb-1">Дозволені email для реєстрації</h3>
-            <p className="text-xs text-slate-400 mb-4">Зареєструватися на порталі можуть лише пошти з цього списку</p>
+            <h3 className="text-base font-bold text-white mb-1 tracking-tight">
+              Дозволені email для реєстрації
+            </h3>
+            <p className="text-xs text-[#9aa4b8] mb-4">
+              Зареєструватися на порталі можуть лише пошти з цього списку
+            </p>
 
-            <form onSubmit={handleAddAllowed} className="flex gap-2 mb-4">
+            <form onSubmit={handleAddAllowed} className="flex gap-2.5 mb-4">
               <input
                 type="email"
                 placeholder="colleague@gmail.com"
                 value={newAllowedEmail}
                 onChange={(e) => setNewAllowedEmail(e.target.value)}
-                className="flex-1 px-3.5 py-2 bg-[#0B0F19] border border-[#1E2A45] rounded-xl text-sm text-slate-200 outline-none focus:border-cyan-400"
+                className="flex-1 min-w-0 h-[40px] px-3.5 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-sm text-slate-100 placeholder:text-[#6f7b91] outline-none focus:border-[#c97874]/75 transition"
                 required
               />
-              <button type="submit" className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs rounded-xl transition whitespace-nowrap">
+              <button
+                type="submit"
+                className="h-[40px] px-5 bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] hover:brightness-105 active:scale-[0.99] text-[#1b1416] font-semibold text-xs rounded-full shadow-[0_4px_16px_rgba(201,120,116,0.20)] transition whitespace-nowrap"
+              >
                 Додати email
               </button>
             </form>
 
             <div>
-              <span className="text-xs font-semibold text-slate-400 block mb-2">
+              <span className="text-xs font-medium text-[#9aa4b8] block mb-2">
                 Білий список ({allowedEmails.length}):
               </span>
-              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-3 [scrollbar-width:thin] [scrollbar-color:#3a455d_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#3a455d]/80 hover:[&::-webkit-scrollbar-thumb]:bg-[#4d5b78]">
                 {allowedEmails.map((email) => {
-                  const isLeadEmail = leadEmails.map((e) => e.toLowerCase()).includes(email.toLowerCase());
+                  const isLeadEmail = isLeadEmailAddress(email);
                   return (
                     <span
                       key={email}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#0B0F19] text-cyan-200 border border-[#1E2A45] rounded-full text-xs font-mono"
+                      className="inline-flex items-center gap-2 px-3 py-1 bg-[#141a2a]/80 text-slate-200 border border-[#2b344b] rounded-full text-xs font-mono"
                     >
-                      ✉️ {email}
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-gradient-to-br from-[#c85a7f] to-[#cfb077] shrink-0"
+                      />
+                      <span>{email}</span>
                       {!isLeadEmail && (
                         <button
                           type="button"
                           onClick={() => onRemoveAllowedEmail(email)}
-                          className="text-slate-400 hover:text-rose-400 font-bold text-sm leading-none ml-1 transition"
+                          className="text-[#8b95a8] hover:text-[#f1a9ba] font-bold text-sm leading-none ml-0.5 transition"
                           title="Видалити зі списку дозволених"
                         >
                           ×
@@ -229,52 +446,77 @@ export default function AdminDashboard({
       </div>
 
       {/* 2. Зареєстровані співробітники */}
-      <div className={`relative p-5 ${isWinter ? 'pt-8' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl`}>
+      <div
+        className={`relative p-5 ${isWinter ? 'pt-8' : ''} bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl shadow-xl`}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-8 right-8 h-px bg-gradient-to-r from-transparent via-[#cbb07b]/25 to-transparent"
+        />
         {season && <SeasonCardOverlay season={season} variant="employees" />}
         <div className="relative z-10">
-          <h3 className="text-base font-bold text-white mb-1">Зареєстровані співробітники</h3>
-          <p className="text-xs text-slate-400 mb-4">Керування датою найму, скиданням пароля та акаунтами</p>
+          <h3 className="text-base font-bold text-white mb-1 tracking-tight">
+            Зареєстровані співробітники
+          </h3>
+          <p className="text-xs text-[#9aa4b8] mb-4">
+            Керування датою найму, скиданням пароля та акаунтами
+          </p>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#0B0F19] border-b border-[#1E2A45] text-slate-400 uppercase text-[11px] font-bold">
+              <thead className="bg-[#121928]/75 border-b border-[#2a3348] text-[#8b95a8] uppercase text-[11px] font-semibold tracking-wider">
                 <tr>
-                  <th className="p-3">ПІБ</th>
+                  <th className="p-3 rounded-tl-lg">ПІБ</th>
                   <th className="p-3">Email</th>
                   <th className="p-3">Дата найму</th>
-                  <th className="p-3">Дії</th>
+                  <th className="p-3 rounded-tr-lg">Дії</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E2A45]/60">
+              <tbody className="divide-y divide-[#232c42]/70">
                 {sortedUsers.map((u) => {
                   const cleanEmail = u.email.trim().toLowerCase();
-                  const isUserLead = leadEmails.includes(cleanEmail);
+                  const isUserLead = isLeadEmailAddress(cleanEmail);
                   const isProtectedUser = cleanEmail === PROTECTED_LEAD_EMAIL;
                   const isResettingThisUser = resetTargetEmail === u.email;
 
                   return (
-                    <tr key={u.email} className={`transition ${isUserLead ? 'bg-purple-950/20 hover:bg-purple-950/30' : 'hover:bg-[#0B0F19]/40'}`}>
-                      <td className="p-3 font-medium text-slate-200">
+                    <tr
+                      key={u.email}
+                      className={`transition ${
+                        isUserLead
+                          ? 'bg-[#211b2e]/30 hover:bg-[#271f36]/40'
+                          : 'hover:bg-[#141a2a]/45'
+                      }`}
+                    >
+                      <td className="p-3 font-medium text-slate-100">
                         <div className="flex items-center gap-2">
-                          {isUserLead && <span title="Тімлід">👑</span>}
-                          <span className={isUserLead ? 'text-purple-200 font-bold' : ''}>{u.fullName}</span>
                           {isUserLead && (
-                            <span className="px-2 py-0.5 bg-purple-900/60 border border-purple-700/60 text-purple-300 text-[10px] font-bold rounded-full">
+                            <span title="Тімлід" className="text-[#cbb07b] shrink-0">
+                              <CrownIcon className="w-3.5 h-3.5" />
+                            </span>
+                          )}
+                          <span className={isUserLead ? 'text-[#e3d4f2] font-semibold' : ''}>
+                            {u.fullName}
+                          </span>
+                          {isUserLead && (
+                            <span className="px-2 py-0.5 bg-[#2e233d]/80 border border-[#634b7f]/65 text-[#d7c6e8] text-[10px] font-semibold rounded-full">
                               Тімлід
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="p-3 font-mono text-xs text-slate-400">{u.email}</td>
-                      <td className="p-3 text-slate-400">
+                      <td className="p-3 font-mono text-xs text-[#9aa4b8]">{u.email}</td>
+                      <td className="p-3 text-[#9aa4b8]">
                         {isUserLead ? (
-                          <span className="text-slate-500 font-mono text-xs">{u.hireDate} (заблоковано)</span>
+                          <span className="text-[#7f8a9f] font-mono text-xs">
+                            {u.hireDate} (заблоковано)
+                          </span>
                         ) : (
                           <input
                             type="date"
                             value={u.hireDate}
                             onChange={(e) => onUpdateUserHireDate(u.email, e.target.value)}
-                            className="px-2.5 py-1 bg-[#0B0F19] border border-[#1E2A45] hover:border-cyan-400 rounded text-xs text-cyan-300 font-mono outline-none focus:border-cyan-400 cursor-pointer"
+                            className="h-[32px] px-2.5 bg-[#141a2a]/80 border border-[#2d364d] hover:border-[#c97874]/70 rounded-lg text-xs text-slate-200 font-mono outline-none focus:border-[#c97874]/80 cursor-pointer transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-75 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
                             title="Натисніть щоб змінити дату найму"
                           />
                         )}
@@ -287,14 +529,14 @@ export default function AdminDashboard({
                               placeholder="Мін. 8 симв. (літери + цифри)"
                               value={resetPasswordValue}
                               onChange={(e) => setResetPasswordValue(e.target.value)}
-                              className="px-2.5 py-1 bg-[#0B0F19] border border-cyan-500/60 rounded-lg text-xs text-slate-200 w-52 outline-none"
+                              className="h-[30px] px-2.5 bg-[#141a2a]/85 border border-[#cbb07b]/60 rounded-lg text-xs text-slate-100 placeholder:text-[#6f7b91] w-52 outline-none"
                               autoFocus
                             />
                             <button
                               type="button"
                               disabled={isResettingPassword}
                               onClick={() => handlePasswordResetSubmit(u.email)}
-                              className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold rounded-lg text-xs transition"
+                              className="h-[30px] px-3 bg-[#468c7d] hover:bg-[#529c8c] disabled:opacity-50 text-[#f1faf7] font-semibold rounded-full text-xs transition"
                             >
                               Зберегти
                             </button>
@@ -304,7 +546,7 @@ export default function AdminDashboard({
                                 setResetTargetEmail(null);
                                 setResetPasswordValue('');
                               }}
-                              className="px-2 py-1 bg-[#0B0F19] hover:bg-slate-800 text-slate-400 border border-[#1E2A45] rounded-lg text-xs transition"
+                              className="h-[30px] px-3 bg-[#141a2a]/80 hover:bg-[#1e263b] text-[#9aa4b8] border border-[#2d364d] rounded-full text-xs transition"
                             >
                               Скасувати
                             </button>
@@ -317,23 +559,20 @@ export default function AdminDashboard({
                                 setResetTargetEmail(u.email);
                                 setResetPasswordValue('');
                               }}
-                              className="px-3 py-1 bg-[#0B0F19] hover:bg-slate-800 text-cyan-300 border border-cyan-800/60 rounded-lg text-xs font-semibold transition"
+                              className="h-[30px] px-3.5 bg-[#141a2a]/80 hover:bg-[#1e263b] text-[#e6d5b2] border border-[#cbb07b]/55 rounded-full text-xs font-medium transition whitespace-nowrap"
                             >
-                              🔑 Скинути пароль
+                              Скинути пароль
                             </button>
                             {isProtectedUser ? (
-                              <span className="px-2.5 py-1 bg-purple-950/60 text-purple-300 border border-purple-800/60 rounded-lg text-xs font-semibold">
-                                🛡️ Захищений
+                              <span className="inline-flex items-center gap-1.5 h-[30px] px-3.5 bg-[#261f33]/75 text-[#d7c6e8] border border-[#5d4875]/65 rounded-full text-xs font-medium whitespace-nowrap">
+                                <ShieldIcon className="w-3.5 h-3.5 text-[#d7c6e8] shrink-0" />
+                                <span>Захищений</span>
                               </span>
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  if (confirm(`Видалити акаунт ${u.email}?`)) {
-                                    onDeleteUser(u.email);
-                                  }
-                                }}
-                                className="px-3 py-1 bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition"
+                                onClick={() => handleDeleteUserClick(u.email)}
+                                className="h-[30px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] text-[#fcf1f4] rounded-full text-xs font-semibold transition whitespace-nowrap"
                               >
                                 Видалити акаунт
                               </button>
@@ -351,28 +590,48 @@ export default function AdminDashboard({
       </div>
 
       {/* 3. Управління відпустками */}
-      <div className={`relative p-5 ${isWinter ? 'pt-9' : ''} bg-[#101726] border border-[#1E2A45] rounded-2xl shadow-xl`}>
+      <div
+        className={`relative p-5 ${isWinter ? 'pt-9' : ''} bg-[#0f1523]/75 backdrop-blur-md border border-[#2a3348] rounded-2xl shadow-xl`}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-8 right-8 h-px bg-gradient-to-r from-transparent via-[#c97874]/35 to-transparent"
+        />
         {season && <SeasonCardOverlay season={season} variant="requests" />}
         <div className="relative z-10 space-y-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#1E2A45] pb-3">
-            <h3 className="text-base font-bold text-white">Управління відпустками</h3>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#232c42]/70 pb-3.5">
+            <h3 className="text-base font-bold text-white tracking-tight">
+              Управління відпустками
+            </h3>
 
-            <div className="flex bg-[#0B0F19] p-1 rounded-xl text-xs font-bold border border-[#1E2A45]">
+            <div className="flex flex-wrap bg-[#121928]/85 p-1 rounded-full text-xs font-semibold border border-[#2a3348] gap-1">
               <button
+                type="button"
                 onClick={() => setActiveTab('pending')}
-                className={`px-4 py-1.5 rounded-lg transition ${
-                  activeTab === 'pending' ? 'bg-amber-400 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
+                  activeTab === 'pending'
+                    ? 'bg-gradient-to-r from-[#c85a7f] via-[#ce7f72] to-[#cfb077] text-[#1b1416] font-bold shadow-[0_2px_12px_rgba(201,120,116,0.22)]'
+                    : 'text-[#9aa4b8] hover:text-slate-100'
                 }`}
               >
-                ⏳ Вхідні на погодження ({pendingRequests.length})
+                <HourglassIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>Вхідні на погодження ({pendingRequests.length})</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('approved')}
-                className={`px-4 py-1.5 rounded-lg transition ${
-                  activeTab === 'approved' ? 'bg-emerald-500 text-slate-950 font-black shadow' : 'text-slate-400 hover:text-white'
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
+                  activeTab === 'approved'
+                    ? 'bg-[#468c7d] text-[#f1faf7] font-bold shadow-[0_2px_12px_rgba(70,140,125,0.25)]'
+                    : 'text-[#9aa4b8] hover:text-slate-100'
                 }`}
               >
-                ✅ Погоджені відпустки ({approvedRequests.length})
+                <CheckCircleIcon
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    activeTab === 'approved' ? 'text-[#f1faf7]' : 'text-[#8fd3c2]'
+                  }`}
+                />
+                <span>Погоджені відпустки ({approvedRequests.length})</span>
               </button>
             </div>
           </div>
@@ -380,40 +639,49 @@ export default function AdminDashboard({
           {activeTab === 'pending' && (
             <div>
               {pendingRequests.length === 0 ? (
-                <p className="text-xs text-slate-500 py-4 text-center">Немає нових заявок, що потребують погодження.</p>
+                <p className="text-xs text-[#7f8a9f] py-6 text-center">
+                  Немає нових заявок, що потребують погодження.
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#0B0F19] border-b border-[#1E2A45] text-slate-400 uppercase text-[11px] font-bold">
+                    <thead className="bg-[#121928]/75 border-b border-[#2a3348] text-[#8b95a8] uppercase text-[11px] font-semibold tracking-wider">
                       <tr>
-                        <th className="p-3">Співробітник</th>
+                        <th className="p-3 rounded-tl-lg">Співробітник</th>
                         <th className="p-3">Період</th>
                         <th className="p-3">Днів</th>
                         <th className="p-3">Особливості</th>
-                        <th className="p-3">Дії</th>
+                        <th className="p-3 rounded-tr-lg">Дії</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E2A45]/60">
+                    <tbody className="divide-y divide-[#232c42]/70">
                       {pendingRequests.map((req) => (
-                        <tr key={req.id} className="hover:bg-[#0B0F19]/40">
-                          <td className="p-3 font-medium text-slate-200">
+                        <tr key={req.id} className="hover:bg-[#141a2a]/45 transition">
+                          <td className="p-3 font-medium text-slate-100">
                             {req.user_name}
-                            <span className="block text-xs font-normal text-slate-500">{req.user_email}</span>
+                            <span className="block text-xs font-normal text-[#7f8a9f]">
+                              {req.user_email}
+                            </span>
                           </td>
-                          <td className="p-3 text-slate-300">
-                            {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+                          <td className="p-3 text-slate-200 whitespace-nowrap">
+                            {new Date(req.start_date).toLocaleDateString('uk-UA')} —{' '}
+                            {new Date(req.end_date).toLocaleDateString('uk-UA')}
                           </td>
-                          <td className="p-3 font-bold text-cyan-400">{req.days_count} дн.</td>
+                          <td className="p-3 font-bold text-[#cbb07b] whitespace-nowrap">
+                            {req.days_count} дн.
+                          </td>
                           <td className="p-3">
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-1.5">
                               {req.is_first_week && (
-                                <span className="px-2.5 py-1 bg-purple-900/50 text-purple-200 border border-purple-700/60 rounded-full text-xs font-semibold">
-                                  ⚡ 1–7 дні місяця
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-purple-500/15 text-purple-200 border border-purple-400/35 rounded-full text-xs font-medium whitespace-nowrap">
+                                  <BoltIcon className="w-3 h-3 shrink-0" />
+                                  <span>1–7 дні місяця</span>
                                 </span>
                               )}
                               {req.is_second_person && (
-                                <span className="px-2.5 py-1 bg-amber-950 text-amber-300 border border-amber-800 rounded-full text-xs font-semibold">
-                                  👥 2-га людина (8–31 дні)
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70 rounded-full text-xs font-medium whitespace-nowrap">
+                                  <UsersIcon className="w-3 h-3 shrink-0" />
+                                  <span>2-га людина (8–31 дні)</span>
                                 </span>
                               )}
                             </div>
@@ -421,21 +689,27 @@ export default function AdminDashboard({
                           <td className="p-3">
                             <div className="flex items-center gap-2">
                               <button
+                                type="button"
                                 onClick={() => onApprove(req.id)}
-                                className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs transition"
+                                className="h-[32px] px-3.5 bg-[#468c7d] hover:bg-[#529c8c] text-[#f1faf7] font-semibold rounded-full text-xs transition whitespace-nowrap"
                               >
-                                Апрув
+                                Затвердити
                               </button>
                               <input
                                 type="text"
                                 placeholder="Причина..."
                                 value={rejectComment[req.id] || ''}
-                                onChange={(e) => setRejectComment({ ...rejectComment, [req.id]: e.target.value })}
-                                className="px-2.5 py-1 bg-[#0B0F19] border border-[#1E2A45] rounded text-xs text-slate-200 w-28 outline-none focus:border-cyan-400"
+                                onChange={(e) =>
+                                  setRejectComment({ ...rejectComment, [req.id]: e.target.value })
+                                }
+                                className="h-[32px] px-3 bg-[#141a2a]/80 border border-[#2d364d] rounded-lg text-xs text-slate-100 placeholder:text-[#6f7b91] w-32 outline-none focus:border-[#c97874]/75 transition"
                               />
                               <button
-                                onClick={() => onReject(req.id, rejectComment[req.id] || 'Відхилено Тімлідом')}
-                                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-xs transition"
+                                type="button"
+                                onClick={() =>
+                                  onReject(req.id, rejectComment[req.id] || 'Відхилено Тімлідом')
+                                }
+                                className="h-[32px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] text-[#fcf1f4] font-semibold rounded-full text-xs transition whitespace-nowrap"
                               >
                                 Відхилити
                               </button>
@@ -453,53 +727,65 @@ export default function AdminDashboard({
           {activeTab === 'approved' && (
             <div className="space-y-6">
               {Object.keys(groupedApproved).length === 0 ? (
-                <p className="text-xs text-slate-500 py-4 text-center">Немає погоджених відпусток.</p>
+                <p className="text-xs text-[#7f8a9f] py-6 text-center">
+                  Немає погоджених відпусток.
+                </p>
               ) : (
                 Object.entries(groupedApproved).map(([monthYear, monthReqs]) => (
-                  <div key={monthYear} className="space-y-2">
-                    <div className="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-[#1E2A45] pb-1">
-                      📅 {monthYear} ({monthReqs.length} відпуск.)
+                  <div key={monthYear} className="space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#cbb07b] border-b border-[#232c42]/70 pb-1.5">
+                      <CalendarMiniIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {monthYear} ({monthReqs.length} відпуск.)
+                      </span>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-sm">
-                        <thead className="bg-[#0B0F19] border-b border-[#1E2A45] text-slate-400 uppercase text-[11px] font-bold">
+                        <thead className="bg-[#121928]/75 border-b border-[#2a3348] text-[#8b95a8] uppercase text-[11px] font-semibold tracking-wider">
                           <tr>
-                            <th className="p-3">Співробітник</th>
+                            <th className="p-3 rounded-tl-lg">Співробітник</th>
                             <th className="p-3">Період</th>
                             <th className="p-3">Днів</th>
                             <th className="p-3">Тип</th>
                             <th className="p-3">Без скасування</th>
-                            <th className="p-3">Дії</th>
+                            <th className="p-3 rounded-tr-lg">Дії</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#1E2A45]/60">
+                        <tbody className="divide-y divide-[#232c42]/70">
                           {monthReqs.map((req) => (
-                            <tr key={req.id} className="hover:bg-[#0B0F19]/40">
-                              <td className="p-3 font-medium text-slate-200">
+                            <tr key={req.id} className="hover:bg-[#141a2a]/45 transition">
+                              <td className="p-3 font-medium text-slate-100">
                                 {req.user_name}
-                                <span className="block text-xs font-normal text-slate-500">{req.user_email}</span>
+                                <span className="block text-xs font-normal text-[#7f8a9f]">
+                                  {req.user_email}
+                                </span>
                               </td>
-                              <td className="p-3 text-slate-300">
-                                {new Date(req.start_date).toLocaleDateString('uk-UA')} — {new Date(req.end_date).toLocaleDateString('uk-UA')}
+                              <td className="p-3 text-slate-200 whitespace-nowrap">
+                                {new Date(req.start_date).toLocaleDateString('uk-UA')} —{' '}
+                                {new Date(req.end_date).toLocaleDateString('uk-UA')}
                               </td>
-                              <td className="p-3 font-bold text-cyan-400">{req.days_count} дн.</td>
+                              <td className="p-3 font-bold text-[#cbb07b] whitespace-nowrap">
+                                {req.days_count} дн.
+                              </td>
                               <td className="p-3">
                                 {req.locked_by_lead ? (
-                                  <span className="px-2 py-0.5 bg-amber-950/60 text-amber-300 border border-amber-800/60 rounded text-xs font-bold whitespace-nowrap">
-                                    🔒 Зафіксовано
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#2b2014]/80 text-[#e7c48e] border border-[#7c582b]/70 rounded-full text-xs font-semibold whitespace-nowrap">
+                                    <LockIcon className="w-3 h-3 shrink-0" />
+                                    <span>Зафіксовано</span>
                                   </span>
                                 ) : (
-                                  <span className="px-2 py-0.5 bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 rounded text-xs font-bold whitespace-nowrap">
-                                    Схвалено
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#122622]/80 text-[#8fd3c2] border border-[#2f6b5f]/70 rounded-full text-xs font-semibold whitespace-nowrap">
+                                    <CheckCircleIcon className="w-3 h-3 shrink-0" />
+                                    <span>Схвалено</span>
                                   </span>
                                 )}
                               </td>
                               <td className="p-3">
                                 <label
-                                  className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer select-none whitespace-nowrap transition ${
+                                  className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium cursor-pointer select-none whitespace-nowrap transition ${
                                     req.locked_by_lead
-                                      ? 'bg-amber-950/50 border-amber-700/70 text-amber-300'
-                                      : 'bg-[#0B0F19] border-[#1E2A45] text-slate-400 hover:border-cyan-500/60 hover:text-slate-200'
+                                      ? 'bg-[#2b2014]/75 border-[#7c582b]/75 text-[#e7c48e]'
+                                      : 'bg-[#141a2a]/80 border-[#2d364d] text-[#9aa4b8] hover:border-[#cbb07b]/55 hover:text-slate-100'
                                   } ${togglingLockId === req.id ? 'opacity-50 pointer-events-none' : ''}`}
                                   title={
                                     req.locked_by_lead
@@ -512,22 +798,16 @@ export default function AdminDashboard({
                                     checked={Boolean(req.locked_by_lead)}
                                     disabled={togglingLockId === req.id}
                                     onChange={(e) => handleToggleLock(req.id, e.target.checked)}
-                                    className="w-4 h-4 accent-amber-400 rounded cursor-pointer"
+                                    className="w-3.5 h-3.5 accent-[#cbb07b] rounded cursor-pointer"
                                   />
                                   <span>{req.locked_by_lead ? 'Заблоковано' : 'Заблокувати'}</span>
                                 </label>
                               </td>
                               <td className="p-3">
                                 <button
-                                  onClick={() => {
-                                    const msg = req.locked_by_lead
-                                      ? `Ця відпустка заблокована від скасування колегою. Все одно видалити її для ${req.user_name}?`
-                                      : `Скасувати погоджену відпустку для ${req.user_name}?`;
-                                    if (confirm(msg)) {
-                                      onDeleteRequest(req.id);
-                                    }
-                                  }}
-                                  className="px-3 py-1 bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/60 rounded-lg text-xs font-semibold transition whitespace-nowrap"
+                                  type="button"
+                                  onClick={() => handleDeleteRequestClick(req)}
+                                  className="h-[30px] px-3.5 bg-[#9e3f5b] hover:bg-[#b04a68] text-[#fcf1f4] rounded-full text-xs font-semibold transition whitespace-nowrap"
                                 >
                                   Скасувати / Видалити
                                 </button>
