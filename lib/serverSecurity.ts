@@ -24,8 +24,9 @@ const RECORD_RATE_LIMIT_LUA = `
   local now = tonumber(ARGV[1])
   local maxAttempts = tonumber(ARGV[2])
   local firstLockMs = tonumber(ARGV[3])
-  local repeatLockMs = tonumber(ARGV[4])
-  local ttlSeconds = ARGV[5]
+  local secondLockMs = tonumber(ARGV[4])
+  local thirdLockMs = tonumber(ARGV[5])
+  local ttlSeconds = ARGV[6]
 
   local attempts = 0
   local lockoutCount = 0
@@ -56,8 +57,10 @@ const RECORD_RATE_LIMIT_LUA = `
     lockoutCount = lockoutCount + 1
     attempts = 0
     local duration = firstLockMs
-    if lockoutCount > 1 then
-      duration = repeatLockMs
+    if lockoutCount == 2 then
+      duration = secondLockMs
+    elseif lockoutCount >= 3 then
+      duration = thirdLockMs
     end
     lockedUntil = now + duration
     isLocked = 1
@@ -73,9 +76,10 @@ const RECORD_RATE_LIMIT_LUA = `
   return { attempts, lockoutCount, lockedUntil, isLocked }
 `;
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const RATE_LIMIT_TTL_SECONDS = 8 * 24 * 60 * 60; // 8 діб
+const FIRST_LOCK_MS = 15 * 60 * 1000; // 15 хвилин
+const SECOND_LOCK_MS = 60 * 60 * 1000; // 1 година
+const THIRD_LOCK_MS = 24 * 60 * 60 * 1000; // 1 доба
+const RATE_LIMIT_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 діб (пам'ять ескалації)
 
 const MAX_EMAIL_ATTEMPTS = 5;
 const MAX_IP_ATTEMPTS = 15;
@@ -351,7 +355,9 @@ function formatKyivDateTime(timestampMs: number): string {
 }
 
 function getLockDurationLabel(lockoutCount: number): string {
-  return lockoutCount <= 1 ? '1 добу' : '7 діб';
+  if (lockoutCount <= 1) return '15 хвилин';
+  if (lockoutCount === 2) return '1 годину';
+  return '1 добу';
 }
 
 async function recordRateLimitAttempt(
@@ -362,8 +368,9 @@ async function recordRateLimitAttempt(
   const rawRes = (await kv.eval(RECORD_RATE_LIMIT_LUA, [key], [
     String(now),
     String(maxAttempts),
-    String(ONE_DAY_MS),
-    String(SEVEN_DAYS_MS),
+    String(FIRST_LOCK_MS),
+    String(SECOND_LOCK_MS),
+    String(THIRD_LOCK_MS),
     String(RATE_LIMIT_TTL_SECONDS),
   ])) as (number | string)[];
 
@@ -411,13 +418,13 @@ export async function checkLoginRateLimit(
 }
 
 /**
- * Атомарно реєструє невдалу спробу входу (1-ше блокування — 1 доба, наступні — 7 діб)
+ * Атомарно реєструє невдалу спробу входу (15 хв -> 1 год -> 1 доба)
  */
 export async function recordFailedLogin(email: string, ip: string): Promise<string> {
   const now = Date.now();
   const emailKey = `shifton_rl:email:${email.trim().toLowerCase()}`;
 
-  const [emailRes] = await Promise.all([
+  const [emailRes, ipRes] = await Promise.all([
     recordRateLimitAttempt(emailKey, MAX_EMAIL_ATTEMPTS, now),
     ip !== 'unknown'
       ? recordRateLimitAttempt(`shifton_rl:ip:${ip}`, MAX_IP_ATTEMPTS, now)
@@ -427,6 +434,11 @@ export async function recordFailedLogin(email: string, ip: string): Promise<stri
   if (emailRes.isLocked) {
     const label = getLockDurationLabel(emailRes.lockoutCount);
     return `Забагато невдалих спроб входу. Доступ заблоковано на ${label} (до ${formatKyivDateTime(emailRes.lockedUntil)}).`;
+  }
+
+  if (ipRes?.isLocked) {
+    const label = getLockDurationLabel(ipRes.lockoutCount);
+    return `З вашої мережі зафіксовано забагато невдалих спроб. Вхід заблоковано на ${label} (до ${formatKyivDateTime(ipRes.lockedUntil)}).`;
   }
 
   const remaining = MAX_EMAIL_ATTEMPTS - emailRes.attempts;
@@ -469,15 +481,11 @@ export async function recordFailedRegister(ip: string): Promise<void> {
 }
 
 /**
- * Скидає лічильник невдалих спроб після успішного входу або скидання пароля
+ * Скидає лічильник невдалих спроб лише для конкретного email (не чіпає спільний IP)
  */
-export async function clearLoginRateLimit(email: string, ip?: string): Promise<void> {
+export async function clearLoginRateLimit(email: string): Promise<void> {
   const emailKey = `shifton_rl:email:${email.trim().toLowerCase()}`;
-  const tasks: Promise<unknown>[] = [kv.del(emailKey)];
-  if (ip && ip !== 'unknown') {
-    tasks.push(kv.del(`shifton_rl:ip:${ip}`));
-  }
-  await Promise.all(tasks);
+  await kv.del(emailKey);
 }
 
 /**

@@ -35,6 +35,7 @@ interface AdminDashboardProps {
   onUpdateUserHireDate: (email: string, newHireDate: string) => void | Promise<void>;
   onResetUserPassword: (email: string, newPassword: string) => Promise<boolean>;
   onToggleLockRequest: (id: string, locked: boolean) => Promise<boolean>;
+  onDownloadBackup: () => Promise<void>;
 }
 
 const MONTH_NAMES = [
@@ -196,6 +197,25 @@ function CalendarMiniIcon({ className = 'w-3.5 h-3.5' }: { className?: string })
   );
 }
 
+function DownloadIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 3.5v11.5" />
+      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <path d="M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2" />
+    </svg>
+  );
+}
+
 export default function AdminDashboard({
   requests,
   registeredUsers,
@@ -212,6 +232,7 @@ export default function AdminDashboard({
   onUpdateUserHireDate,
   onResetUserPassword,
   onToggleLockRequest,
+  onDownloadBackup,
 }: AdminDashboardProps) {
   const { toast, confirm } = useFeedback();
   const { season } = useSeasonTheme(true);
@@ -229,6 +250,9 @@ export default function AdminDashboard({
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [busyUserEmail, setBusyUserEmail] = useState<string | null>(null);
+  const [busyLeadEmail, setBusyLeadEmail] = useState<string | null>(null);
+  const [busyAllowedEmail, setBusyAllowedEmail] = useState<string | null>(null);
+  const [isDownloadingBackup, setIsDownloadingBackup] = useState(false);
 
   const isLeadEmailAddress = (email: string) => {
     const clean = email.trim().toLowerCase();
@@ -242,11 +266,56 @@ export default function AdminDashboard({
     setNewLeadEmail('');
   };
 
+  const handleRemoveLeadClick = async (email: string) => {
+    const confirmed = await confirm({
+      title: 'Зняти права Тімліда?',
+      description: `Користувач ${email} втратить доступ до панелі Тімліда та погодження відпусток.`,
+      confirmText: 'Так, зняти права',
+      cancelText: 'Скасувати',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setBusyLeadEmail(email);
+    try {
+      await onRemoveLeadRole(email);
+    } finally {
+      setBusyLeadEmail(null);
+    }
+  };
+
   const handleAddAllowed = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAllowedEmail.trim()) return;
     await onAddAllowedEmail(newAllowedEmail.trim().toLowerCase());
     setNewAllowedEmail('');
+  };
+
+  const handleRemoveAllowedClick = async (email: string) => {
+    const confirmed = await confirm({
+      title: 'Видалити email зі списку?',
+      description: `Пошту ${email} буде прибрано зі списку дозволених для реєстрації.`,
+      confirmText: 'Видалити',
+      cancelText: 'Скасувати',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setBusyAllowedEmail(email);
+    try {
+      await onRemoveAllowedEmail(email);
+    } finally {
+      setBusyAllowedEmail(null);
+    }
+  };
+
+  const handleBackupClick = async () => {
+    setIsDownloadingBackup(true);
+    try {
+      await onDownloadBackup();
+    } finally {
+      setIsDownloadingBackup(false);
+    }
   };
 
   const handlePasswordResetSubmit = async (email: string) => {
@@ -466,8 +535,9 @@ export default function AdminDashboard({
                       {!isProtected && (
                         <button
                           type="button"
-                          onClick={() => onRemoveLeadRole(email)}
-                          className="text-[#a594ba] hover:text-[#f1a9ba] font-bold text-sm leading-none ml-1 transition"
+                          disabled={busyLeadEmail === email}
+                          onClick={() => handleRemoveLeadClick(email)}
+                          className="text-[#a594ba] hover:text-[#f1a9ba] disabled:opacity-40 font-bold text-sm leading-none ml-1 transition"
                           title="Видалити роль"
                         >
                           ×
@@ -535,8 +605,9 @@ export default function AdminDashboard({
                       {!isLeadEmail && (
                         <button
                           type="button"
-                          onClick={() => onRemoveAllowedEmail(email)}
-                          className="text-[#8b95a8] hover:text-[#f1a9ba] font-bold text-sm leading-none ml-0.5 transition"
+                          disabled={busyAllowedEmail === email}
+                          onClick={() => handleRemoveAllowedClick(email)}
+                          className="text-[#8b95a8] hover:text-[#f1a9ba] disabled:opacity-40 font-bold text-sm leading-none ml-0.5 transition"
                           title="Видалити зі списку дозволених"
                         >
                           ×
@@ -561,12 +632,26 @@ export default function AdminDashboard({
         />
         {season && <SeasonCardOverlay season={season} variant="employees" />}
         <div className="relative z-10">
-          <h3 className="text-base font-bold text-white mb-1 tracking-tight">
-            Зареєстровані співробітники
-          </h3>
-          <p className="text-xs text-[#9aa4b8] mb-4">
-            Керування датою найму, скиданням пароля та акаунтами
-          </p>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+            <div>
+              <h3 className="text-base font-bold text-white mb-1 tracking-tight">
+                Зареєстровані співробітники
+              </h3>
+              <p className="text-xs text-[#9aa4b8]">
+                Керування датою найму, скиданням пароля та акаунтами
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isDownloadingBackup}
+              onClick={handleBackupClick}
+              className="inline-flex items-center gap-1.5 h-[34px] px-4 bg-[#141a2a]/85 hover:bg-[#1e263b] disabled:opacity-50 text-[#e6d5b2] border border-[#cbb07b]/50 rounded-full text-xs font-medium transition whitespace-nowrap shrink-0"
+              title="Завантажити JSON-копію заявок, співробітників (без паролів), ролей і білого списку"
+            >
+              <DownloadIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{isDownloadingBackup ? 'Експорт...' : 'JSON-бекап'}</span>
+            </button>
+          </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

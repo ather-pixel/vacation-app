@@ -574,9 +574,8 @@ function HomeContent() {
   const syncSeqRef = useRef(0);
   const mutationSeqRef = useRef(0);
 
-  const commitMessage = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0]?.trim();
   const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
-  const buildName = commitMessage || commitHash || 'Beta 0.6.7';
+  const buildName = commitHash ? `Beta 0.6.7 · ${commitHash}` : 'Beta 0.6.7';
 
   const pendingCount = useMemo(
     () => requests.filter((r) => r.status === 'pending').length,
@@ -719,7 +718,7 @@ function HomeContent() {
       if (document.visibilityState === 'visible') {
         syncWithServer();
       }
-    }, 5000);
+    }, 30000);
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
@@ -799,17 +798,57 @@ function HomeContent() {
     return ok;
   };
 
+  const handleDownloadBackup = async () => {
+    try {
+      const res = await fetch('/api/vacations?export=backup', {
+        cache: 'no-store',
+      });
+      if (res.status === 401) {
+        resetClientSession();
+        toast.warning('Сесія завершилась. Увійдіть повторно.');
+        return;
+      }
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        toast.error(errData?.error || 'Не вдалося сформувати бекап.');
+        return;
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const fileMatch = disposition.match(/filename="([^"]+)"/);
+      const filename = fileMatch?.[1] || 'vacations-backup.json';
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('JSON-бекап завантажено (без хешів паролів).');
+    } catch (err) {
+      console.error('Помилка завантаження бекапу:', err);
+      toast.error('Помилка зʼєднання із сервером.');
+    }
+  };
+
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth', {
+      const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'logout' }),
       });
+      if (!res.ok) {
+        toast.error('Не вдалося завершити сесію. Спробуйте ще раз.');
+        return;
+      }
+      resetClientSession();
     } catch (e) {
       console.error(e);
-    } finally {
-      resetClientSession();
+      toast.error('Помилка зʼєднання із сервером. Сесію не завершено.');
     }
   };
 
@@ -825,17 +864,26 @@ function HomeContent() {
     if (!confirmed) return;
 
     try {
-      await fetch('/api/auth', {
+      const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'logout_all' }),
       });
+      if (res.status === 401) {
+        resetClientSession();
+        toast.warning('Сесія вже завершилась. Увійдіть повторно.');
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        toast.error(data?.error || 'Не вдалося завершити всі сесії. Спробуйте ще раз.');
+        return;
+      }
       toast.info('Усі сесії завершено.');
+      resetClientSession();
     } catch (e) {
       console.error(e);
-      toast.error('Помилка зʼєднання із сервером.');
-    } finally {
-      resetClientSession();
+      toast.error('Помилка зʼєднання із сервером. Інші сесії не завершено.');
     }
   };
 
@@ -1375,6 +1423,7 @@ function HomeContent() {
                   onUpdateUserHireDate={handleUpdateUserHireDate}
                   onResetUserPassword={handleResetUserPassword}
                   onToggleLockRequest={handleToggleLockRequest}
+                  onDownloadBackup={handleDownloadBackup}
                 />
               )}
             </div>

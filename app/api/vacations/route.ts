@@ -187,6 +187,35 @@ export async function GET(request: Request) {
     const sessionEmail = auth.user.email.trim().toLowerCase();
     const isLead = normalizeLeadEmails(data.leadEmails).includes(sessionEmail);
 
+    const url = new URL(request.url);
+    if (url.searchParams.get('export') === 'backup') {
+      if (!isLead) {
+        return NextResponse.json(
+          { error: 'Доступ заборонено.' },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const backupPayload = {
+        exportedAt: new Date().toISOString(),
+        requests: data.requests || [],
+        registeredUsers: (data.registeredUsers || []).map(sanitizeUser),
+        leadEmails: normalizeLeadEmails(data.leadEmails),
+        allowedEmails: getEffectiveAllowedEmails(data),
+      };
+      const filename = `vacations-backup-${getKyivTodayStr()}.json`;
+
+      return new NextResponse(JSON.stringify(backupPayload, null, 2), {
+        status: 200,
+        headers: {
+          ...NO_STORE_HEADERS,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+
     return NextResponse.json(buildScopedPayload(data, auth.user, isLead), {
       headers: NO_STORE_HEADERS,
     });
@@ -283,14 +312,28 @@ export async function POST(request: Request) {
         const myRequests = currentData.requests.filter(
           (r) => r.user_id.trim().toLowerCase() === sessionEmail
         );
-        const balances = calculateVacationBalances(sessionUser.hireDate, sY, myRequests);
 
-        if (daysCount > balances.remainingAnnual) {
-          return {
-            ok: false as const,
-            status: 400,
-            error: 'Перевищено річний баланс відпустки.',
-          };
+        // Перевіряємо залишок окремо для кожного календарного року (на випадок переходу грудень -> січень)
+        for (let year = sY; year <= eY; year++) {
+          const yearStart = year === sY ? startDateStr : `${year}-01-01`;
+          const yearEnd = year === eY ? endDateStr : `${year}-12-31`;
+          const daysInYear = getDaysBetweenInclusive(yearStart, yearEnd);
+          const yearBalance = calculateVacationBalances(
+            sessionUser.hireDate,
+            year,
+            myRequests
+          );
+
+          if (daysInYear > yearBalance.remainingAnnual) {
+            return {
+              ok: false as const,
+              status: 400,
+              error:
+                sY === eY
+                  ? 'Перевищено річний баланс відпустки.'
+                  : `Перевищено річний баланс відпустки за ${year} рік.`,
+            };
+          }
         }
 
         const occupancy = validateOccupancy(

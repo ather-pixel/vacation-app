@@ -323,7 +323,7 @@ export async function POST(request: Request) {
         return res;
       }
 
-      await clearLoginRateLimit(session.email, clientIp);
+      await clearLoginRateLimit(session.email);
 
       const newToken = createSessionToken(session.email, lockResult.nextVersion);
       const res = NextResponse.json(
@@ -455,7 +455,7 @@ export async function POST(request: Request) {
         );
       }
 
-      await clearLoginRateLimit(cleanEmail, clientIp);
+      await clearLoginRateLimit(cleanEmail);
 
       const token = createSessionToken(cleanEmail, 1);
       const res = NextResponse.json(
@@ -507,7 +507,7 @@ export async function POST(request: Request) {
         );
       }
 
-      await clearLoginRateLimit(cleanEmail, clientIp);
+      await clearLoginRateLimit(cleanEmail);
 
       const sessionVersion = userRecord.sessionVersion ?? 1;
 
