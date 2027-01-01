@@ -214,43 +214,6 @@ export default function VacationBooking({
     return set;
   }, [myRequests, todayStr]);
 
-  // Кешуємо кількість активних бронювань по днях вибраного року (у UTC без DST-зсувів)
-  const activeBookingCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    const yearStartUtc = Date.UTC(selectedYear, 0, 1);
-    const yearEndUtc = Date.UTC(selectedYear, 11, 31);
-
-    for (const r of requests) {
-      if (r.status === 'rejected') continue;
-      const rStart = parseLocalDate(r.start_date);
-      const rEnd = parseLocalDate(r.end_date);
-      if (!rStart || !rEnd || rEnd < rStart) continue;
-
-      const startUtc = Math.max(
-        Date.UTC(rStart.getFullYear(), rStart.getMonth(), rStart.getDate()),
-        yearStartUtc
-      );
-      const endUtc = Math.min(
-        Date.UTC(rEnd.getFullYear(), rEnd.getMonth(), rEnd.getDate()),
-        yearEndUtc
-      );
-      if (startUtc > endUtc) continue;
-
-      const cursor = new Date(startUtc);
-      let guard = 0;
-      while (cursor.getTime() <= endUtc && guard < 400) {
-        const key = `${cursor.getUTCFullYear()}-${String(
-          cursor.getUTCMonth() + 1
-        ).padStart(2, '0')}-${String(cursor.getUTCDate()).padStart(2, '0')}`;
-        counts.set(key, (counts.get(key) || 0) + 1);
-        cursor.setUTCDate(cursor.getUTCDate() + 1);
-        guard += 1;
-      }
-    }
-
-    return counts;
-  }, [requests, selectedYear]);
-
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
     const [, m] = dateStr.split('-').map(Number);
 
@@ -742,13 +705,6 @@ export default function VacationBooking({
                   </span>
                   <span>Робочий (2/2)</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#141a2a]/60 text-[#8b95a8] border border-[#2b344b]/80 font-medium rounded-full">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-3.5 h-3.5 rounded bg-[#141a2a]/80 border border-[#2b344b] opacity-50 shrink-0"
-                  />
-                  <span>Вихідний (2/2)</span>
-                </span>
               </div>
             </div>
 
@@ -842,8 +798,6 @@ export default function VacationBooking({
                           mIdx,
                           dayNum
                         );
-                        const bookedCount =
-                          activeBookingCounts.get(formattedStr) || 0;
                         const shiftText = isWorkDay
                           ? 'Робочий день (2/2)'
                           : 'Вихідний (2/2)';
@@ -856,17 +810,6 @@ export default function VacationBooking({
                               isSelected,
                               isInRange
                             );
-
-                        const offDayDimClass =
-                          !isWorkDay &&
-                          !isSelected &&
-                          !isInRange &&
-                          !isPastVacationDay &&
-                          !isLocked
-                            ? bookedCount > 0
-                              ? 'opacity-80 hover:opacity-100'
-                              : 'opacity-50 hover:opacity-100'
-                            : '';
 
                         const workBarColorClass = isPastVacationDay
                           ? 'bg-[#cbb07b]/40'
@@ -898,7 +841,7 @@ export default function VacationBooking({
                               isLocked || isJanuary
                                 ? 'cursor-not-allowed'
                                 : 'cursor-pointer'
-                            } ${colorClass} ${offDayDimClass}`}
+                            } ${colorClass}`}
                             onClick={() =>
                               handleDateClick(formattedStr, isLocked)
                             }
