@@ -23,12 +23,65 @@ import {
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import VacationBooking from '../components/VacationBooking';
 import AdminDashboard from '../components/AdminDashboard';
-import { VacationRequest, validatePasswordClient } from '../lib/vacationRules';
+import {
+  VacationRequest,
+  validatePasswordClient,
+  getKyivTodayStr,
+  formatUkDate,
+} from '../lib/vacationRules';
 
 interface RegisteredUser {
   email: string;
   fullName: string;
   hireDate: string;
+}
+
+function pluralizeYears(n: number): string {
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod10 === 1 && mod100 !== 11) return 'рік';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'роки';
+  return 'років';
+}
+
+function formatFullTenure(hireDateStr?: string): string | null {
+  const cleanHireDate = hireDateStr?.trim();
+  if (!cleanHireDate || !/^\d{4}-\d{2}-\d{2}$/.test(cleanHireDate)) return null;
+
+  const [hy, hm, hd] = cleanHireDate.split('-').map(Number);
+  const [ty, tm, td] = getKyivTodayStr().split('-').map(Number);
+
+  if (
+    [hy, hm, hd, ty, tm, td].some(Number.isNaN) ||
+    hm < 1 ||
+    hm > 12 ||
+    hd < 1 ||
+    hd > 31
+  ) {
+    return null;
+  }
+
+  if (ty < hy || (ty === hy && (tm < hm || (tm === hm && td < hd)))) {
+    return null;
+  }
+
+  let totalMonths = (ty - hy) * 12 + (tm - hm);
+  const daysInCurrentMonth = new Date(ty, tm, 0).getDate();
+  const effectiveHireDay = Math.min(hd, daysInCurrentMonth);
+
+  if (td < effectiveHireDay) {
+    totalMonths -= 1;
+  }
+
+  if (totalMonths < 0) return null;
+
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+
+  if (years === 0 && months === 0) return '< 1 міс.';
+  if (years === 0) return `${months} міс.`;
+  if (months === 0) return `${years} ${pluralizeYears(years)}`;
+  return `${years} ${pluralizeYears(years)} ${months} міс.`;
 }
 
 function SnowflakeIcon({ className = 'w-4 h-4' }: { className?: string }) {
@@ -343,24 +396,42 @@ const OFF_STYLE = {
   activePill: 'bg-[#20293d]/80 text-slate-200 border-[#434f68]/80',
 };
 
-function UserProfileChip({ fullName }: { fullName: string }) {
+function UserProfileChip({
+  fullName,
+  hireDate,
+}: {
+  fullName: string;
+  hireDate?: string;
+}) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   const firstName = parts[0] || '';
   const restName = parts.slice(1).join(' ');
+  const tenure = formatFullTenure(hireDate);
+  const tooltip =
+    tenure && hireDate
+      ? `${fullName} · у команді з ${formatUkDate(hireDate)} (${tenure})`
+      : fullName;
 
   return (
     <div
-      title={fullName}
+      title={tooltip}
       className="inline-flex p-[1px] rounded-full bg-gradient-to-r from-[#be5582]/50 via-[#c97874]/45 to-[#cbb07b]/60 shrink-0"
     >
-      <div className="inline-flex items-center gap-2 h-[32px] px-3.5 rounded-full bg-[#121826]/90 whitespace-nowrap">
-        <UserCircleIcon className="w-4 h-4 text-[#cbb07b] shrink-0" />
-        <span className="text-xs leading-none">
-          <span className="font-semibold text-white">{firstName}</span>
-          {restName && (
-            <span className="hidden sm:inline font-normal text-[#9aa4b8]">
-              {' '}
-              {restName}
+      <div className="inline-flex items-center gap-2 min-h-[32px] py-[3px] px-3.5 rounded-full bg-[#121826]/90 whitespace-nowrap">
+        <UserCircleIcon className="w-[18px] h-[18px] text-[#cbb07b] shrink-0" />
+        <span className="flex flex-col justify-center">
+          <span className="text-xs leading-[1.15]">
+            <span className="font-semibold text-white">{firstName}</span>
+            {restName && (
+              <span className="hidden sm:inline font-normal text-[#9aa4b8]">
+                {' '}
+                {restName}
+              </span>
+            )}
+          </span>
+          {tenure && (
+            <span className="text-[10px] leading-[1.1] mt-[1px] font-medium text-[#cbb07b]/90 tabular-nums">
+              {tenure}
             </span>
           )}
         </span>
@@ -574,8 +645,7 @@ function HomeContent() {
   const syncSeqRef = useRef(0);
   const mutationSeqRef = useRef(0);
 
-  const commitHash = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
-  const buildName = commitHash ? `Beta 0.6.7 · ${commitHash}` : 'Beta 0.6.7';
+  const buildName = process.env.NEXT_PUBLIC_APP_VERSION || 'Beta 0.8.85';
 
   const pendingCount = useMemo(
     () => requests.filter((r) => r.status === 'pending').length,
@@ -1193,7 +1263,10 @@ function HomeContent() {
             <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
               <BrandLogo />
               <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                <UserProfileChip fullName={user.fullName} />
+                <UserProfileChip
+                  fullName={user.fullName}
+                  hireDate={user.hireDate}
+                />
 
                 {isLead ? (
                   <SeasonSwitcher

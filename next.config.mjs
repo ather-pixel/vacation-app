@@ -1,6 +1,26 @@
 /** @type {import('next').NextConfig} */
 const isDev = process.env.NODE_ENV !== 'production';
 
+function getAppVersion() {
+  const raw = (
+    process.env.NEXT_PUBLIC_APP_VERSION ||
+    process.env.VERCEL_GIT_COMMIT_MESSAGE ||
+    process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_MESSAGE ||
+    ''
+  ).trim();
+
+  // Беремо лише перший рядок (заголовок коміту без тіла опису)
+  const firstLine = raw.split(/\r?\n/)[0]?.trim() || '';
+
+  // Пропускаємо тільки формат версії (Beta/Alpha/RC/Release X.Y.Z, vX.Y.Z або X.Y.Z),
+  // щоб випадкові службові коментарі комітів не світилися до входу
+  const match = firstLine.match(
+    /^(?:(?:Beta|Alpha|RC|Release)\s+\d+\.\d+(?:\.\d+)*|v?\d+\.\d+(?:\.\d+)*)(?:-[0-9A-Za-z.-]+)?(?=$|[\s:–—,-])/i
+  );
+
+  return match ? match[0] : 'Beta 0.8.85';
+}
+
 const cspDirectives = [
   "default-src 'self'",
   isDev
@@ -58,6 +78,9 @@ const securityHeaders = [
 
 const nextConfig = {
   poweredByHeader: false,
+  env: {
+    NEXT_PUBLIC_APP_VERSION: getAppVersion(),
+  },
   async headers() {
     return [
       {
