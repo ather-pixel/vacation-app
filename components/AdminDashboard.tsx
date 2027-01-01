@@ -17,6 +17,7 @@ interface RegisteredUser {
   email: string;
   fullName: string;
   hireDate: string;
+  hireDateLocked?: boolean;
 }
 
 interface AdminDashboardProps {
@@ -33,6 +34,10 @@ interface AdminDashboardProps {
   onRemoveAllowedEmail: (email: string) => void | Promise<void>;
   onDeleteUser: (email: string) => void | Promise<void>;
   onUpdateUserHireDate: (email: string, newHireDate: string) => void | Promise<void>;
+  onToggleHireDateLock: (
+    email: string,
+    locked: boolean
+  ) => void | boolean | Promise<boolean | void>;
   onResetUserPassword: (email: string, newPassword: string) => Promise<boolean>;
   onToggleLockRequest: (id: string, locked: boolean) => Promise<boolean>;
   onDownloadBackup: () => Promise<void>;
@@ -142,6 +147,24 @@ function LockIcon({ className = 'w-3 h-3' }: { className?: string }) {
   );
 }
 
+function UnlockIcon({ className = 'w-3 h-3' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+      <path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 6.7-1.4" />
+    </svg>
+  );
+}
+
 function BoltIcon({ className = 'w-3 h-3' }: { className?: string }) {
   return (
     <svg
@@ -230,6 +253,7 @@ export default function AdminDashboard({
   onRemoveAllowedEmail,
   onDeleteUser,
   onUpdateUserHireDate,
+  onToggleHireDateLock,
   onResetUserPassword,
   onToggleLockRequest,
   onDownloadBackup,
@@ -250,6 +274,7 @@ export default function AdminDashboard({
   const [togglingLockId, setTogglingLockId] = useState<string | null>(null);
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [busyUserEmail, setBusyUserEmail] = useState<string | null>(null);
+  const [busyHireDateEmail, setBusyHireDateEmail] = useState<string | null>(null);
   const [busyLeadEmail, setBusyLeadEmail] = useState<string | null>(null);
   const [busyAllowedEmail, setBusyAllowedEmail] = useState<string | null>(null);
   const [isDownloadingBackup, setIsDownloadingBackup] = useState(false);
@@ -348,7 +373,23 @@ export default function AdminDashboard({
 
   const handleHireDateChange = async (email: string, value: string) => {
     if (!isValidFullDateString(value)) return;
-    await onUpdateUserHireDate(email, value);
+    const cleanEmail = email.trim().toLowerCase();
+    setBusyHireDateEmail(cleanEmail);
+    try {
+      await onUpdateUserHireDate(email, value);
+    } finally {
+      setBusyHireDateEmail(null);
+    }
+  };
+
+  const handleToggleHireDateLockClick = async (email: string, locked: boolean) => {
+    const cleanEmail = email.trim().toLowerCase();
+    setBusyHireDateEmail(cleanEmail);
+    try {
+      await onToggleHireDateLock(email, locked);
+    } finally {
+      setBusyHireDateEmail(null);
+    }
   };
 
   const handleDeleteUserClick = async (u: RegisteredUser) => {
@@ -670,6 +711,7 @@ export default function AdminDashboard({
                   const isProtectedUser = cleanEmail === PROTECTED_LEAD_EMAIL;
                   const isResettingThisUser = resetTargetEmail === u.email;
                   const isBusyUser = busyUserEmail === cleanEmail;
+                  const isBusyHireDate = busyHireDateEmail === cleanEmail;
 
                   return (
                     <tr
@@ -700,17 +742,46 @@ export default function AdminDashboard({
                       <td className="p-3 font-mono text-xs text-[#9aa4b8]">{u.email}</td>
                       <td className="p-3 text-[#9aa4b8]">
                         {isUserLead ? (
-                          <span className="text-[#7f8a9f] font-mono text-xs">
+                          <span className="text-[#7f8a9f] font-mono text-xs whitespace-nowrap">
                             {u.hireDate} (заблоковано)
                           </span>
+                        ) : u.hireDateLocked ? (
+                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <span className="text-[#7f8a9f] font-mono text-xs">
+                              {u.hireDate} (заблоковано)
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isBusyHireDate || isBusyUser}
+                              onClick={() => handleToggleHireDateLockClick(u.email, false)}
+                              title="Розблокувати дату найму для редагування"
+                              aria-label={`Розблокувати дату найму для ${u.fullName}`}
+                              className="inline-flex items-center justify-center p-1 rounded-lg text-[#626d82] hover:text-[#cbb07b] hover:bg-[#1a2234]/80 disabled:opacity-40 transition"
+                            >
+                              <UnlockIcon className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         ) : (
-                          <input
-                            type="date"
-                            value={u.hireDate}
-                            onChange={(e) => handleHireDateChange(u.email, e.target.value)}
-                            className="h-[32px] px-2.5 bg-[#141a2a]/80 border border-[#2d364d] hover:border-[#c97874]/70 rounded-lg text-xs text-slate-200 font-mono outline-none focus:border-[#c97874]/80 cursor-pointer transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-75 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-                            title="Натисніть щоб змінити дату найму"
-                          />
+                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <input
+                              type="date"
+                              value={u.hireDate}
+                              disabled={isBusyHireDate || isBusyUser}
+                              onChange={(e) => handleHireDateChange(u.email, e.target.value)}
+                              className="h-[32px] px-2.5 bg-[#141a2a]/80 border border-[#2d364d] hover:border-[#c97874]/70 disabled:opacity-50 rounded-lg text-xs text-slate-200 font-mono outline-none focus:border-[#c97874]/80 cursor-pointer transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-75 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
+                              title="Натисніть щоб змінити дату найму"
+                            />
+                            <button
+                              type="button"
+                              disabled={isBusyHireDate || isBusyUser}
+                              onClick={() => handleToggleHireDateLockClick(u.email, true)}
+                              title="Підтвердити та заблокувати дату найму"
+                              aria-label={`Заблокувати дату найму для ${u.fullName}`}
+                              className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-lg bg-[#141a2a]/80 hover:bg-[#122622]/80 disabled:opacity-50 text-[#cbb07b] hover:text-[#8fd3c2] border border-[#2d364d] hover:border-[#2f6b5f]/70 transition shrink-0"
+                            >
+                              <LockIcon className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         )}
                       </td>
                       <td className="p-3">

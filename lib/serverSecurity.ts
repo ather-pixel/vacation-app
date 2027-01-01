@@ -108,6 +108,7 @@ export interface StoredUser {
   email: string;
   fullName: string;
   hireDate: string;
+  hireDateLocked?: boolean;
   sessionVersion?: number;
   password?: string;
   passwordHash?: string;
@@ -118,6 +119,7 @@ export interface PublicUser {
   email: string;
   fullName: string;
   hireDate: string;
+  hireDateLocked?: boolean;
 }
 
 export interface PortalData {
@@ -547,6 +549,7 @@ export function sanitizeUser(user: StoredUser): PublicUser {
     email: user.email,
     fullName: user.fullName,
     hireDate: user.hireDate,
+    hireDateLocked: Boolean(user.hireDateLocked),
   };
 }
 

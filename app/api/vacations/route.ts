@@ -622,10 +622,10 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 400, error: 'Некоректний формат дати найму.' };
         }
 
-        const userExists = currentData.registeredUsers.some(
+        const targetUser = currentData.registeredUsers.find(
           (u) => u.email.trim().toLowerCase() === targetEmail
         );
-        if (!userExists) {
+        if (!targetUser) {
           return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
         }
 
@@ -637,8 +637,49 @@ export async function POST(request: Request) {
           };
         }
 
+        if (targetUser.hireDateLocked) {
+          return {
+            ok: false as const,
+            status: 400,
+            error: 'Дату найму вже перевірено та зафіксовано. Спочатку розблокуйте її.',
+          };
+        }
+
         currentData.registeredUsers = currentData.registeredUsers.map((u) =>
           u.email.trim().toLowerCase() === targetEmail ? { ...u, hireDate: newHireDate } : u
+        );
+        await kv.set(KV_KEY, currentData);
+      }
+
+      // 10.1. Блокування / розблокування дати найму після перевірки (тільки Тімлід)
+      else if (action === 'toggle_hire_date_lock') {
+        if (!isLead) {
+          return { ok: false as const, status: 403, error: 'Доступ заборонено.' };
+        }
+        const targetEmail = asString(body.email).trim().toLowerCase();
+        const locked = Boolean(body.locked);
+
+        if (!isValidEmail(targetEmail)) {
+          return { ok: false as const, status: 400, error: 'Некоректний email.' };
+        }
+
+        const targetUser = currentData.registeredUsers.find(
+          (u) => u.email.trim().toLowerCase() === targetEmail
+        );
+        if (!targetUser) {
+          return { ok: false as const, status: 404, error: 'Користувача не знайдено.' };
+        }
+
+        if (currentData.leadEmails.includes(targetEmail)) {
+          return {
+            ok: false as const,
+            status: 400,
+            error: 'Дата найму для Тімлідів заблокована автоматично.',
+          };
+        }
+
+        currentData.registeredUsers = currentData.registeredUsers.map((u) =>
+          u.email.trim().toLowerCase() === targetEmail ? { ...u, hireDateLocked: locked } : u
         );
         await kv.set(KV_KEY, currentData);
       }
@@ -674,6 +715,7 @@ export async function POST(request: Request) {
             email: u.email,
             fullName: u.fullName,
             hireDate: u.hireDate,
+            hireDateLocked: Boolean(u.hireDateLocked),
             sessionVersion: (u.sessionVersion ?? 1) + 1,
             passwordHash: hash,
             passwordSalt: salt,

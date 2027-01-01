@@ -31,6 +31,7 @@ import {
 } from '../lib/vacationRules';
 
 interface RegisteredUser {
+  hireDateLocked?: boolean;
   email: string;
   fullName: string;
   hireDate: string;
@@ -856,6 +857,22 @@ function HomeContent() {
   const handleUpdateUserHireDate = async (email: string, newHireDate: string) => {
     const ok = await sendMutation({ action: 'update_hire_date', email, hireDate: newHireDate });
     if (ok) toast.success('Дату найму оновлено.');
+  };
+
+  const handleToggleHireDateLock = async (email: string, locked: boolean) => {
+    const ok = await sendMutation({
+      action: 'toggle_hire_date_lock',
+      email,
+      locked,
+    });
+    if (ok) {
+      toast.info(
+        locked
+          ? 'Дату найму перевірено та заблоковано.'
+          : 'Дату найму розблоковано для редагування.'
+      );
+    }
+    return ok;
   };
 
   const handleResetUserPassword = async (email: string, newPassword: string) => {
