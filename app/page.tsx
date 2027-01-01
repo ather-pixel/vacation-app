@@ -1511,6 +1511,7 @@ function HomeContent() {
                   onRemoveAllowedEmail={handleRemoveAllowedEmail}
                   onDeleteUser={handleDeleteUser}
                   onUpdateUserHireDate={handleUpdateUserHireDate}
+                  onToggleHireDateLock={handleToggleHireDateLock}
                   onResetUserPassword={handleResetUserPassword}
                   onToggleLockRequest={handleToggleLockRequest}
                   onDownloadBackup={handleDownloadBackup}
