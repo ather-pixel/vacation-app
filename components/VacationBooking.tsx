@@ -7,6 +7,7 @@ import {
   getDayStatusColor,
   isMonthLocked,
   isRequestLocked,
+  isShift2x2WorkDay,
   getKyivDateParts,
   getKyivTodayStr,
   VacationRequest,
@@ -101,18 +102,6 @@ function rangeIncludesJanuary(start: Date, end: Date): boolean {
     guard += 1;
   }
   return false;
-}
-
-function countDaysByYear(start: Date, end: Date): Record<number, number> {
-  const map: Record<number, number> = {};
-  const startY = start.getFullYear();
-  const endY = end.getFullYear();
-  for (let y = startY; y <= endY; y += 1) {
-    const segStart = y === startY ? start : new Date(y, 0, 1);
-    const segEnd = y === endY ? end : new Date(y, 11, 31);
-    map[y] = diffCalendarDaysInclusive(segStart, segEnd);
-  }
-  return map;
 }
 
 function LockIcon({ className = 'w-3 h-3' }: { className?: string }) {
@@ -225,6 +214,43 @@ export default function VacationBooking({
     return set;
   }, [myRequests, todayStr]);
 
+  // Кешуємо кількість активних бронювань по днях вибраного року (у UTC без DST-зсувів)
+  const activeBookingCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const yearStartUtc = Date.UTC(selectedYear, 0, 1);
+    const yearEndUtc = Date.UTC(selectedYear, 11, 31);
+
+    for (const r of requests) {
+      if (r.status === 'rejected') continue;
+      const rStart = parseLocalDate(r.start_date);
+      const rEnd = parseLocalDate(r.end_date);
+      if (!rStart || !rEnd || rEnd < rStart) continue;
+
+      const startUtc = Math.max(
+        Date.UTC(rStart.getFullYear(), rStart.getMonth(), rStart.getDate()),
+        yearStartUtc
+      );
+      const endUtc = Math.min(
+        Date.UTC(rEnd.getFullYear(), rEnd.getMonth(), rEnd.getDate()),
+        yearEndUtc
+      );
+      if (startUtc > endUtc) continue;
+
+      const cursor = new Date(startUtc);
+      let guard = 0;
+      while (cursor.getTime() <= endUtc && guard < 400) {
+        const key = `${cursor.getUTCFullYear()}-${String(
+          cursor.getUTCMonth() + 1
+        ).padStart(2, '0')}-${String(cursor.getUTCDate()).padStart(2, '0')}`;
+        counts.set(key, (counts.get(key) || 0) + 1);
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        guard += 1;
+      }
+    }
+
+    return counts;
+  }, [requests, selectedYear]);
+
   const handleDateClick = (dateStr: string, isLocked: boolean) => {
     const [, m] = dateStr.split('-').map(Number);
 
@@ -314,6 +340,13 @@ export default function VacationBooking({
       return;
     }
 
+    if (start.getFullYear() !== end.getFullYear()) {
+      setErrorMessage(
+        'Роки незалежні: заявка має бути в межах одного календарного року. Оформіть періоди різних років окремими заявками.'
+      );
+      return;
+    }
+
     if (rangeIncludesJanuary(start, end)) {
       setErrorMessage('Бронювання відпустки на січень заблоковано!');
       return;
@@ -327,19 +360,16 @@ export default function VacationBooking({
     }
 
     const totalDays = diffCalendarDaysInclusive(start, end);
-    const daysByYear = countDaysByYear(start, end);
-    for (const [yearStr, yearDays] of Object.entries(daysByYear)) {
-      const yearNum = Number(yearStr);
-      const yearBalance =
-        yearNum === selectedYear
-          ? balances
-          : calculateVacationBalances(user.hireDate, yearNum, myRequests);
-      if (yearDays > yearBalance.remainingAnnual) {
-        setErrorMessage(
-          `Перевищено річний баланс за ${yearNum} рік! Запитано: ${yearDays} дн., залишок на рік: ${yearBalance.remainingAnnual} дн.`
-        );
-        return;
-      }
+    const requestYear = start.getFullYear();
+    const yearBalance =
+      requestYear === selectedYear
+        ? balances
+        : calculateVacationBalances(user.hireDate, requestYear, myRequests);
+    if (totalDays > yearBalance.remainingAnnual) {
+      setErrorMessage(
+        `Перевищено річний баланс за ${requestYear} рік! Запитано: ${totalDays} дн., залишок на рік: ${yearBalance.remainingAnnual} дн.`
+      );
+      return;
     }
 
     const occupancyCheck = validateOccupancy(
@@ -675,7 +705,13 @@ export default function VacationBooking({
                 </h3>
                 <select
                   value={selectedYear}
-                  onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  onChange={(e) => {
+                    setSelectedYear(Number(e.target.value));
+                    setStartDate('');
+                    setEndDate('');
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
                   aria-label="Оберіть рік"
                   className={`h-[32px] px-3 bg-[#141a2a]/80 border border-[#2d364d] rounded-xl text-xs font-semibold ${rightAccentText} outline-none focus:border-[#c97874]/75 transition cursor-pointer [color-scheme:dark]`}
                 >
@@ -696,6 +732,22 @@ export default function VacationBooking({
                 </span>
                 <span className="px-3 py-1 bg-[#9e3f5b]/35 text-[#f0b4c2] border border-[#c85a7f]/45 font-medium rounded-full">
                   Зайнято
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#141a2a]/80 text-[#e6cf9f] border border-[#cbb07b]/40 font-medium rounded-full">
+                  <span
+                    aria-hidden="true"
+                    className="relative inline-block w-3.5 h-3.5 rounded bg-[#141a2a] border border-[#2b344b] shrink-0"
+                  >
+                    <span className="absolute left-[2px] right-[2px] bottom-[2px] h-[2px] rounded-full bg-[#cbb07b]" />
+                  </span>
+                  <span>Робочий (2/2)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#141a2a]/60 text-[#8b95a8] border border-[#2b344b]/80 font-medium rounded-full">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-3.5 h-3.5 rounded bg-[#141a2a]/80 border border-[#2b344b] opacity-50 shrink-0"
+                  />
+                  <span>Вихідний (2/2)</span>
                 </span>
               </div>
             </div>
@@ -785,8 +837,19 @@ export default function VacationBooking({
 
                         const isPastVacationDay =
                           pastVacationDates.has(formattedStr);
+                        const isWorkDay = isShift2x2WorkDay(
+                          selectedYear,
+                          mIdx,
+                          dayNum
+                        );
+                        const bookedCount =
+                          activeBookingCounts.get(formattedStr) || 0;
+                        const shiftText = isWorkDay
+                          ? 'Робочий день (2/2)'
+                          : 'Вихідний (2/2)';
+
                         const colorClass = isPastVacationDay
-                          ? 'bg-[#1a2234]/50 text-slate-500 border-[#252f44]/50 opacity-60 line-through'
+                          ? 'bg-[#1a2234]/50 text-slate-500 border-[#252f44]/50 opacity-60 line-through rounded-lg'
                           : getDayStatusColor(
                               dateObj,
                               requests,
@@ -794,11 +857,30 @@ export default function VacationBooking({
                               isInRange
                             );
 
+                        const offDayDimClass =
+                          !isWorkDay &&
+                          !isSelected &&
+                          !isInRange &&
+                          !isPastVacationDay &&
+                          !isLocked
+                            ? bookedCount > 0
+                              ? 'opacity-80 hover:opacity-100'
+                              : 'opacity-50 hover:opacity-100'
+                            : '';
+
+                        const workBarColorClass = isPastVacationDay
+                          ? 'bg-[#cbb07b]/40'
+                          : isLocked
+                            ? 'bg-[#cbb07b]/45'
+                            : isSelected
+                              ? 'bg-[#1b1416]/75'
+                              : 'bg-[#cbb07b]';
+
                         return (
                           <button
                             key={dayNum}
                             type="button"
-                            aria-label={`${dayNum} ${mName} ${selectedYear}${
+                            aria-label={`${dayNum} ${mName} ${selectedYear}, ${shiftText.toLowerCase()}${
                               isPastVacationDay
                                 ? ' (відгуляна відпустка)'
                                 : isLocked || isJanuary
@@ -809,19 +891,25 @@ export default function VacationBooking({
                             aria-disabled={isLocked || isJanuary}
                             title={
                               isPastVacationDay
-                                ? 'Відгуляна відпустка'
-                                : undefined
+                                ? `Відгуляна відпустка · ${shiftText}`
+                                : shiftText
                             }
-                            className={`w-full py-0.5 rounded border transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#cbb07b] ${
+                            className={`relative w-full pt-0.5 pb-[6px] rounded border transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#cbb07b] ${
                               isLocked || isJanuary
                                 ? 'cursor-not-allowed'
                                 : 'cursor-pointer'
-                            } ${colorClass}`}
+                            } ${colorClass} ${offDayDimClass}`}
                             onClick={() =>
                               handleDateClick(formattedStr, isLocked)
                             }
                           >
-                            {dayNum}
+                            <span>{dayNum}</span>
+                            {isWorkDay && (
+                              <span
+                                aria-hidden="true"
+                                className={`pointer-events-none absolute left-1.5 right-1.5 bottom-[3px] h-[2px] rounded-full ${workBarColorClass}`}
+                              />
+                            )}
                           </button>
                         );
                       })}
@@ -858,6 +946,8 @@ export default function VacationBooking({
                   </label>
                   <input
                     type="date"
+                    min={`${selectedYear}-01-01`}
+                    max={`${selectedYear}-12-31`}
                     value={startDate}
                     onChange={(e) => {
                       const next = e.target.value;
@@ -882,6 +972,8 @@ export default function VacationBooking({
                   </label>
                   <input
                     type="date"
+                    min={startDate || `${selectedYear}-01-01`}
+                    max={`${selectedYear}-12-31`}
                     value={endDate}
                     onChange={(e) => {
                       setEndDate(e.target.value);

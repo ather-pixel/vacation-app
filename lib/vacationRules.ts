@@ -19,6 +19,9 @@ export interface VacationRequest {
 const MAX_CAP = 24;
 const KYIV_TIME_ZONE = 'Europe/Kyiv';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+// Опорна дата: 04.01.2027 — 1-й робочий день циклу 2/2
+// (відповідно 01.01.2027 — 2-й робочий, 02–03.01.2027 — вихідні)
+const SHIFT_2X2_ANCHOR_UTC = Date.UTC(2027, 0, 4);
 
 const MONTH_NAMES = [
   'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
@@ -32,6 +35,32 @@ export interface KyivDateParts {
   hour: number;  // 0..23
   minute: number;
   second: number;
+}
+
+/**
+ * Повертає фазу дня у змінному графіку 2/2 (monthIndex: 0..11):
+ * 0 — робочий (1-й), 1 — робочий (2-й), 2 — вихідний (1-й), 3 — вихідний (2-й).
+ */
+export function getShift2x2Phase(
+  year: number,
+  monthIndex: number,
+  day: number
+): 0 | 1 | 2 | 3 {
+  const targetUtc = Date.UTC(year, monthIndex, day);
+  const diffDays = Math.round((targetUtc - SHIFT_2X2_ANCHOR_UTC) / MS_PER_DAY);
+  return (((diffDays % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+}
+
+/**
+ * Чи є день робочим за спільним графіком 2/2 (monthIndex: 0..11).
+ */
+export function isShift2x2WorkDay(
+  year: number,
+  monthIndex: number,
+  day: number
+): boolean {
+  const phase = getShift2x2Phase(year, monthIndex, day);
+  return phase === 0 || phase === 1;
 }
 
 /**
